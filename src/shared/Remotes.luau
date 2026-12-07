@@ -13,6 +13,9 @@ local DEFINITIONS = {
 	SubmitTrack = "RemoteFunction", -- client -> server: (challengeId, samples) -> result
 	CatchFeed = "RemoteEvent", -- server -> clients: someone caught a cloud (for effects)
 	DataChanged = "RemoteEvent", -- server -> one client: trimmed view of their save, display only
+	PlantSeed = "RemoteFunction", -- client -> server: (plotIndex, plantId) -> { ok, reason? }
+	AssignCloud = "RemoteFunction", -- client -> server: (plotIndex, assign: boolean) -> { ok, reason? }
+	Harvest = "RemoteFunction", -- client -> server: (plotIndex) -> { ok, reason?, reward? }
 }
 
 local Remotes = {}

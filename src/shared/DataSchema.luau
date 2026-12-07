@@ -280,15 +280,36 @@ end
 -- The trimmed copy sent to the client for display. Never read back.
 function DataSchema.view(data: Data): { [string]: any }
 	local byType = { Sunny = 0, Rainy = 0, Windy = 0 }
-	for _, cloud in data.clouds do
+	local free = { Sunny = 0, Rainy = 0, Windy = 0 }
+	local used = {}
+	local plots = {}
+	for i, plot in data.plots do
+		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
+		if plot.cloudUid then
+			used[plot.cloudUid] = true
+		end
+		-- the client sees each plot's cloud weather, never uids
+		plots[i] = {
+			unlocked = plot.unlocked,
+			seed = plot.seed,
+			growth = plot.growth,
+			cloudType = if cloud then cloud.type else nil,
+		}
+	end
+	for uid, cloud in data.clouds do
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
+		if not used[uid] then
+			free[cloud.type] = (free[cloud.type] or 0) + 1
+		end
 	end
 	return {
 		currency = data.currency,
 		fluff = data.fluff,
 		clouds = byType,
+		freeClouds = free,
 		cloudTotal = DataSchema.cloudCount(data),
-		plots = deepCopy(data.plots),
+		harvests = data.stats.harvests,
+		plots = plots,
 		upgrades = deepCopy(data.upgrades),
 	}
 end

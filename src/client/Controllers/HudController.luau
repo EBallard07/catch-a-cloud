@@ -15,6 +15,7 @@ local player = Players.LocalPlayer
 local gui: ScreenGui
 local feedback: TextLabel
 local hint: TextLabel
+local wallet: TextLabel
 local catchButton: TextButton
 local styleButtons: { [string]: TextButton } = {}
 local currentStyle: string = CatchConfig.DefaultStyle
@@ -64,6 +65,12 @@ end
 function HudController.setHint(text: string?)
 	hint.Text = text or ""
 	hint.Visible = text ~= nil
+end
+
+-- Shows the player's Sunbeams and fluff (display only; the server owns both).
+function HudController.setWallet(currency: number, fluff: number)
+	wallet.Text = string.format("Sunbeams %d   ·   Fluff %d", currency, fluff)
+	wallet.Visible = true
 end
 
 function HudController.showFeedback(text: string, color: Color3?, seconds: number?)
@@ -158,6 +165,12 @@ function HudController.init()
 	feedback.Position = UDim2.fromScale(0.5, 0.16)
 	feedback.Size = UDim2.new(0.7, 0, 0, 44)
 	feedback.Visible = false
+
+	wallet = label("Wallet", gui)
+	wallet.AnchorPoint = Vector2.new(0.5, 0)
+	wallet.Position = UDim2.new(0.5, 0, 0, 58)
+	wallet.Size = UDim2.fromOffset(300, 28)
+	wallet.Visible = false
 
 	hint = label("Hint", gui)
 	hint.AnchorPoint = Vector2.new(0.5, 1)

@@ -10,6 +10,7 @@ local specs = {
 	require("./DataSchema.spec"),
 	require("./RateLimiter.spec"),
 	require("./Economy.spec"),
+	require("./Garden.spec"),
 }
 
 local passed, failed = 0, 0

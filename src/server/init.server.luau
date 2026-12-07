@@ -1,6 +1,6 @@
 --!strict
 -- Server bootstrap. Each service exposes init() (set up state) and start()
--- (connect events). Order matters: saving first, then world, clouds, catching.
+-- (connect events). Order matters: saving first, then world, clouds, catching, garden.
 
 local Services = script:WaitForChild("Services")
 
@@ -12,6 +12,7 @@ local order = {
 	"EconomyService",
 	"CloudService",
 	"CatchService",
+	"GardenService",
 }
 
 local loaded = {}

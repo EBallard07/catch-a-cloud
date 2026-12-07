@@ -139,6 +139,10 @@ function CloudService.start()
 	-- one easy starter cloud right in front of spawn (first catch within ~10 s)
 	local o = CatchConfig.StarterCloudOffset
 	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true)
+	-- and one in front of each home island's spawn pad, facing the shared island
+	for _, home in WorldService.getHomes() do
+		spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true)
+	end
 
 	-- roaming clouds: each type in its own distance band (Sunny close, Windy
 	-- furthest), spread evenly around the island

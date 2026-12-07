@@ -167,4 +167,15 @@ tests["DataSchema: view counts clouds by type and is a copy"] = function()
 	assert(data.plots[1].unlocked == true, "view shares tables with the save")
 end
 
+tests["DataSchema: view shows plot weather and free clouds, never uids"] = function()
+	local data = DataSchema.template()
+	DataSchema.addCloud(data, "Sunny", 0, 200)
+	DataSchema.addCloud(data, "Sunny", 0, 200)
+	data.plots[1].seed = "SunMelon"
+	data.plots[1].cloudUid = "1"
+	local view = DataSchema.view(data)
+	assert(view.plots[1].cloudType == "Sunny" and view.plots[1].cloudUid == nil, "plot view wrong")
+	assert(view.freeClouds.Sunny == 1 and view.clouds.Sunny == 2, "free counts wrong")
+end
+
 return tests
