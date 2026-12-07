@@ -13,6 +13,10 @@ Emile's exact words (2026-12-07 05:53 UTC), answering "Do you approve D2, D4 and
 
 **Approved scope:** D2, D4 and D5 as recommended (Option A each; D5 with a 2 hour offline growth cap). This approves the decisions only. **Phase 2 itself is not yet approved** and needs its own yes before any Phase 2 build work starts. The Phase 1 gate's human playtests (5+ testers, first catch within 10 s on a phone, Ring vs Track pick) are still open.
 
+Emile's exact words (2026-12-07 05:54 UTC), answering "Should we run the Phase 1 human playtests first, or start Phase 2 now?": "Start Phase 2"
+
+**Approved scope:** start Phase 2 (core loop: 3 cloud types, weather garden, soft currency, upgrades, saving with session locking), built on D2, D4 and D5. Emile chose to start before the Phase 1 human playtests; those stay open and still decide Ring vs Track (D15). Per Emile's working rules, Phase 2 code waits for his OK on PLAN.md. Any new major decision found while planning (for example progression or plot ownership) goes back to him first.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -78,6 +82,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved starting Phase 2 ("Start Phase 2"), ahead of the Phase 1 human playtests. Code waits on PLAN.md approval. |
 | 2026-12-07 | Emile approved D2, D4 and D5 as recommended ("Approve all three"). Phase 2 itself still needs its own approval. |
 | 2026-12-07 | Phase 1 cleanup: playtested both catch styles via the Studio MCP, fixed Track off-panel touches, formatted with StyLua, opened PR #1. Rokit, the pinned tools and the Rojo plugin installed with Emile's yes. |
 | 2026-12-07 | Code pushed to EBallard07/catch-the-cloud. Emile confirmed the Studio MCP server (D13). |

@@ -1,0 +1,242 @@
+# Phase 2 Plan: Core Loop
+
+Status: **draft.** Phase 2 is approved to start ("Start Phase 2"). Under Emile's working rules,
+no Phase 2 code is written until he OKs this plan, and nothing that depends on D9, D16 or D17 is
+built until he chooses them.
+Branch: `phase2` (based on `phase1-cleanup`, PR #1).
+Reviewed by Codex (adversarial, read-only) on 2026-12-07; valid findings are folded in below.
+
+## 1. Goal and approved basis
+
+Make the loop playable end to end: **catch a cloud, bring it home, its weather grows plants,
+harvest for currency, spend on upgrades, and keep everything after leaving.**
+
+| Basis | Status |
+| --- | --- |
+| Phase 2 started | Approved ("Start Phase 2") |
+| D2 audience: all ages, core 9 to 14 | Approved |
+| D4 currencies: one soft currency + cloud fluff, no premium currency | Approved |
+| D5 saving: ProfileStore, session locking, versioned data, 2 h offline cap | Approved |
+| D13 dependencies: ProfileStore, Rojo, Lune harness, no third-party services | Approved |
+
+Gate to pass (from the brief): the loop is playable end to end; data survives a rejoin, a server
+hop, a forced shutdown and a schema migration.
+
+## 2. Decisions this plan still needs (blocking)
+
+These are major decisions under the approval rule. The parts of the build that depend on them
+wait until Emile chooses.
+
+| ID | Decision | Blocks |
+| --- | --- | --- |
+| D9 | Where each player's garden lives when several players share a server | World layout, plots, saving layout |
+| D16 | Garden loop: how cloud weather turns into growth and rewards | GardenService, plant data, economy numbers |
+| D17 | Progression: what upgrades exist and what gates what | UpgradeService, economy numbers |
+
+Options and recommendations are in the War Room message, not repeated here. This plan assumes
+the recommendations (D9 A: a small personal home island per player around a shared cloud sky;
+D16 A: weather-matched plots; D17 A: a short upgrade list, no levels) and marks what changes if
+Emile picks differently.
+
+## 3. Separate approvals needed (not covered by plan approval)
+
+1. **Download ProfileStore 1.0.3** (`ProfileStore.luau`, 64,654 bytes, Apache-2.0) from
+   github.com/MadStudioRoblox/ProfileStore into `src/server/Packages/`, with its LICENSE.
+   Pinned by file hash in this plan's commit.
+2. **Studio API access** (Game Settings > Security > "Enable Studio Access to API Services").
+   Needed to test real saving in Studio. Without it, ProfileStore runs in mock mode and nothing
+   persists between play sessions. With it, Studio writes to the game's real DataStore keys.
+   Recommendation: develop in mock mode; turn API access on only for the gate tests.
+3. **Server hop test** needs two live servers, which means a published private test place.
+   Publishing is D14 and needs its own yes at gate time.
+
+## 4. Player loop (assuming D9 A, D16 A, D17 A)
+
+1. Spawn on your own home island. One easy starter cloud waits nearby (Phase 1 behavior kept).
+2. Catch clouds in the shared sky around the islands. Sunny clouds drift close; Rainy further
+   out; Windy furthest and fastest. All three are catchable from the start; better nets make the
+   harder ones easier, never possible-only-if-upgraded (no hard walls).
+3. A caught cloud joins your collection (saved). Each catch also gives a little cloud fluff
+   (more for harder types). Anti-farm rules: the starter cloud gives fluff only on the first
+   catch; the same cloud pays fluff at most once per `FluffRecatchSeconds` (for example 120 s);
+   the intended rate is set in config (target to confirm in playtests, for example about 60
+   fluff per hour of active play). If the collection is full (cap 200), the catch is converted
+   to bonus fluff and nothing already owned is ever removed.
+4. At home, plant a seed in a plot and assign a cloud to it. A plot grows only while it has a
+   cloud of the weather its plant needs (Sunny, Rainy or Windy).
+5. Growth runs on real time, including while you are away, capped at 2 hours offline (D5).
+6. Harvest a grown plant for soft currency (working name: Sunbeams). Seeds cost a little
+   currency; the first seeds are free so a new player can't get stuck.
+7. Spend Sunbeams and fluff on upgrades: unlock more plots (start 3, up to 6), better net,
+   faster growth. Every upgrade is reachable by playing.
+
+Names, prices and timings below are placeholders in config, tuned during playtests.
+
+## 5. Data model (schema version 1)
+
+Profile key: `Player_<UserId>`. Stored with ProfileStore; template reconciled on load.
+
+```
+{
+  version = 1,
+  currency = 0,              -- Sunbeams, integer >= 0
+  fluff = 0,                 -- cloud fluff, integer >= 0
+  clouds = { [uid] = { type = "Sunny", caughtAt = os.time() } },
+  nextCloudUid = 1,
+  plots = { [1..6] = { unlocked, seed?, plantedAt?, growth (0..1), cloudUid? } },
+  upgrades = { net = 0, plots = 0, growth = 0 },
+  lastSeen = os.time(),      -- for capped offline growth
+  stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
+  purchases = {},            -- reserved for Phase 6 receipt records (PurchaseId history)
+}
+```
+
+- `version` + an ordered list of migration functions in `DataSchema`. Each migration is pure
+  and unit tested. Unknown future versions are not downgraded: the player is kicked with a
+  friendly message rather than risk losing data.
+- **Migrations run on a deep copy.** The copy is migrated, then fully validated, and only then
+  assigned to `Profile.Data` and reconciled. If a migration errors or validation fails, the
+  original `Profile.Data` is never touched, the player is kicked with a friendly message, and the
+  failure is logged. Every failure path has a test.
+- Collection cap of 200 clouds bounds profile size. At the cap a catch becomes bonus fluff;
+  owned clouds are never auto-removed, so plot assignments can't be invalidated.
+
+### Save lifecycle (single owner)
+
+`DataService` is the only code that touches a profile. Other services change data only through
+`DataService.update(player, fn)`, which runs `fn` only if the session is active and returns
+false otherwise. That keeps writes from racing a session end.
+
+| Moment | What happens |
+| --- | --- |
+| Join | `StartSessionAsync` with `Cancel` (player left). Nil means kick; never play on a blank profile |
+| Load | Migrate a copy, validate, assign, reconcile, then apply offline growth from `lastSeen` |
+| While playing | `lastSeen` refreshed every 60 s by the server, so a crash loses at most that much offline time |
+| Leave | `lastSeen = os.time()`, then `EndSession()`; ProfileStore saves |
+| `OnSessionEnd` while still in server | Mark inactive (all writes refused), then kick |
+| Server close | `BindToClose` ends every session and waits (bounded) until each `OnSessionEnd` fires |
+| DataStore trouble (`IsCriticalState`) | Play continues; changes stay in the active session and ProfileStore keeps retrying; a gentle notice shows. If the session itself ends, writes stop and the player is kicked |
+
+`lastSeen` is only ever written by the server. On load it is validated: missing, malformed or
+in the future means no offline growth; the gap is clamped to 0..2 h. Exact API names are checked
+against the vendored ProfileStore 1.0.3 source before coding.
+
+## 6. Files
+
+New, pure (no Roblox globals, Lune tested):
+
+| File | Purpose |
+| --- | --- |
+| `src/shared/Garden.luau` | Growth math: growth rate by weather match and upgrades, offline growth with the 2 h cap, clamps |
+| `src/shared/DataSchema.luau` | Template, validation, migrations |
+| `src/shared/RateLimiter.luau` | Token bucket per player and remote, clock passed in |
+| `src/shared/Economy.luau` | Price and reward lookups, upgrade cost curve, safe integer math |
+| `src/shared/Config/PlantTypes.luau` | Plants: needed weather, grow time, harvest reward |
+| `src/shared/Config/EconomyConfig.luau` | All prices, rewards, caps |
+| `src/shared/Config/UpgradeConfig.luau` | Upgrade tiers and effects |
+
+New, Roblox side:
+
+| File | Purpose |
+| --- | --- |
+| `src/server/Packages/ProfileStore.luau` | Vendored dependency (approval 3.1) |
+| `src/server/Services/DataService.luau` | Session start/end, kick on failure or session loss, mock in Studio, change notifications to client |
+| `src/server/Services/GardenService.luau` | Plant, assign cloud, harvest; growth ticks |
+| `src/server/Services/EconomyService.luau` | The only code that changes currency and fluff |
+| `src/server/Services/UpgradeService.luau` | Buy upgrades |
+| `src/client/Controllers/GardenController.luau` | Plot prompts and garden UI |
+| `src/client/Controllers/UpgradeUI.luau` | Upgrade panel (opened by the player, never auto-opened) |
+
+Changed:
+
+| File | Change |
+| --- | --- |
+| `InventoryService` | Becomes a thin view over the saved profile |
+| `CatchService` | Grants into the profile, gives fluff, net upgrade affects windows |
+| `CloudService` | Spawns all three types at their distances |
+| `CloudTypes` | Rainy and Windy enabled |
+| `WorldService` | Builds home islands per D9 and assigns one per player |
+| `Remotes` | New intent remotes (section 7) |
+| `HudController` | Currency and fluff display |
+| `Telemetry` | Economy events (AnalyticsService economy events, verify API first), save failures |
+| `default.project.json` | Packages folder |
+| `tests/` | New specs for the pure modules |
+
+## 7. Remotes (intent only, all validated and rate limited)
+
+| Remote | Args | Server checks |
+| --- | --- | --- |
+| `PlantSeed` | plotIndex, plantId | profile active, plot owned and unlocked and empty, plant exists, can afford |
+| `AssignCloud` | plotIndex, cloudUid or nil | cloud owned, not assigned elsewhere, player near own island |
+| `Harvest` | plotIndex | growth >= 1, then reward, clear plot |
+| `BuyUpgrade` | upgradeId | exists, next tier exists, can afford |
+| `DataChanged` | (server to client) | sends a trimmed view of the profile, never trusted back |
+
+Existing catch remotes keep their Phase 1 checks. A shared `RateLimiter` applies per player per
+remote (for example 5 calls per second, burst 10); excess calls are dropped and counted in
+Telemetry.
+
+## 8. Data flow
+
+```
+Player joins
+  -> DataService:StartSessionAsync("Player_<id>", Cancel = player left)
+  -> nil? kick with "Couldn't load your data, please rejoin"
+  -> migrate + reconcile -> apply capped offline growth (now - lastSeen, max 2 h)
+  -> WorldService assigns home island -> client gets DataChanged
+Catch success (CatchService) -> EconomyService.addCloud + addFluff -> DataChanged
+Plant / Assign / Harvest / Upgrade remote -> RateLimiter -> service validates -> EconomyService -> DataChanged
+Growth tick (server, every few seconds) -> Garden math on each active plot
+Player leaves / server closes -> lastSeen = os.time() -> EndSession (ProfileStore saves)
+Session lost elsewhere (OnSessionEnd while player present) -> kick
+```
+
+## 9. Edge cases
+
+- Profile fails to load, or another server holds the lock: kick with a friendly message; never
+  play on an unsaved blank profile.
+- Session ends while the player is still in the server (stolen or lost): stop all writes, kick.
+- Writes after `IsActive()` is false: every service checks before changing data.
+- Clock: only server `os.time()`; a negative or huge offline gap counts as 0 or the 2 h cap.
+- Leaving mid-catch or mid-harvest: challenge dropped; harvest is atomic on the server.
+- Same cloud assigned to two plots, deleted cloud still assigned: validated on assign and on load.
+- NaN, negative or non-integer currency: Economy rejects and logs; values clamped on load.
+- Remote spam: rate limited; repeated abuse logged, not kicked (cozy game, keep it simple).
+- Server shutdown with many players: BindToClose lets ProfileStore finish saving.
+- DataStore outage (`ProfileStore.IsCriticalState`): show a gentle "saving is slow" notice; play
+  continues, ProfileStore retries.
+- Studio: mock mode unless API access is on; a clear Output line says which mode is active.
+
+## 10. How to test
+
+Automated (Lune, every change): growth math and offline cap, migrations (v0 to v1, unknown future
+version), rate limiter, economy math and validation, plus all Phase 1 tests.
+Checks every change: `lune run tests/run`, `lune run tests/syntax`, `stylua --check src tests`,
+`selene src`, `rojo build`, then a Studio playtest via MCP.
+
+Gate tests run against a **separate test DataStore name** (for example `PlayerData_Test`)
+selected automatically in Studio, so tests can never overwrite real player saves.
+
+| Gate item | How |
+| --- | --- |
+| Loop end to end | Studio playtest: catch all three types, plant, assign, grow, harvest, upgrade |
+| Rejoin | Studio with API access on (approval 3.2): play, stop, play again, data intact |
+| Graceful shutdown | Studio stop and `game:Shutdown()` mid-session, then rejoin: nothing lost |
+| Abrupt termination | Can't be faked in Studio. Covered by ProfileStore's periodic auto-save and lock expiry; tested in the private place by shutting servers down from the Creator Dashboard; the documented worst case is losing changes since the last auto-save |
+| Schema migration | Unit tests for every path including failures, plus: save a real v1 profile to the test store, add a test v2 migration, rejoin, verify, rejoin again |
+| Session lock and server hop | Two live servers in a private published place (approval 3.3, D14): join A, hop to B, verify B waits for A's lock and gets the latest data |
+| Farming limits | Repeated starter and same-cloud catches pay fluff only within the limits |
+| Collection cap | Catch at 200 clouds: converts to fluff, no owned cloud or plot assignment changes |
+
+## 11. Milestones (each ends with checks, a Studio playtest and a commit)
+
+1. **Data foundation:** ProfileStore, DataService, DataSchema, migrations, RateLimiter, tests.
+2. **Three cloud types:** Rainy and Windy enabled, distances, catch tuning, fluff.
+3. **Home and garden:** home islands (D9), plots, plant, assign, growth, harvest (D16).
+4. **Economy and upgrades:** currency UI, upgrades (D17), economy telemetry.
+5. **Gate pass:** gate tests, tuning, playtest guide update, PR for review.
+
+## 12. Out of scope for Phase 2
+
+Storm event and rewards (Phase 3), decorating, final art, sound, tutorial (Phase 4), any Robux
+products or shop (Phase 6), trading, gifting, friend visits, leaderboards, daily quests.
