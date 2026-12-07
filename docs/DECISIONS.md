@@ -33,6 +33,10 @@ Emile's exact words (2026-12-07), answering "Do you approve D18 Option A (hand-p
 
 **Approved scope:** D18 Option A. The islands (Shared and Home_1 to Home_8) and the fall reset are placed in `Workspace/World` in the place, so Emile can see and edit them in Edit mode; WorldService finds and assigns them instead of cloning. Cloud and plant templates sit on a visible Templates shelf in Workspace that the server moves out of sight at startup and clones from. A helper copies Home_1 to the other homes while keeping their positions. Replaces the runtime island placement from D12/section 13 (the models stay Studio-built and snapshotted in `assets/`). The build waits for Emile's OK on its plan (PLAN.md section 14). **Not covered:** deleting the stray "Hello world" scripts or the default SpawnLocation in Workspace, and saving the place to Roblox; each needs its own yes.
 
+Emile's exact words (2026-12-07), answering "Is the D18 plan OK to build, including the commit of about 34 files?": "Plan OK, build it"
+
+**Approved scope:** PLAN.md section 14 as committed in `b7f21af`, including one commit of about 34 files (over the 20-file line). **Not covered:** deleting the stray scripts or default SpawnLocation, saving the place to Roblox, plugin installs.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -101,6 +105,8 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | D18 built: the world is hand-placed in `Workspace/World` (Shared, Home_1 to Home_8, FallReset) and the cloud and plant templates sit on a `Workspace/Templates` shelf moved to ServerStorage at server start. WorldService finds homes instead of placing them; contract checks (names, pivots, plots on their island) shared by the game and the tests; `tools/CopyHome.luau` added. Studio did not accept an undo waypoint from the MCP edit. Snapshot rebuilt in `assets/World` and `assets/Templates`. |
+| 2026-12-07 | Emile approved the D18 plan, PLAN.md section 14, and the ~34-file commit ("Plan OK, build it"). |
 | 2026-12-07 | Emile asked that everything be editable in Edit mode and approved D18 Option A ("Approve D18 A"). Plan goes in PLAN.md section 14. |
 | 2026-12-07 | Studio's save dialog could not be driven remotely, so Emile chose the Luau export ("Export via Luau") for the first asset snapshot: Studio dump to JSON, Lune rebuild of `build/place.rbxl`, then `rojo syncback` into `assets/`. All 1,974 dumped values across 219 instances matched after the round trip. Contract test `tests/Assets.spec.luau` added. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 21, a save, not a publish) so the Studio-built models in ServerStorage/Assets are kept. World switched to those models (7a77a9d). |

@@ -1,31 +1,40 @@
 --!strict
--- The world's models (D12): real Models built in Roblox Studio and kept in
--- ServerStorage/Assets in the place (not in the Rojo project, so `rojo serve`
--- never touches them). Scripts clone and place them; they never build parts.
+-- The world's models (D12, D18). The islands and the fall reset are placed by
+-- hand in Workspace/World, so they can be edited in Studio's Edit mode;
+-- WorldService finds them. Cloud and plant templates sit on a visible shelf,
+-- Workspace/Templates; init() moves the shelf into ServerStorage before any
+-- service starts, and clone() copies from there.
 --
--- Each template's pivot is its origin: islands at the top-surface centre,
--- clouds at the body centre, plants at the base. Islands face -Z toward the
--- shared island. `check` tests every name the scripts rely on (AssetContracts).
+-- Template pivots: clouds at the body centre, plants at the base. `check`
+-- tests every name and pivot the scripts rely on (AssetContracts).
 
 local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 local AssetContracts = require(script.Parent:WaitForChild("AssetContracts"))
+local GardenConfig =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config:WaitForChild("GardenConfig"))
 
 local Assets = {}
 
-local CONTRACTS = AssetContracts.templates
+local function shelf(): Instance?
+	return ServerStorage:FindFirstChild("Templates") or Workspace:FindFirstChild("Templates")
+end
 
-local function find(root: Instance?, path: string): Instance?
-	local node = root
-	for name in string.gmatch(path, "[^/]+") do
-		node = node and node:FindFirstChild(name)
+-- Moves the template shelf out of Workspace, so players never see or touch
+-- it. Called by the server bootstrap before any service's init().
+function Assets.init()
+	local templates = Workspace:FindFirstChild("Templates")
+	if templates then
+		templates.Parent = ServerStorage
+	elseif not ServerStorage:FindFirstChild("Templates") then
+		warn("[Assets] missing Workspace/Templates (the cloud and plant shelf)")
 	end
-	return node
 end
 
 -- The template at `path` (for example "Clouds/Sunny"), or nil.
 function Assets.template(path: string): Model?
-	local node = find(ServerStorage:FindFirstChild("Assets"), path)
+	local node = AssetContracts.find(shelf(), path)
 	return if node and node:IsA("Model") then node else nil
 end
 
@@ -33,36 +42,19 @@ end
 function Assets.clone(path: string): Model?
 	local template = Assets.template(path)
 	if not template then
-		warn("[Assets] missing model ServerStorage/Assets/" .. path)
+		warn("[Assets] missing model Templates/" .. path)
 		return nil
 	end
 	return template:Clone()
 end
 
--- Every broken contract, one line each; empty when all is well.
+-- Every broken contract in the world and on the shelf, one line each; empty
+-- when all is well.
 function Assets.check(): { string }
-	local problems = {}
-	for path, names in CONTRACTS do
-		local template = Assets.template(path)
-		if not template then
-			table.insert(problems, "missing model " .. path)
-		else
-			if not template.PrimaryPart then
-				table.insert(problems, path .. " has no PrimaryPart")
-			end
-			for _, name in names do
-				if not find(template, name) then
-					table.insert(problems, path .. " is missing " .. name)
-				end
-			end
-		end
+	local problems = AssetContracts.checkWorld(Workspace:FindFirstChild("World"), GardenConfig.HomeCount)
+	for _, problem in AssetContracts.checkTemplates(shelf()) do
+		table.insert(problems, problem)
 	end
-	local home = Assets.template("Islands/Home")
-	local label = home and home:FindFirstChild(AssetContracts.ownerLabel, true)
-	if home and not (label and label:IsA("TextLabel")) then
-		table.insert(problems, "Islands/Home is missing a TextLabel named " .. AssetContracts.ownerLabel)
-	end
-	table.sort(problems)
 	return problems
 end
 

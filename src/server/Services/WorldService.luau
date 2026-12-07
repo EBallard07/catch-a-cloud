@@ -1,8 +1,8 @@
 --!strict
--- Places the world from the Studio-built models (D12): the shared island and
--- the personal home islands around it (D9). Hands one home island to each
--- player while they are in the server. Only the invisible fall reset is made
--- in code, because it is gameplay safety, not art.
+-- Finds the hand-placed world (D18): the shared island and the personal home
+-- islands in Workspace/World, built and edited in Studio (D9, D12). Hands one
+-- home island to each player while they are in the server. Nothing here
+-- places art; moving an island in Edit mode moves it in the game.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,7 +10,6 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
-local GardenConfig = require(Shared.Config:WaitForChild("GardenConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
 local WorldService = {}
@@ -29,45 +28,55 @@ local homes: { Home } = {}
 local owners: { [Player]: Home } = {}
 local assignedListeners: { (Player, Home) -> () } = {}
 
-WorldService.IslandCenter = Vector3.new(0, 50, 0) -- the shared island's pivot (top part centre)
+-- read from the placed shared island in init (its pivot is its top part's centre)
+WorldService.IslandCenter = Vector3.new(0, 50, 0)
 WorldService.IslandRadius = 70
 -- where the shared spawn puts players; replaced by the real spawn's position in init
 WorldService.SpawnPosition = WorldService.IslandCenter + Vector3.new(0, 5, 30)
 
-local function placeHome(index: number, parent: Instance): Home?
-	local model = Assets.clone("Islands/Home")
-	if not model then
+-- half a part's footprint along a world direction
+local function halfExtent(part: BasePart, dir: Vector3): number
+	local cf = part.CFrame
+	local s = part.Size
+	return (
+		math.abs(cf.RightVector:Dot(dir)) * s.X
+		+ math.abs(cf.UpVector:Dot(dir)) * s.Y
+		+ math.abs(cf.LookVector:Dot(dir)) * s.Z
+	) / 2
+end
+
+-- Reads one placed home island; nil (the check has already said why) if it
+-- lacks a part the game needs.
+local function readHome(index: number, model: Model): Home?
+	local pad = model:FindFirstChild("SpawnPad")
+	local plotsFolder = model:FindFirstChild("Plots")
+	if not (model.PrimaryPart and pad and pad:IsA("BasePart") and plotsFolder) then
 		return nil
 	end
-	local angle = (index - 1) / GardenConfig.HomeCount * math.pi * 2
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	-- the template's origin is its top surface; sit it 0.05 above the shared
-	-- island's surface so the overlapping edge doesn't flicker
-	local surface = WorldService.IslandCenter
-		+ outward * GardenConfig.HomeRingRadius
-		+ Vector3.new(0, 2.05, 0)
-	model:PivotTo(CFrame.lookAt(surface, surface - outward)) -- -Z faces the shared island
-	model.Name = "Home_" .. index
+	local plots = {}
+	for i = 1, DataSchema.PLOT_COUNT do
+		local plot = plotsFolder:FindFirstChild("Plot_" .. i)
+		if not (plot and plot:IsA("BasePart")) then
+			return nil
+		end
+		plot:SetAttribute("PlotIndex", i)
+		plots[i] = plot
+	end
+	local pivot = model:GetPivot()
+	-- face the shared island from wherever the home was placed, so a moved or
+	-- rotated home still works
+	local toShared = WorldService.IslandCenter - pivot.Position
+	local flat = Vector3.new(toShared.X, 0, toShared.Z)
+	local front = if flat.Magnitude > 1e-3 then flat.Unit else pivot.LookVector
 	model:SetAttribute("HomeIndex", index)
 	model:SetAttribute("OwnerUserId", 0)
 	-- streams in as one piece; the owner's own island never streams out (see assign)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-
-	local plots = {}
-	local plotsFolder = model:FindFirstChild("Plots") :: Instance
-	for i = 1, DataSchema.PLOT_COUNT do
-		local plot = plotsFolder:FindFirstChild("Plot_" .. i) :: BasePart
-		plot:SetAttribute("PlotIndex", i)
-		plots[i] = plot
-	end
-	local pad = model:FindFirstChild("SpawnPad") :: BasePart
 	local sign = model:FindFirstChild("OwnerLabel", true)
-
-	model.Parent = parent
 	return {
 		index = index,
-		center = surface,
-		front = -outward,
+		center = pivot.Position,
+		front = front,
 		spawn = pad.Position,
 		model = model,
 		plots = plots,
@@ -75,50 +84,73 @@ local function placeHome(index: number, parent: Instance): Home?
 	}
 end
 
-function WorldService.init()
-	local folder = Instance.new("Folder")
-	folder.Name = "World"
-	folder.Parent = Workspace
+-- the fall reset from the place, or the old invisible plane if it is missing
+-- (fall safety never depends on art)
+local function fallReset(world: Instance): BasePart
+	local part = world:FindFirstChild("FallReset")
+	if part and part:IsA("BasePart") then
+		return part
+	end
+	local plane = Instance.new("Part")
+	plane.Name = "FallReset"
+	plane.Anchored = true
+	plane.Size = Vector3.new(2048, 1, 2048)
+	plane.CFrame = CFrame.new(0, -40, 0)
+	plane.Transparency = 1
+	plane.CanCollide = false
+	plane.Parent = world
+	return plane
+end
 
-	local problems = Assets.check()
-	for _, problem in problems do
+function WorldService.init()
+	for _, problem in Assets.check() do
 		warn("[Assets] " .. problem)
 	end
 
-	local shared = Assets.clone("Islands/Shared")
-	if shared then
-		shared:PivotTo(CFrame.new(WorldService.IslandCenter))
-		shared.Parent = folder
+	local world = Workspace:FindFirstChild("World")
+	if not world then
+		warn("[WorldService] Workspace/World is missing; the world is not built")
+		world = Instance.new("Folder")
+		world.Name = "World"
+		world.Parent = Workspace
+	end
+	local world_ = world :: Instance
+
+	local shared = world_:FindFirstChild("Shared")
+	if shared and shared:IsA("Model") and shared.PrimaryPart then
+		WorldService.IslandCenter = shared:GetPivot().Position
+		WorldService.IslandRadius = halfExtent(shared.PrimaryPart, Vector3.xAxis)
 		local spawn = shared:FindFirstChild("Spawn")
 		if spawn and spawn:IsA("BasePart") then
 			WorldService.SpawnPosition = spawn.Position + Vector3.new(0, 2.5, 0)
 		end
-	else
-		warn("[WorldService] the shared island model is missing; the world is not built")
 	end
 
-	-- home islands in a ring that overlaps the shared island's edge, so players
-	-- walk straight between home and the shared sky
-	local homesFolder = Instance.new("Folder")
-	homesFolder.Name = "Homes"
-	homesFolder.Parent = folder
-	for i = 1, GardenConfig.HomeCount do
-		local home = placeHome(i, homesFolder)
+	-- every home placed in World/Homes, in index order
+	local homesFolder = world_:FindFirstChild("Homes")
+	if not homesFolder then
+		homesFolder = Instance.new("Folder")
+		homesFolder.Name = "Homes"
+		homesFolder.Parent = world_
+	end
+	local found: { { index: number, model: Model } } = {}
+	for _, child in (homesFolder :: Instance):GetChildren() do
+		local index = tonumber(string.match(child.Name, "^Home_(%d+)$"))
+		if index and child:IsA("Model") then
+			table.insert(found, { index = index, model = child })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.index < b.index
+	end)
+	for _, entry in found do
+		local home = readHome(entry.index, entry.model)
 		if home then
 			table.insert(homes, home)
 		end
 	end
 
-	-- safety net: anyone who falls off is respawned
-	local killPlane = Instance.new("Part")
-	killPlane.Name = "FallReset"
-	killPlane.Anchored = true
-	killPlane.Size = Vector3.new(2048, 1, 2048)
-	killPlane.CFrame = CFrame.new(0, -40, 0)
-	killPlane.Transparency = 1
-	killPlane.CanCollide = false
-	killPlane.Parent = folder
-	killPlane.Touched:Connect(function(hit: BasePart)
+	fallReset(world_).Touched:Connect(function(hit: BasePart)
 		local humanoid = hit.Parent and hit.Parent:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.Health = 0

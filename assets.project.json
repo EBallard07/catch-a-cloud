@@ -2,10 +2,13 @@
   "name": "catch-the-cloud-assets",
   "tree": {
     "$className": "DataModel",
-    "ServerStorage": {
-      "$className": "ServerStorage",
-      "Assets": {
-        "$path": "assets"
+    "Workspace": {
+      "$className": "Workspace",
+      "World": {
+        "$path": "assets/World"
+      },
+      "Templates": {
+        "$path": "assets/Templates"
       }
     }
   }

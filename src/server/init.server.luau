@@ -4,6 +4,10 @@
 
 local Services = script:WaitForChild("Services")
 
+-- the template shelf leaves Workspace before anything else runs (D18)
+local Assets = require(script:WaitForChild("Assets")) :: any
+Assets.init()
+
 local order = {
 	"Telemetry",
 	"DataService",
