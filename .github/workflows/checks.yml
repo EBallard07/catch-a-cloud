@@ -1,0 +1,67 @@
+# The same checks run locally before every commit (README, PLAN.md):
+# tests, syntax, StyLua, Selene and a Rojo build. Tool versions come from
+# rokit.toml, so CI and your Mac use the same tools.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ROKIT_VERSION: "1.2.0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Rokit tools
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.rokit/bin
+            ~/.rokit/tool-storage
+          key: rokit-${{ runner.os }}-${{ env.ROKIT_VERSION }}-${{ hashFiles('rokit.toml') }}
+
+      - name: Install Rokit and the pinned tools
+        env:
+          GITHUB_PAT: ${{ github.token }}
+        run: |
+          if [ ! -x "$HOME/.rokit/bin/rokit" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf \
+              "https://raw.githubusercontent.com/rojo-rbx/rokit/v${ROKIT_VERSION}/scripts/install.sh" \
+              | bash -s -- "$ROKIT_VERSION"
+          fi
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.rokit/bin:$PATH"
+          rokit authenticate github --token "$GITHUB_PAT"
+          rokit install --no-trust-check
+
+      - name: Unit tests
+        run: lune run tests/run
+
+      - name: Syntax
+        run: lune run tests/syntax
+
+      - name: Formatting (StyLua)
+        run: stylua --check src tests tools
+
+      - name: Lint (Selene)
+        run: |
+          selene generate-roblox-std
+          selene src
+
+      - name: Rojo build
+        run: |
+          mkdir -p build
+          rojo build -o build/check.rbxl
