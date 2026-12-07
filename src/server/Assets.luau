@@ -12,8 +12,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local AssetContracts = require(script.Parent:WaitForChild("AssetContracts"))
-local GardenConfig =
-	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config:WaitForChild("GardenConfig"))
+local ArtChoice = require(script.Parent:WaitForChild("ArtChoice"))
+local Config = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
+local ArtConfig = require(Config:WaitForChild("ArtConfig"))
+local GardenConfig = require(Config:WaitForChild("GardenConfig"))
 
 local Assets = {}
 
@@ -39,13 +41,21 @@ function Assets.template(path: string): Model?
 end
 
 -- A fresh copy of the template at `path`, or nil with a warning naming it.
+-- Cloud copies keep only the art folder ArtConfig.CloudArt picks (D20).
 function Assets.clone(path: string): Model?
 	local template = Assets.template(path)
 	if not template then
 		warn("[Assets] missing model Templates/" .. path)
 		return nil
 	end
-	return template:Clone()
+	local copy = template:Clone()
+	if string.sub(path, 1, 7) == "Clouds/" then
+		local problem = ArtChoice.apply(copy, ArtConfig.CloudArt)
+		if problem then
+			warn("[Assets] " .. problem)
+		end
+	end
+	return copy
 end
 
 -- Every broken contract in the world and on the shelf, one line each; empty

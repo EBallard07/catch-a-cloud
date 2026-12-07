@@ -151,9 +151,13 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1),
 		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * net,
 	}
-	-- TODO(human): a previous challenge still sitting in state.challenge was never
-	-- submitted (the player let the ring time out, or the client dropped it).
-	-- Record it in Telemetry here before it is replaced, so catch rates add up.
+	-- a previous challenge still here was never submitted (the ring timed out on
+	-- the client, or the client dropped it); count it as abandoned so every
+	-- catchStarted has a matching catchResult and catch rates add up
+	local previous = state.challenge
+	if previous then
+		Telemetry.catchResult(player, previous.style, false, { reason = "abandoned" })
+	end
 	state.challenge = challenge
 	Telemetry.catchStarted(player, style)
 

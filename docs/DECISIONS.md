@@ -45,6 +45,10 @@ Emile's exact words (2026-12-07 18:34 UTC), answering "Do you approve D20 as the
 
 **Approved scope:** D20 as recommended. Sunny is the first Blender model, then a plant, then a decor prop, the island last. Route A: export from Blender and import by hand with Studio's 3D Importer, into a scratch place first. Constraints: one evening timebox; an invisible anchor Part stays the PrimaryPart with one welded MeshPart at the centre pivot; vertex colors or one material, no SurfaceAppearance; low triangle count and Box collision; the startup check and tests pass unchanged; the Part version stays as a switch-back toggle; the .blend file, export script and an asset ID list are committed. No second model before the Phase 1 playtests; Milestone 5 stays the priority. The build waits for Emile's OK on its plan (PLAN.md section 15). **Not covered (each needs its own yes):** any upload to Roblox, choosing or creating the account or group that owns uploads, Open Cloud API keys, and replacing models in the place.
 
+Emile's exact words (2026-12-07), answering "Is the Sunny plan (PLAN.md section 15) OK to build?": "Plan OK, build it"
+
+**Approved scope:** PLAN.md section 15 as committed in `b150766`: the Blender build script, .blend and FBX export, the `PartArt`/`MeshArt` folders with the `CloudArt` switch, and its test. **Not covered:** the mesh upload through the 3D Importer and the choice of its owner (asked at the gate), saving the place to Roblox, pushing.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -115,6 +119,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved PLAN.md section 15 ("Plan OK, build it"). Sunny build starts; the upload stays gated. |
 | 2026-12-07 | War Room on the first Blender model (5 advisors, anonymous peer review, chairman; code checked: CloudVisualController only moves and scales the whole model). Emile approved D20 ("Approve D20"): Sunny first, Route A, one evening timebox. Upload ownership still open. |
 | 2026-12-07 | D19 steps 1 and 2 done: blender_mcp v1.0.3 cloned to ~/CIEL/Claude/Repos/blender_mcp (`2cea8d5`, code reviewed: localhost only, no outbound network), add-on built (`mcp-1.0.3.zip`, 17,975 bytes) and installed and enabled in Blender 5.3. A community add-on (`mcp-for-blender` v2.2, used by ashen-grimoire) already listens on 9876, so with Emile's yes ("Yes, use 9877") the official add-on moved to port 9877. Registration as `blender-lab` is Emile's step. |
 | 2026-12-07 | Emile approved D19 install steps 1 and 2 ("Approve steps 1 and 2"): clone projects.blender.org/lab/blender_mcp at v1.0.3 into ~/CIEL/Claude/Repos/blender_mcp (read before use) and install its add-on into Blender 5.3. Registering the server in Claude settings is Emile's own step. |
