@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (latest approval: D19, 2026-12-07)
+Last updated: 2026-12-07 (latest approval: D20, 2026-12-07)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -41,6 +41,10 @@ Emile's exact words (2026-12-07), answering "For Blender (D19), which option sho
 
 **Approved scope:** D19 Option B: connect Claude to Blender 5.3 through a Blender MCP connector to build and improve models, and keep what is learned as a reusable Blender-to-Roblox guide for Emile's other games. **Not covered (each needs its own yes, naming the action):** downloading the connector, installing its Blender add-on or its server, any change to Claude's settings (Emile makes that change himself under CIEL Law 1), uploading any mesh to Roblox, and replacing models in the place.
 
+Emile's exact words (2026-12-07 18:34 UTC), answering "Do you approve D20 as the council recommends?" after the War Room on the first Blender model: "Approve D20"
+
+**Approved scope:** D20 as recommended. Sunny is the first Blender model, then a plant, then a decor prop, the island last. Route A: export from Blender and import by hand with Studio's 3D Importer, into a scratch place first. Constraints: one evening timebox; an invisible anchor Part stays the PrimaryPart with one welded MeshPart at the centre pivot; vertex colors or one material, no SurfaceAppearance; low triangle count and Box collision; the startup check and tests pass unchanged; the Part version stays as a switch-back toggle; the .blend file, export script and an asset ID list are committed. No second model before the Phase 1 playtests; Milestone 5 stays the priority. The build waits for Emile's OK on its plan (PLAN.md section 15). **Not covered (each needs its own yes):** any upload to Roblox, choosing or creating the account or group that owns uploads, Open Cloud API keys, and replacing models in the place.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -68,6 +72,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D15 | Catch minigame style | A: timing ring tap. B: drag to track. C: hold-release meter | Prototype A and B, keep the better | Phase 1 | Approved by Emile | Prototype A (timing ring) and B (drag to track) in Phase 1, keep the better one after testing |
 | D18 | Edit-mode world | A: hand-placed islands in Workspace, visible template shelf for clouds and plants, Home_1 copy helper. B: keep runtime build, add an Edit-mode preview that is thrown away | A | Editing the world by hand in Studio | Approved by Emile | Option A: islands and fall reset placed in Workspace/World and assigned by WorldService; cloud and plant templates on a visible shelf moved out of sight at startup; Home_1 copy helper. Plan in PLAN.md section 14 needs its own OK. |
 | D19 | Blender connection | A: Blender Python scripts in the repo, run headless, no install. B: a Blender MCP connector (add-on plus server in Claude settings), live and interactive | A | Blender-made models for this and later games | Approved by Emile | Option B: a Blender MCP connector. Downloads, installs, settings changes and Roblox uploads each need their own yes. |
+| D20 | First Blender model and route into Roblox | Model: Sunny cloud, a plant, the home island, or a decor prop. Route: A: export and import by hand with Studio's 3D Importer. B: upload by script through Open Cloud | Sunny first behind an invisible anchor Part, Route A, one evening timebox, playtests before a second model | Blender art in the game; the Blender-to-Roblox guide | Approved by Emile | Sunny first (then plant, prop, island), Route A, anchor Part plus one welded MeshPart, vertex colors, contracts and tests unchanged, Part version kept as a toggle, .blend and asset IDs committed. Uploads and upload ownership need their own yes. |
 
 ## Implementation assumptions (routine, within approved scope)
 
@@ -110,6 +115,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | War Room on the first Blender model (5 advisors, anonymous peer review, chairman; code checked: CloudVisualController only moves and scales the whole model). Emile approved D20 ("Approve D20"): Sunny first, Route A, one evening timebox. Upload ownership still open. |
 | 2026-12-07 | D19 steps 1 and 2 done: blender_mcp v1.0.3 cloned to ~/CIEL/Claude/Repos/blender_mcp (`2cea8d5`, code reviewed: localhost only, no outbound network), add-on built (`mcp-1.0.3.zip`, 17,975 bytes) and installed and enabled in Blender 5.3. A community add-on (`mcp-for-blender` v2.2, used by ashen-grimoire) already listens on 9876, so with Emile's yes ("Yes, use 9877") the official add-on moved to port 9877. Registration as `blender-lab` is Emile's step. |
 | 2026-12-07 | Emile approved D19 install steps 1 and 2 ("Approve steps 1 and 2"): clone projects.blender.org/lab/blender_mcp at v1.0.3 into ~/CIEL/Claude/Repos/blender_mcp (read before use) and install its add-on into Blender 5.3. Registering the server in Claude settings is Emile's own step. |
 | 2026-12-07 | Emile chose D19 Option B ("B: MCP connector") for Blender 5.3. Install steps go to him one by one. |

@@ -416,3 +416,78 @@ the place to Roblox, and any plugin install. Each needs its own yes.
   SpawnLocation, stray scripts), stop and report.
 - Not taken: keeping templates in ServerStorage and only displaying copies. It goes against
   Emile's direction to edit everything in place.
+
+## 15. D20 Sunny in Blender (approved by Emile 2026-12-07 as D20; this plan needs its own OK)
+
+**Goal.** Swap Sunny's visible parts for one Blender mesh without changing a line of the
+cloud contract, as a one evening pipeline test. Each step is written into the reusable guide as
+it happens. If the evening runs out, stop: Phase 1 playtests run on the Part version.
+
+**What Sunny is today (read from `assets/Templates/Clouds/Sunny.rbxm`).** 11 anchored Ball
+parts, none collide. `Body` (6 stud ball, cream, SmoothPlastic) is the PrimaryPart and pivot, and
+holds a PointLight. Five puffs (3.6 to 4.4 studs), two dark eyes and two blush dots (Transparency
+0.3) facing -Z, and a 2.4 stud Neon `Sun` up and to the right. About 11 by 8 by 7 studs overall.
+
+**What the code needs (checked).** `CloudVisualController` moves the whole model with `PivotTo`,
+hides it with `LocalTransparencyModifier` on every BasePart, and shrinks the follower copy with
+`Model:ScaleTo(0.5)`. `CatchController` raycasts into `Workspace/Clouds` and walks up to the Model
+for `CloudId`. Nothing reads child parts by name.
+
+**New template layout (same contract: Model `Sunny`, PrimaryPart `Body`, centre pivot).**
+- `Body` stays the PrimaryPart, set to Transparency 1. It keeps the PointLight and stays
+  raycastable, so it doubles as a generous tap target. Pivot and the Rojo PrimaryPart reference
+  do not move.
+- `PartArt` (Folder): today's puffs, eyes, blush and Sun, unchanged.
+- `MeshArt` (Folder): one MeshPart `CloudMesh` (body, puffs, eyes and blush in one mesh, vertex
+  colors) plus the Neon `Sun` kept as a Part, since one MeshPart has one material and Neon is
+  the glow. All anchored, CanCollide and CanTouch off, CollisionFidelity Box.
+- A small config value, `CloudArt = "Mesh"` or `"Parts"`, picks which folder each cloned cloud
+  keeps; the other folder is removed on clone. That is the switch back and the hook for an A/B
+  test later. A missing folder falls back to the other with one warning.
+- Rainy and Windy are untouched (no `PartArt`/`MeshArt` folders means keep everything).
+
+**Blender build (through the blender-lab connector, all reproducible).**
+- `art/blender/build_sunny.py`: builds the body from the same puff layout (spheres merged with
+  a voxel remesh, then decimated to a chunky low poly look, target under 3,000 triangles), adds
+  eyes and blush, paints vertex colors with today's Color3 values, origin at the Body centre,
+  transforms applied. 1 Blender unit = 1 stud.
+- Viewport screenshot checks against the Part version side by side.
+- Emile does the shape pass (appeal is where scripted models are weakest).
+- Export `art/export/Sunny.fbx`: forward -Z, up Y, selected objects only, no lights or cameras.
+- Saved as `art/blender/Sunny.blend`.
+
+**Into Roblox (Route A). Gate: needs Emile's separate yes, and the upload owner decided.**
+Importing with Studio's 3D Importer uploads the mesh to Roblox as an asset owned by whoever
+imports it, even into a scratch place. So before step 1 Emile picks the owner (his account or a
+group) and says yes to that one upload.
+1. Emile imports `Sunny.fbx` into a scratch place, scale unit Stud.
+2. Check and write down: size next to a default character, upright, facing -Z, vertex colors
+   intact, triangle count, where the importer put the mesh origin (it may recentre on the
+   bounding box; if so, record the offset).
+3. Into the game place: the MeshPart goes into `Templates/Clouds/Sunny/MeshArt` at the recorded
+   offset from `Body`; the other parts move into `PartArt`; `Body` goes invisible.
+4. The asset ID goes in `art/ASSETS.md` (asset, ID, owner, date, source file).
+
+**Code changes (small).** `Assets.get` (or `CloudService` on clone) keeps one art folder by
+`CloudArt`. A test checks the choice and the fallback. No contract changes.
+
+**Edge cases.**
+- Moderation not finished, or the mesh fails to load: set `CloudArt = "Parts"`.
+- Importer origin offset: measured in step 2 and fixed in the template, not in code.
+- ScaleTo on a MeshPart: covered by the follower check in the playtest.
+
+**How to test.**
+- `lune run tests/run`, `tests/syntax`, `stylua --check`, `selene src`, `rojo build`.
+- Studio playtest: catch Sunny by tap and by button; it hides, then reappears; the follower is
+  half size and follows; Rainy and Windy are unchanged; `CloudArt = "Parts"` brings the old look
+  back.
+- Device emulator on a phone profile, to check frame time.
+- A real low end phone in the Phase 1 playtests.
+- Snapshot after (Download a Copy into `build/`, syncback), so the repo matches the place.
+
+**Files.** About 8: PLAN.md, DECISIONS.md, `art/blender/build_sunny.py`, `art/blender/Sunny.blend`,
+`art/export/Sunny.fbx`, `art/ASSETS.md`, the config and the clone code, one test, plus the Sunny
+snapshot. The guide lives outside the repo, in `~/CIEL/Claude/Resources/blender-to-roblox/`.
+
+**Not covered:** the upload itself and choosing its owner (asked at the gate), Open Cloud keys,
+saving the place to Roblox, pushing `phase2`, and any second model.
