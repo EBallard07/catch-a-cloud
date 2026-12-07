@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 
 local Controllers = script.Parent
 local CloudVisualController = require(Controllers:WaitForChild("CloudVisualController"))
@@ -126,7 +127,7 @@ end
 
 function EffectsController.start()
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
-	feed.OnClientEvent:Connect(function(userId: any, cloudId: any, cloudType: any)
+	feed.OnClientEvent:Connect(function(userId: any, cloudId: any, cloudType: any, variant: any)
 		if type(cloudId) ~= "string" then
 			return
 		end
@@ -136,7 +137,14 @@ function EffectsController.start()
 		end
 		local def = type(cloudType) == "string" and CloudTypes[cloudType] or nil
 		local accent = (def and def.accent) or Color3.fromRGB(255, 205, 80)
-		EffectsController.burst(position, accent, if userId == player.UserId then OWN_BURST else OTHER_BURST)
+		local count = if userId == player.UserId then OWN_BURST else OTHER_BURST
+		-- Golden and Rainbow catches (D23) burst bigger, in their own colour
+		local rare = type(variant) == "string" and VariantConfig.Variants[variant] or nil
+		if rare then
+			accent = rare.color or accent
+			count = math.floor(count * 1.8)
+		end
+		EffectsController.burst(position, accent, count)
 	end)
 end
 

@@ -132,7 +132,8 @@ local function attempt(cloudId: string)
 	if type(result) == "table" and result.success then
 		EffectsController.celebrateOwn(cloudId, result.fluff) -- before the cloud hides (D22)
 		CloudVisualController.onCaught(cloudId, CatchConfig.RecatchCooldown)
-		local text = "You caught a " .. cloudName(cloudId) .. "!"
+		local variant = if type(result.variant) == "string" then result.variant .. " " else ""
+		local text = "You caught a " .. variant .. cloudName(cloudId) .. "!"
 		local fluff = result.fluff
 		if type(fluff) == "number" and fluff > 0 then
 			text ..= string.format(" +%d fluff", fluff)
@@ -142,6 +143,19 @@ local function attempt(cloudId: string)
 			text ..= " It will follow you home."
 		end
 		HudController.showFeedback(text, GOOD, 2.5)
+		-- Cloud Book (D23): a new entry gets its own line once the catch line has been read
+		local bonus = result.bookBonus
+		if result.newEntry == true then
+			local line = if result.bookComplete == true
+				then "Cloud Book complete!"
+				else "New in your Cloud Book!"
+			if type(bonus) == "number" and bonus > 0 then
+				line ..= string.format(" +%d Sunbeams", bonus)
+			end
+			task.delay(2.6, function()
+				HudController.showFeedback(line, Color3.fromRGB(255, 200, 235), 3)
+			end)
+		end
 	else
 		local why = if type(result) == "table" then result.reason else nil
 		HudController.showFeedback(REASON_TEXT[why or ""] or "So close! Try again.", SOFT)

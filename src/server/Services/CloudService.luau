@@ -11,6 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
+local Variants = require(Shared:WaitForChild("Variants"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
@@ -82,6 +84,67 @@ function CloudService.getCloud(id: string): CloudRecord?
 	return clouds[id]
 end
 
+-- Golden or Rainbow (D23), or nil. The model's attributes are the truth, so
+-- clients see the same thing; only the server can set them.
+function CloudService.variantOf(record: CloudRecord): string?
+	local variant = record.model:GetAttribute("Variant")
+	return if Variants.isVariant(VariantConfig :: any, variant) then variant :: string else nil
+end
+
+local function setVariant(record: CloudRecord, variant: string?, untilTime: number)
+	record.model:SetAttribute("Variant", variant)
+	record.model:SetAttribute("VariantUntil", if variant then untilTime else nil)
+end
+
+-- Turns roaming clouds Golden or Rainbow now and then and back again (D23).
+-- Starter clouds never change, so the first catch stays simple.
+local function runVariants()
+	local order = {}
+	for _, id in VariantConfig.Order do
+		if VariantConfig.Variants[id] then
+			table.insert(order, id)
+		end
+	end
+	local nextAt: { [string]: number } = {}
+	local start = Workspace:GetServerTimeNow()
+	for _, id in order do
+		local def = VariantConfig.Variants[id]
+		nextAt[id] = start + Variants.nextWait(def.everySeconds, VariantConfig.Jitter, rng:NextNumber())
+	end
+	while true do
+		task.wait(1)
+		local t = Workspace:GetServerTimeNow()
+		local candidates = {}
+		for _, record in clouds do
+			local untilTime = record.model:GetAttribute("VariantUntil")
+			local variant = CloudService.variantOf(record)
+			if variant and (type(untilTime) ~= "number" or t >= untilTime) then
+				setVariant(record, nil, 0)
+				variant = nil
+			end
+			table.insert(candidates, { id = record.id, isStarter = record.isStarter, variant = variant })
+		end
+		for _, id in order do
+			local def = VariantConfig.Variants[id]
+			if t >= nextAt[id] then
+				nextAt[id] = t + Variants.nextWait(def.everySeconds, VariantConfig.Jitter, rng:NextNumber())
+				if Variants.countActive(candidates, id) < def.maxAtOnce then
+					local pick = Variants.pickCloud(candidates, rng:NextNumber())
+					local record = pick and clouds[pick]
+					if record then
+						setVariant(record, id, t + def.lastsSeconds)
+						for _, c in candidates do
+							if c.id == pick then
+								c.variant = id
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Where the cloud is at a given server time.
 function CloudService.positionAt(record: CloudRecord, serverTime: number): Vector3
 	local t = serverTime - record.spawnTime
@@ -128,6 +191,8 @@ function CloudService.start()
 			spawnCloud(id, home, false)
 		end
 	end
+
+	task.spawn(runVariants)
 end
 
 return CloudService

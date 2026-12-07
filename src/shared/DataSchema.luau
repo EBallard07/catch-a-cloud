@@ -13,14 +13,19 @@ DataSchema.VERSION = 1
 DataSchema.PLOT_COUNT = 6
 DataSchema.STARTING_PLOTS = 3
 DataSchema.CLOUD_TYPES = { "Sunny", "Rainy", "Windy" }
+DataSchema.VARIANTS = { "Golden", "Rainbow" } -- D23; a cloud with no variant is "Normal"
 
 local CLOUD_TYPE_SET = {}
 for _, id in DataSchema.CLOUD_TYPES do
 	CLOUD_TYPE_SET[id] = true
 end
+local VARIANT_SET = {}
+for _, id in DataSchema.VARIANTS do
+	VARIANT_SET[id] = true
+end
 
 export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
-export type CloudEntry = { type: string, caughtAt: number }
+export type CloudEntry = { type: string, caughtAt: number, variant: string? }
 export type Data = {
 	version: number,
 	currency: number,
@@ -32,6 +37,7 @@ export type Data = {
 	lastSeen: number,
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
+	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 }
 
 export type Migration = (data: any) -> any
@@ -54,6 +60,7 @@ function DataSchema.template(): Data
 		lastSeen = 0,
 		stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
 		purchases = {},
+		book = {},
 	}
 end
 
@@ -113,6 +120,11 @@ local function repair(data: any)
 			data.upgrades[key] = cleanCount(level)
 		end
 	end
+	if type(data.book) == "table" then
+		for key, n in data.book do
+			data.book[key] = cleanCount(n)
+		end
+	end
 	if type(data.stats) == "table" then
 		data.stats.harvests = cleanCount(data.stats.harvests)
 		if type(data.stats.catches) == "table" then
@@ -168,6 +180,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 		if not CLOUD_TYPE_SET[cloud.type] or type(cloud.caughtAt) ~= "number" then
 			return false, "bad_cloud_entry"
 		end
+		if cloud.variant ~= nil and not VARIANT_SET[cloud.variant] then
+			return false, "bad_cloud_entry"
+		end
 	end
 	if type(data.plots) ~= "table" or #data.plots ~= DataSchema.PLOT_COUNT then
 		return false, "bad_plots"
@@ -193,6 +208,14 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.purchases) ~= "table" then
 		return false, "bad_purchases"
+	end
+	if type(data.book) ~= "table" then
+		return false, "bad_book"
+	end
+	for key, n in data.book do
+		if type(key) ~= "string" or #key > 32 or not isCount(n) then
+			return false, "bad_book"
+		end
 	end
 	return true, nil
 end
@@ -267,13 +290,23 @@ end
 
 -- Adds a caught cloud. Returns its uid, or nil if the collection is full or
 -- the type is unknown. Owned clouds are never removed to make room.
-function DataSchema.addCloud(data: Data, cloudType: string, now: number, cap: number): string?
+-- `variant` is "Golden" or "Rainbow" (D23), or nil for a normal cloud.
+function DataSchema.addCloud(
+	data: Data,
+	cloudType: string,
+	now: number,
+	cap: number,
+	variant: string?
+): string?
 	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
+		return nil
+	end
+	if variant ~= nil and not VARIANT_SET[variant] then
 		return nil
 	end
 	local uid = tostring(data.nextCloudUid)
 	data.nextCloudUid += 1
-	data.clouds[uid] = { type = cloudType, caughtAt = now }
+	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant }
 	return uid
 end
 
@@ -311,6 +344,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		harvests = data.stats.harvests,
 		plots = plots,
 		upgrades = deepCopy(data.upgrades),
+		book = deepCopy(data.book),
 	}
 end
 

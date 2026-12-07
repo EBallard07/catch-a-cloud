@@ -30,6 +30,7 @@ type Challenge = {
 	id: string,
 	cloudId: string,
 	style: string,
+	variant: string?, -- Golden or Rainbow when the catch began (D23); kept even if it ends mid-minigame
 	startTime: number, -- server time the minigame begins
 	seed: number,
 	-- ring
@@ -78,7 +79,15 @@ local function inRange(player: Player, cloudId: string, extra: number): boolean
 	return (cloudPos - pos).Magnitude <= CatchConfig.CatchRange + CatchConfig.RangeTolerance + extra
 end
 
-type SubmitResult = { success: boolean, reason: string?, fluff: number? }
+type SubmitResult = {
+	success: boolean,
+	reason: string?,
+	fluff: number?,
+	variant: string?,
+	bookBonus: number?, -- Sunbeams for a new Cloud Book entry (D23)
+	newEntry: boolean?,
+	bookComplete: boolean?,
+}
 
 -- Applies a passed challenge. Fails with "not_ready" if the save could not be
 -- written, so the player is never told they caught something that wasn't kept.
@@ -92,17 +101,25 @@ local function grant(
 	if not cloud then
 		return { success = false, reason = "no_cloud" }
 	end
-	local reward = EconomyService.rewardCatch(player, cloud)
+	local reward = EconomyService.rewardCatch(player, cloud, challenge.variant)
 	if not reward.granted then
 		Telemetry.catchResult(player, challenge.style, false, { reason = "save_unavailable" })
 		return { success = false, reason = "not_ready" }
 	end
 	state.recatchUntil[cloud.id] = now() + CatchConfig.RecatchCooldown
 	extra.fluff = reward.fluff
+	extra.variant = challenge.variant
 	Telemetry.catchResult(player, challenge.style, true, extra)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
-	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType)
-	return { success = true, fluff = reward.fluff }
+	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant)
+	return {
+		success = true,
+		fluff = reward.fluff,
+		variant = challenge.variant,
+		bookBonus = reward.bookBonus,
+		newEntry = reward.newEntry,
+		bookComplete = reward.bookComplete,
+	}
 end
 
 local function onBeginCatch(player: Player, cloudId: any, style: any): (any, string?)
@@ -155,6 +172,7 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		id = HttpService:GenerateGUID(false),
 		cloudId = cloudId,
 		style = style,
+		variant = CloudService.variantOf(cloud),
 		startTime = t + CatchConfig.LeadIn,
 		seed = math.random(1, 2 ^ 30),
 		-- the starter cloud gets a wider window so the first catch is easy
