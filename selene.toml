@@ -1,0 +1,5 @@
+std = "roblox"
+
+[lints]
+# Pure modules check for `script` so they also load under Lune for tests.
+shadowing = "allow"

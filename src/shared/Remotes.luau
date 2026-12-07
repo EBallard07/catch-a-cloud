@@ -1,0 +1,45 @@
+--!strict
+-- Creates (server) or finds (client) the remotes used by the catch prototype.
+-- Remotes carry intent only ("I tried to catch cloud X"); the server decides results.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local FOLDER_NAME = "Remotes"
+
+local DEFINITIONS = {
+	BeginCatch = "RemoteFunction", -- client -> server: (cloudId, style) -> challenge | nil, reason
+	SubmitRing = "RemoteFunction", -- client -> server: (challengeId, tapServerTime) -> result
+	SubmitTrack = "RemoteFunction", -- client -> server: (challengeId, samples) -> result
+	CatchFeed = "RemoteEvent", -- server -> clients: someone caught a cloud (for effects)
+}
+
+local Remotes = {}
+
+local function getFolder(): Folder
+	if RunService:IsServer() then
+		local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = FOLDER_NAME
+			folder.Parent = ReplicatedStorage
+		end
+		for name, className in DEFINITIONS do
+			if not folder:FindFirstChild(name) then
+				local remote = Instance.new(className)
+				remote.Name = name
+				remote.Parent = folder
+			end
+		end
+		return folder :: Folder
+	end
+	return ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
+end
+
+function Remotes.get(name: string): Instance
+	assert(DEFINITIONS[name], "Unknown remote " .. name)
+	local folder = getFolder()
+	return folder:WaitForChild(name)
+end
+
+return Remotes
