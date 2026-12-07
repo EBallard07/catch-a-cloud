@@ -105,6 +105,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 26, a save, not a publish) so the hand-placed D18 world is kept. |
 | 2026-12-07 | D18 built: the world is hand-placed in `Workspace/World` (Shared, Home_1 to Home_8, FallReset) and the cloud and plant templates sit on a `Workspace/Templates` shelf moved to ServerStorage at server start. WorldService finds homes instead of placing them; contract checks (names, pivots, plots on their island) shared by the game and the tests; `tools/CopyHome.luau` added. Studio did not accept an undo waypoint from the MCP edit. Snapshot rebuilt in `assets/World` and `assets/Templates`. |
 | 2026-12-07 | Emile approved the D18 plan, PLAN.md section 14, and the ~34-file commit ("Plan OK, build it"). |
 | 2026-12-07 | Emile asked that everything be editable in Edit mode and approved D18 Option A ("Approve D18 A"). Plan goes in PLAN.md section 14. |
