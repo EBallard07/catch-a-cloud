@@ -16,6 +16,7 @@ local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
 local InventoryService = require(script.Parent:WaitForChild("InventoryService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -86,8 +87,8 @@ end
 
 local function onBeginCatch(player: Player, cloudId: any, style: any): (any, string?)
 	local state = states[player]
-	if not state then
-		return nil, "not_ready"
+	if not state or not DataService.isLoaded(player) then
+		return nil, "not_ready" -- no catching until the save is loaded, so nothing is lost
 	end
 	if type(cloudId) ~= "string" or #cloudId > 16 then
 		return nil, "bad_cloud"
@@ -129,6 +130,9 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1),
 		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1),
 	}
+	-- TODO(human): a previous challenge still sitting in state.challenge was never
+	-- submitted (the player let the ring time out, or the client dropped it).
+	-- Record it in Telemetry here before it is replaced, so catch rates add up.
 	state.challenge = challenge
 	Telemetry.catchStarted(player, style)
 
@@ -145,7 +149,8 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		trackHitRadius = challenge.trackHitRadius,
 		trackDuration = CatchConfig.Track.duration,
 		sampleInterval = CatchConfig.Track.sampleInterval,
-	}, nil
+	},
+		nil
 end
 
 -- Takes the player's active challenge if it matches; each challenge is single-use.
@@ -162,7 +167,11 @@ local function takeChallenge(player: Player, challengeId: any, style: string): (
 	return state, challenge
 end
 
-local function onSubmitRing(player: Player, challengeId: any, tapTime: any): { success: boolean, reason: string? }
+local function onSubmitRing(
+	player: Player,
+	challengeId: any,
+	tapTime: any
+): { success: boolean, reason: string? }
 	local state, challenge = takeChallenge(player, challengeId, "Ring")
 	if not state or not challenge then
 		return { success = false, reason = "no_challenge" }
@@ -185,8 +194,13 @@ local function onSubmitRing(player: Player, challengeId: any, tapTime: any): { s
 		Telemetry.catchResult(player, "Ring", false, { reason = "out_of_range" })
 		return { success = false, reason = "out_of_range" }
 	end
-	local hit =
-		CatchMath.isRingHit(elapsed, challenge.period, challenge.target, challenge.window, CatchConfig.RingGrace)
+	local hit = CatchMath.isRingHit(
+		elapsed,
+		challenge.period,
+		challenge.target,
+		challenge.window,
+		CatchConfig.RingGrace
+	)
 	if not hit then
 		Telemetry.catchResult(player, "Ring", false, { reason = "missed" })
 		return { success = false, reason = "missed" }
@@ -195,7 +209,11 @@ local function onSubmitRing(player: Player, challengeId: any, tapTime: any): { s
 	return { success = true }
 end
 
-local function onSubmitTrack(player: Player, challengeId: any, samples: any): { success: boolean, reason: string? }
+local function onSubmitTrack(
+	player: Player,
+	challengeId: any,
+	samples: any
+): { success: boolean, reason: string? }
 	local state, challenge = takeChallenge(player, challengeId, "Track")
 	if not state or not challenge then
 		return { success = false, reason = "no_challenge" }

@@ -111,7 +111,7 @@ false otherwise. That keeps writes from racing a session end.
 | --- | --- |
 | Join | `StartSessionAsync` with `Cancel` (player left). Nil means kick; never play on a blank profile |
 | Load | Migrate a copy, validate, assign, reconcile, then apply offline growth from `lastSeen` |
-| While playing | `lastSeen` refreshed every 60 s by the server, so a crash loses at most that much offline time |
+| While playing | `lastSeen` stamped in `Profile.OnSave`, right before every save (auto-save every 300 s and the final save), so it always matches what was actually saved; a crash loses at most one auto-save period of offline time |
 | Leave | `lastSeen = os.time()`, then `EndSession()`; ProfileStore saves |
 | `OnSessionEnd` while still in server | Mark inactive (all writes refused), then kick |
 | Server close | `BindToClose` ends every session and waits (bounded) until each `OnSessionEnd` fires |

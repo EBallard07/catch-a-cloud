@@ -12,6 +12,7 @@ local DEFINITIONS = {
 	SubmitRing = "RemoteFunction", -- client -> server: (challengeId, tapServerTime) -> result
 	SubmitTrack = "RemoteFunction", -- client -> server: (challengeId, samples) -> result
 	CatchFeed = "RemoteEvent", -- server -> clients: someone caught a cloud (for effects)
+	DataChanged = "RemoteEvent", -- server -> one client: trimmed view of their save, display only
 }
 
 local Remotes = {}

@@ -17,6 +17,10 @@ Emile's exact words (2026-12-07 05:54 UTC), answering "Should we run the Phase 1
 
 **Approved scope:** start Phase 2 (core loop: 3 cloud types, weather garden, soft currency, upgrades, saving with session locking), built on D2, D4 and D5. Emile chose to start before the Phase 1 human playtests; those stay open and still decide Ring vs Track (D15). Per Emile's working rules, Phase 2 code waits for his OK on PLAN.md. Any new major decision found while planning (for example progression or plot ownership) goes back to him first.
 
+Emile's exact words (2026-12-07 05:59 UTC), answering "Do you approve D9, D16 and D17 as recommended, plus the plan and the ProfileStore download, or do you want to discuss first?": "Approve all"
+
+**Approved scope:** D9 Option A, D16 Option A, D17 Option A (see register), PLAN.md as committed in `63ecc77`, and downloading ProfileStore 1.0.3 (`ProfileStore.luau` plus LICENSE) from github.com/MadStudioRoblox/ProfileStore into `src/server/Packages/`. **Not covered:** turning on Studio API access and publishing a private test place (D14); both are asked separately at the gate.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -33,12 +37,14 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D6 | When to monetize | A: no paid products in slice. B: small cosmetic shop at soft launch. C: full shop at launch | A (or B for early revenue data) | Phase 6 | Discussing | Emile: "keep paid products because the goal is being optimized for revenue." Option A (no paid products) is rejected. Timing (B at soft launch vs C full shop at launch) is not yet chosen. |
 | D7 | Products and prices | Cosmetics, decor, garden themes, convenience passes, supporter pack. Illustrative bands only: 25 to 150, 150 to 400, 100 to 400, 300 to 800 Robux | Decide after D6 | Phase 6 | Needs War Room | none |
 | D8 | Shop presentation | A: shop building + button, never auto-opened. B: pop-up offers. C: HUD shop | A | Phase 6 UI | Needs War Room | none |
-| D9 | Multiplayer rules | A: shared island, personal plots, non-exclusive catches, no PvP. B: private instances. C: competitive | A | Phases 2 to 3 | Needs War Room | none |
+| D9 | Multiplayer rules | A: shared island, personal plots, non-exclusive catches, no PvP. B: private instances. C: competitive | A | Phases 2 to 3 | Approved by Emile (Phase 2 part) | Option A as refined for Phase 2: each player gets a small personal home island set around a shared cloud sky (6 to 8 players per server); catches stay non-exclusive (per player); no PvP. Storm co-op rules are still open for Phase 3. |
 | D10 | Event cadence | A: server-local storm every 15 to 20 min. B: global schedule. C: player-triggered | A | Phase 3 | Needs War Room | none |
 | D11 | Project architecture | A: Rojo + private Git, services/controllers. B: Studio-only Team Create | A | Phase 0 | Approved by Emile | Rojo plus private Git repo, services/controllers layout |
 | D12 | Art pipeline | A: Studio parts + some Blender, modular kits. B: all Blender. C: AI 3D with cleanup | A (C for concepts only) | Phase 4 | Needs War Room | none |
 | D13 | Dependencies, tools, external services | Rojo, ProfileStore, Luau test runner, Studio MCP server, third-party analytics | Rojo, ProfileStore, test runner; Studio MCP if Emile is comfortable; no third-party services | Phases 0 to 2 | Approved by Emile | Rojo, ProfileStore, a Luau test runner, no third-party services. Studio MCP server confirmed by Emile on 2026-12-07 ("use the Roblox mcp to create the game in roblox studio"). |
 | D14 | Publishing, ads, spending | Private test, public release, ad budget | Separate approval at Phase 5 | Phase 5 | Needs War Room | none |
+| D16 | Garden loop | A: plant a seed, assign a cloud of matching weather, real-time growth, harvest for currency. B: clouds at home produce currency, garden is decor. C: carry clouds and water plants by hand | A | Phase 2 garden | Approved by Emile | Option A: weather-matched plots, real-time growth (offline capped at 2 h per D5), harvest pays soft currency. Numbers are config placeholders tuned in playtests. |
+| D17 | Progression and upgrades | A: short upgrade list (plots 3 to 6, net tiers, growth speed), no levels, all cloud types catchable from day one. B: player levels gate Rainy and Windy. C: areas unlocked with currency | A | Phase 2 upgrades | Approved by Emile | Option A: short upgrade list bought with soft currency and fluff, no levels, no content gated behind upgrades. Fluff anti-farm limits per PLAN.md. |
 | D15 | Catch minigame style | A: timing ring tap. B: drag to track. C: hold-release meter | Prototype A and B, keep the better | Phase 1 | Approved by Emile | Prototype A (timing ring) and B (drag to track) in Phase 1, keep the better one after testing |
 
 ## Implementation assumptions (routine, within approved scope)
@@ -82,6 +88,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved D9 (Phase 2 part), D16, D17, PLAN.md and the ProfileStore download ("Approve all"). Phase 2 build starts with milestone 1. |
 | 2026-12-07 | Emile approved starting Phase 2 ("Start Phase 2"), ahead of the Phase 1 human playtests. Code waits on PLAN.md approval. |
 | 2026-12-07 | Emile approved D2, D4 and D5 as recommended ("Approve all three"). Phase 2 itself still needs its own approval. |
 | 2026-12-07 | Phase 1 cleanup: playtested both catch styles via the Studio MCP, fixed Track off-panel touches, formatted with StyLua, opened PR #1. Rokit, the pinned tools and the Rojo plugin installed with Emile's yes. |

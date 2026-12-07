@@ -1,4 +1,6 @@
 std = "roblox"
+# Vendored third-party code (ProfileStore) is not linted
+exclude = ["src/server/Packages/*"]
 
 [lints]
 # Pure modules check for `script` so they also load under Lune for tests.

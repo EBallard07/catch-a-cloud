@@ -1,11 +1,12 @@
 --!strict
 -- Server bootstrap. Each service exposes init() (set up state) and start()
--- (connect events). Order matters: world before clouds before catching.
+-- (connect events). Order matters: saving first, then world, clouds, catching.
 
 local Services = script:WaitForChild("Services")
 
 local order = {
 	"Telemetry",
+	"DataService",
 	"WorldService",
 	"InventoryService",
 	"CloudService",
@@ -27,4 +28,4 @@ for _, name in order do
 	end
 end
 
-print("[CatchTheCloud] server started (Phase 1 catch prototype)")
+print("[CatchTheCloud] server started (Phase 2 in progress)")

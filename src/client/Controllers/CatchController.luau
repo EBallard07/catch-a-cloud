@@ -29,6 +29,7 @@ local SOFT = Color3.fromRGB(220, 230, 255)
 
 local REASON_TEXT = {
 	out_of_range = "Get a little closer!",
+	not_ready = "Loading your save, one moment...",
 	recently_caught = "You just caught that one!",
 	cooldown = "One moment...",
 	no_cloud = "That cloud drifted away.",

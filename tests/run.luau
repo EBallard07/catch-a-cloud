@@ -7,6 +7,8 @@ local specs = {
 	require("./Rng.spec"),
 	require("./CloudPath.spec"),
 	require("./CatchMath.spec"),
+	require("./DataSchema.spec"),
+	require("./RateLimiter.spec"),
 }
 
 local passed, failed = 0, 0

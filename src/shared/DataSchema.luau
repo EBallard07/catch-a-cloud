@@ -1,0 +1,296 @@
+--!strict
+-- Saved player data (D5): the template, migrations, repair and validation.
+-- Pure Luau with no Roblox globals so Lune can test every path. Only
+-- DataService should call `load`; other code changes data through DataService.
+--
+-- Loading never touches the stored table: it migrates a deep copy, fills in
+-- missing fields, repairs small numeric problems, validates the result, and
+-- only then hands it back. Any failure returns nil and a reason instead.
+
+local DataSchema = {}
+
+DataSchema.VERSION = 1
+DataSchema.PLOT_COUNT = 6
+DataSchema.STARTING_PLOTS = 3
+DataSchema.CLOUD_TYPES = { "Sunny", "Rainy", "Windy" }
+
+local CLOUD_TYPE_SET = {}
+for _, id in DataSchema.CLOUD_TYPES do
+	CLOUD_TYPE_SET[id] = true
+end
+
+export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
+export type CloudEntry = { type: string, caughtAt: number }
+export type Data = {
+	version: number,
+	currency: number,
+	fluff: number,
+	clouds: { [string]: CloudEntry },
+	nextCloudUid: number,
+	plots: { Plot },
+	upgrades: { net: number, plots: number, growth: number },
+	lastSeen: number,
+	stats: { catches: { [string]: number }, harvests: number },
+	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
+}
+
+export type Migration = (data: any) -> any
+
+-- A fresh profile. `lastSeen = 0` means "never seen", so a new player gets no
+-- offline growth.
+function DataSchema.template(): Data
+	local plots = {}
+	for i = 1, DataSchema.PLOT_COUNT do
+		plots[i] = { unlocked = i <= DataSchema.STARTING_PLOTS, growth = 0 }
+	end
+	return {
+		version = DataSchema.VERSION,
+		currency = 0,
+		fluff = 0,
+		clouds = {},
+		nextCloudUid = 1,
+		plots = plots,
+		upgrades = { net = 0, plots = 0, growth = 0 },
+		lastSeen = 0,
+		stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
+		purchases = {},
+	}
+end
+
+local function deepCopy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for k, v in value do
+		copy[deepCopy(k)] = deepCopy(v)
+	end
+	return copy
+end
+DataSchema.deepCopy = deepCopy
+
+-- Adds any field the template has and the data lacks (new fields in later
+-- updates). Never overwrites a value that is already there.
+local function reconcile(target: { [any]: any }, template: { [any]: any })
+	for key, value in template do
+		if target[key] == nil then
+			target[key] = deepCopy(value)
+		elseif type(value) == "table" and type(target[key]) == "table" then
+			reconcile(target[key], value)
+		end
+	end
+end
+
+-- Whole number, not negative, not NaN or infinite; anything else becomes 0.
+local function cleanCount(value: any): any
+	if type(value) ~= "number" then
+		return value -- wrong types are left for validate() to reject
+	end
+	if value ~= value or math.abs(value) == math.huge then
+		return 0
+	end
+	return math.max(0, math.floor(value))
+end
+
+-- Fixes small problems that are safe to fix without losing anything.
+local function repair(data: any)
+	data.currency = cleanCount(data.currency)
+	data.fluff = cleanCount(data.fluff)
+	if type(data.nextCloudUid) == "number" then
+		data.nextCloudUid = math.max(1, cleanCount(data.nextCloudUid))
+		-- the next uid must never collide with a cloud the player already owns
+		if type(data.clouds) == "table" then
+			for uid in data.clouds do
+				local n = tonumber(uid)
+				if n and n >= data.nextCloudUid then
+					data.nextCloudUid = math.floor(n) + 1
+				end
+			end
+		end
+	end
+	if type(data.upgrades) == "table" then
+		for key, level in data.upgrades do
+			data.upgrades[key] = cleanCount(level)
+		end
+	end
+	if type(data.stats) == "table" then
+		data.stats.harvests = cleanCount(data.stats.harvests)
+		if type(data.stats.catches) == "table" then
+			for key, n in data.stats.catches do
+				data.stats.catches[key] = cleanCount(n)
+			end
+		end
+	end
+	-- a plot may only point at a cloud the player owns, and each cloud may sit on one plot
+	if type(data.plots) == "table" and type(data.clouds) == "table" then
+		local used = {}
+		for _, plot in data.plots do
+			if type(plot) == "table" then
+				local uid = plot.cloudUid
+				if uid ~= nil and (data.clouds[uid] == nil or used[uid]) then
+					plot.cloudUid = nil
+				elseif uid ~= nil then
+					used[uid] = true
+				end
+				if type(plot.growth) == "number" then
+					plot.growth = if plot.growth ~= plot.growth then 0 else math.clamp(plot.growth, 0, 1)
+				end
+			end
+		end
+	end
+end
+
+local function isCount(value: any): boolean
+	return type(value) == "number" and value >= 0 and value == math.floor(value)
+end
+
+-- Returns true, or false and the first problem found.
+function DataSchema.validate(data: any): (boolean, string?)
+	if type(data) ~= "table" then
+		return false, "not_a_table"
+	end
+	if data.version ~= DataSchema.VERSION then
+		return false, "wrong_version"
+	end
+	if not isCount(data.currency) or not isCount(data.fluff) then
+		return false, "bad_currency"
+	end
+	if not isCount(data.nextCloudUid) or type(data.lastSeen) ~= "number" then
+		return false, "bad_counters"
+	end
+	if type(data.clouds) ~= "table" then
+		return false, "bad_clouds"
+	end
+	for uid, cloud in data.clouds do
+		if type(uid) ~= "string" or type(cloud) ~= "table" then
+			return false, "bad_cloud_entry"
+		end
+		if not CLOUD_TYPE_SET[cloud.type] or type(cloud.caughtAt) ~= "number" then
+			return false, "bad_cloud_entry"
+		end
+	end
+	if type(data.plots) ~= "table" or #data.plots ~= DataSchema.PLOT_COUNT then
+		return false, "bad_plots"
+	end
+	for _, plot in data.plots do
+		if type(plot) ~= "table" or type(plot.unlocked) ~= "boolean" or type(plot.growth) ~= "number" then
+			return false, "bad_plot"
+		end
+		if plot.seed ~= nil and type(plot.seed) ~= "string" then
+			return false, "bad_plot"
+		end
+	end
+	local up = data.upgrades
+	if type(up) ~= "table" or not isCount(up.net) or not isCount(up.plots) or not isCount(up.growth) then
+		return false, "bad_upgrades"
+	end
+	if
+		type(data.stats) ~= "table"
+		or type(data.stats.catches) ~= "table"
+		or not isCount(data.stats.harvests)
+	then
+		return false, "bad_stats"
+	end
+	if type(data.purchases) ~= "table" then
+		return false, "bad_purchases"
+	end
+	return true, nil
+end
+
+-- Upgrades from version n to n + 1 live at index n. Each must return the new
+-- table with `version` set to n + 1. None exist yet: version 1 is the first.
+DataSchema.MIGRATIONS = {} :: { [number]: Migration }
+
+-- Loads stored data with explicit migrations and target version (for tests).
+function DataSchema.loadWith(raw: any, migrations: { [number]: Migration }, target: number): (any, string?)
+	if type(raw) ~= "table" then
+		return nil, "not_a_table"
+	end
+	local version = raw.version
+	if type(version) ~= "number" or version ~= math.floor(version) or version < 1 then
+		return nil, "bad_version"
+	end
+	if version > target then
+		return nil, "future_version" -- saved by a newer build: never downgrade
+	end
+	local data = deepCopy(raw)
+	while data.version < target do
+		local from = data.version
+		local step = migrations[from]
+		if not step then
+			return nil, "missing_migration_" .. from
+		end
+		local ok, result = pcall(step, data)
+		if not ok or type(result) ~= "table" or result.version ~= from + 1 then
+			return nil, "migration_failed_" .. from
+		end
+		data = result
+	end
+	return data, nil
+end
+
+-- Full load used by DataService: migrate a copy, fill gaps, repair, validate.
+function DataSchema.load(raw: any): (Data?, string?)
+	local data, err = DataSchema.loadWith(raw, DataSchema.MIGRATIONS, DataSchema.VERSION)
+	if not data then
+		return nil, err
+	end
+	reconcile(data, DataSchema.template())
+	repair(data)
+	local ok, problem = DataSchema.validate(data)
+	if not ok then
+		return nil, problem
+	end
+	return data :: Data, nil
+end
+
+-- Seconds of offline time to credit: 0 for a missing, broken or future
+-- timestamp, otherwise the gap clamped to `cap`.
+function DataSchema.offlineSeconds(lastSeen: any, now: number, cap: number): number
+	if type(lastSeen) ~= "number" or lastSeen ~= lastSeen or lastSeen <= 0 then
+		return 0
+	end
+	local gap = now - lastSeen
+	if gap ~= gap or gap <= 0 then
+		return 0
+	end
+	return math.min(gap, cap)
+end
+
+function DataSchema.cloudCount(data: Data): number
+	local n = 0
+	for _ in data.clouds do
+		n += 1
+	end
+	return n
+end
+
+-- Adds a caught cloud. Returns its uid, or nil if the collection is full or
+-- the type is unknown. Owned clouds are never removed to make room.
+function DataSchema.addCloud(data: Data, cloudType: string, now: number, cap: number): string?
+	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
+		return nil
+	end
+	local uid = tostring(data.nextCloudUid)
+	data.nextCloudUid += 1
+	data.clouds[uid] = { type = cloudType, caughtAt = now }
+	return uid
+end
+
+-- The trimmed copy sent to the client for display. Never read back.
+function DataSchema.view(data: Data): { [string]: any }
+	local byType = { Sunny = 0, Rainy = 0, Windy = 0 }
+	for _, cloud in data.clouds do
+		byType[cloud.type] = (byType[cloud.type] or 0) + 1
+	end
+	return {
+		currency = data.currency,
+		fluff = data.fluff,
+		clouds = byType,
+		cloudTotal = DataSchema.cloudCount(data),
+		plots = deepCopy(data.plots),
+		upgrades = deepCopy(data.upgrades),
+	}
+end
+
+return DataSchema
