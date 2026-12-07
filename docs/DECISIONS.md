@@ -33,6 +33,18 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D14 | Publishing, ads, spending | Private test, public release, ad budget | Separate approval at Phase 5 | Phase 5 | Needs War Room | none |
 | D15 | Catch minigame style | A: timing ring tap. B: drag to track. C: hold-release meter | Prototype A and B, keep the better | Phase 1 | Approved by Emile | Prototype A (timing ring) and B (drag to track) in Phase 1, keep the better one after testing |
 
+## Implementation assumptions (routine, within approved scope)
+
+Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monetization or project structure beyond D11/D13.
+
+- Test runner (D13): a minimal in-repo harness run with Lune (standalone Luau runtime, dev-only tool), testing pure modules. No package manager or test library added.
+- Dev tools pinned in rokit.toml: Rojo 7.7.1, Selene 0.33.0, StyLua 2.6.0, Lune 0.11.2.
+- ProfileStore is approved but not added yet: saving is Phase 2.
+- Prototype catches are per player (catching doesn't remove the cloud for others). This is a config flag, not a D9 decision.
+- Prototype telemetry uses Roblox AnalyticsService custom events only (no third-party services).
+- The private GitHub repo could not be created from this session. The repo exists as a local Git repository delivered as a zip until Emile creates an empty private GitHub repo to push to.
+- Studio MCP server: not used (not confirmed).
+
 ## Proposed deferrals (not yet confirmed by Emile)
 
 (Emile has said paid products stay in the plan; when and which ones is D6 to D8.) extra islands and cloud families; trading, gifting, friend visits, leaderboards; daily quests and streaks; cloud evolution or breeding; private servers, subscriptions, ads; localization beyond English.
@@ -60,5 +72,6 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Phase 0 and Phase 1 prototype built and committed locally. Gate review pending (Emile playtests). |
 | 2026-12-07 | Emile approved Phase 0 and 1 with D1, D3, D11, D13, D15. D6 moved to Discussing (paid products stay; timing open). Revenue is now an explicit goal; project rules (no paid random rewards, pressure prompts or hard walls) still apply unless Emile changes them. |
 | 2026-12-07 | Initial War Room Brief and register created. All decisions Needs War Room. No approvals. |
