@@ -491,3 +491,92 @@ snapshot. The guide lives outside the repo, in `~/CIEL/Claude/Resources/blender-
 
 **Not covered:** the upload itself and choosing its owner (asked at the gate), Open Cloud keys,
 saving the place to Roblox, pushing `phase2`, and any second model.
+
+## 16. D21 young-audience slice 1 (approved by Emile 2026-12-07 as D21; this plan needs its own OK)
+
+**Goal.** A fresh player on a phone catches their first cloud within 10 s of spawning, and
+nothing in the first minute is harsh or confusing. No new assets, no uploads. Emile's own step,
+outside this plan: the Content Ratings Questionnaire.
+
+**Checked in the code before planning.**
+- Telemetry already starts the first-catch clock at the player's first character spawn
+  (`CharacterAdded:Once` in `Telemetry.start`), not at join as Ciel said in the War Room. So
+  "spawn to first catch" is already measured and logged (`FirstCatchSeconds`). D21 item 6
+  needs no code: the plan only adds a line to the playtest guide that the number is from spawn.
+- Each home has its own starter cloud (Sunny, `IsStarter` attribute, 16 studs in front of the
+  pad, facing the shared island). The player spawns on the shared island, then `sendHome`
+  pivots them to their pad.
+- The home tree is small (leaves 3 to 4.4 studs) and 11 studs to the side of the pad; nothing
+  sits behind the pad where the camera is. The canopy seen at spawn is probably the shared
+  island tree (leaves 7.2 studs, 21 studs behind the shared spawn) in the first frames, or the
+  camera keeping its old angle after the teleport home. Not yet proven; step F starts by
+  reproducing it.
+- The Ring/Track choice only picks which minigame the client asks for; the server accepts only
+  the two valid styles. Hiding the switch is a UI change.
+
+**Open question for Emile (affects D15).** The Phase 1 playtest is meant to compare Ring and
+Track, but with the switch hidden, testers can't choose. Options:
+- A (recommended): each new player gets a style by join order (odd Ring, even Track), logged by
+  Telemetry as today. Fair split, nothing for kids to fiddle with.
+- B: everyone plays Ring; Emile switches a tester's device to Track by hand (owner account only).
+
+**Changes, in build order.**
+1. **A. Hide the switch.** New `src/shared/DevAccess.luau`: `canUseDevTools(isStudio, userId,
+   creatorType, creatorId)`, true in Studio or for the place owner. `HudController` builds the
+   StyleBar only when it is true. The style comes from the answer to the open question.
+2. **F. Spawn camera.** First reproduce it: playtest in the phone emulator with a fresh
+   character and capture the first 3 s. Then fix the cause found. Most likely fix: a client
+   step in a new `SpawnCamera` part of `CatchController` that, once the character lands on the
+   home pad, sets the camera once behind the player facing the starter cloud (`home.front`),
+   12 studs back and 5 up. If the shared tree is the cause, move that tree in Studio (an edit to
+   the placed world, then snapshot `assets/World`). Check on the phone emulator.
+3. **D. Guide to the starter cloud.** New `src/client/Controllers/GuideController.luau`: after
+   spawn and until the first catch, a soft Beam (no texture, sun colour, gentle curve, faces
+   the camera) from the player's root to the nearest `IsStarter` cloud's `Body`, plus the hint
+   "Tap the smiling cloud!". Both go away on the first catch, and the beam hides when the
+   player is already in range. The pure pick (nearest starter to a position) lives in
+   `src/shared/Guide.luau` so Lune can test it.
+4. **B. Simple fall reset.** `WorldService`: the FallReset plane no longer kills. Touching it,
+   or the root dropping below the plane height plus 5 (checked every 0.25 s, in case a fast fall
+   skips `Touched`), calls `WorldService.returnHome(player)`: zero the velocity, pivot to the
+   home pad (or the shared spawn if there is no home), at most once a second per player. The
+   client owns its character's physics, so the server also fires a new `FellHome` RemoteEvent;
+   the client fades to white over 0.25 s, pivots its own character to the same spot, resets the
+   camera as in step 2, and fades back in. `CatchService.cancel(player)` drops any open
+   challenge (Telemetry reason `fell`), and `MinigameUI.cancel()` closes the minigame. Fallback
+   if this slips: `Players.RespawnTime = 0.5` and keep the old kill.
+5. **Bigger CATCH and prompt text.** CATCH button 120 to 140 px, text 28 to 34; hint line 30
+   to 40 px high with shorter words ("Tap the cloud!", "Walk closer!"). Check in the phone
+   emulator that the button clears the jump button, thumbstick and notch.
+6. **Spawn timer.** No code (see above); one line in the playtest guide.
+7. **Gate tests** (Lune, pure modules): `DevAccess` (Studio yes, owner yes, others no, group
+   places), `Guide.pickStarter` (nearest, none, ignores non-starters), and the fall check
+   (`FallCheck.isBelow` and the once-a-second limit). Physics and UI are proven by the Studio
+   playtest below, since Lune can't run them.
+
+**Files.** New: `src/shared/DevAccess.luau`, `src/shared/Guide.luau`,
+`src/shared/FallCheck.luau`, `src/client/Controllers/GuideController.luau`, three spec files.
+Changed: `HudController`, `CatchController`, `MinigameUI`, `WorldService`, `CatchService`,
+`Remotes` (adds `FellHome`), `src/client/init.client.luau` (adds GuideController),
+`tests/run.luau`, maybe `assets/World` (only if the shared tree moves). About 15 files.
+
+**Edge cases.** Falling during a minigame (challenge cancelled, UI closed, no reward). Falling
+from the shared island (goes home, not back to the shared island). No free home (goes to the
+shared spawn). Two FallReset touches in one fall (once a second). Falling right after the first
+catch (beam stays gone). Starter cloud caught by someone else (catches are per player, so the
+beam stays until this player catches). Reset from the Roblox menu still kills and respawns
+normally. The respawn-under-the-island bug: its exact repro is rerun.
+
+**How to test.**
+1. `lune run tests/run`, `lune run tests/syntax`, `stylua --check src tests tools`, `selene src`,
+   `rojo build`.
+2. Studio playtest through the MCP, phone emulator: fresh player; screenshot of the first frame
+   (no leaves, starter cloud and beam visible); catch it; `FirstCatchSeconds` under 10 in the
+   output; the beam and hint gone after.
+3. Walk off the home island and off the shared island: no death, fade, back on the pad, camera
+   behind the player. Fall during a Ring minigame: it closes and nothing is granted.
+4. Non-owner view (Studio test server with two players): no Ring/Track switch.
+5. 8 respawns from the menu reset: all on the home pad (the earlier bug stays fixed).
+
+**Not covered by this plan (each needs its own yes).** Saving the place to Roblox, pushing,
+any audio or image upload, the questionnaire.

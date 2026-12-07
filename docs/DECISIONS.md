@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (latest approval: D20, 2026-12-07)
+Last updated: 2026-12-07 (latest approval: D21, 2026-12-07)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -57,6 +57,10 @@ Emile's exact words (2026-12-07), answering "Do you approve uploading Sunny.fbx 
 
 **Approved scope:** one upload of `art/export/Sunny.fbx` to Emile's account as a Model asset through the Roblox Studio MCP (`open_cloud_invoke`, Studio's own login, no API key), then inserting it, repairing scale, colour, rotation and anchoring, and placing the mesh in `Templates/Clouds/Sunny/MeshArt`. This changes D20's route from A (manual import) to the MCP upload for this mesh. **Not covered:** a second upload of the same file (a pending or failed moderation is waited out, not re-uploaded), image uploads beyond what the skill needs to repair this mesh, saving the place to Roblox, pushing.
 
+Emile's exact words (2026-12-07), answering "Do you approve D21 as the council laid it out?" after the War Room on young-audience changes: "Approve D21"
+
+**Approved scope:** D21 as the council laid it out. Emile completes the Content Ratings Questionnaire himself, answering honestly (default Roblox chat is on; planned paid products count). Slice 1, no new assets or uploads, in order: hide the Ring/Track toggle from players; fix the spawn camera and tree canopy (checked on a phone emulator); a beam and a "Tap the cloud!" line to the starter cloud, removed after the first catch; a simple fall reset (fade, move to the home pad, fade in, cancel any catch in progress, no death; fallback a near-zero respawn delay); a bigger CATCH button and prompt text only; a spawn timestamp so Telemetry logs spawn-to-first-catch beside join-to-first-catch; a gate test for each change. Done when a fresh player on a phone emulator catches within 10 s of spawn, with a screenshot and passing checks. Dropped: showing one currency first (every upgrade costs both). Rejected: purchase offers aimed at young players. Deferred to after the Phase 1 playtest (which must include at least two testers aged 9 to 11 with a parent's consent): sound (one free library chime, own yes), wider text and icon work, music. The build waits for Emile's OK on PLAN.md section 16. **Not covered:** any audio or image upload, saving the place to Roblox, pushing, the questionnaire itself (Emile's).
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -85,6 +89,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D18 | Edit-mode world | A: hand-placed islands in Workspace, visible template shelf for clouds and plants, Home_1 copy helper. B: keep runtime build, add an Edit-mode preview that is thrown away | A | Editing the world by hand in Studio | Approved by Emile | Option A: islands and fall reset placed in Workspace/World and assigned by WorldService; cloud and plant templates on a visible shelf moved out of sight at startup; Home_1 copy helper. Plan in PLAN.md section 14 needs its own OK. |
 | D19 | Blender connection | A: Blender Python scripts in the repo, run headless, no install. B: a Blender MCP connector (add-on plus server in Claude settings), live and interactive | A | Blender-made models for this and later games | Approved by Emile | Option B: a Blender MCP connector. Downloads, installs, settings changes and Roblox uploads each need their own yes. |
 | D20 | First Blender model and route into Roblox | Model: Sunny cloud, a plant, the home island, or a decor prop. Route: A: export and import by hand with Studio's 3D Importer. B: upload by script through Open Cloud | Sunny first behind an invisible anchor Part, Route A, one evening timebox, playtests before a second model | Blender art in the game; the Blender-to-Roblox guide | Approved by Emile | Sunny first (then plant, prop, island), Route A, anchor Part plus one welded MeshPart, vertex colors, contracts and tests unchanged, Part version kept as a toggle, .blend and asset IDs committed. Uploads and upload ownership need their own yes. |
+| D21 | Young-audience changes | A hide tester toggle, B gentle fall reset, C bigger text and icons, D guide to the starter cloud, E sound, F spawn camera, G one currency first, H content questionnaire (Emile) | H first; slice 1: A, F, D, simple B, CATCH text, spawn timer, gate tests; G dropped; sound and C after the kid playtest | Reaching players under 13; the Phase 1 playtest build | Approved by Emile | As in "Current approval state" (D21). Plan in PLAN.md section 16 needs its own OK. Uploads, place saves and pushes need their own yes. |
 
 ## Implementation assumptions (routine, within approved scope)
 
@@ -127,6 +132,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | War Room on young-audience changes (5 advisors, anonymous peer review, chairman; code checked: FirstCatchSeconds already logged from join, every upgrade costs both currencies, the style toggle is UI only). Emile approved D21 ("Approve D21"). Rating questionnaire is his step; slice 1 waits for the PLAN.md section 16 OK. |
 | 2026-12-07 | Respawn bug: Studio's default `Workspace/SpawnLocation` at (0, 0.5, 0) sat under the shared island, and Roblox picked it on about half of spawns (3 of 6 in a test). Emile chose "Delete it (Recommended)"; deleted in Studio (not yet saved to Roblox). New startup check and test: any enabled SpawnLocation other than World/Shared/Spawn is reported. After: 8 of 8 respawns start on the island. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 30, a save, not a publish) so the Sunny template with PartArt and MeshArt (asset 113309692284724) is kept. |
 | 2026-12-07 | Emile approved one upload of Sunny.fbx to his account through the Studio MCP import skill ("Use the MCP skill"); route for this mesh changes from A to the MCP upload. |
