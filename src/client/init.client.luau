@@ -1,0 +1,20 @@
+--!strict
+-- Client bootstrap. Controllers draw and collect input; the server decides outcomes.
+
+local Controllers = script:WaitForChild("Controllers")
+
+local order = { "HudController", "CloudVisualController", "MinigameUI", "CatchController" }
+local loaded = {}
+for _, name in order do
+	local controller = require(Controllers:WaitForChild(name)) :: any
+	loaded[name] = controller
+	if controller.init then
+		controller.init()
+	end
+end
+for _, name in order do
+	local controller = loaded[name]
+	if controller.start then
+		task.spawn(controller.start)
+	end
+end

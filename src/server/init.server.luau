@@ -1,0 +1,30 @@
+--!strict
+-- Server bootstrap. Each service exposes init() (set up state) and start()
+-- (connect events). Order matters: world before clouds before catching.
+
+local Services = script:WaitForChild("Services")
+
+local order = {
+	"Telemetry",
+	"WorldService",
+	"InventoryService",
+	"CloudService",
+	"CatchService",
+}
+
+local loaded = {}
+for _, name in order do
+	local service = require(Services:WaitForChild(name)) :: any
+	loaded[name] = service
+	if service.init then
+		service.init()
+	end
+end
+for _, name in order do
+	local service = loaded[name]
+	if service.start then
+		task.spawn(service.start)
+	end
+end
+
+print("[CatchTheCloud] server started (Phase 1 catch prototype)")

@@ -1,0 +1,27 @@
+--!strict
+-- Minimal test runner for pure shared modules. Run with Lune from the repo root:
+--   lune run tests/run
+-- Pure modules (Rng, CloudPath, CatchMath) avoid Roblox globals so they load here.
+
+local specs = {
+	require("./Rng.spec"),
+	require("./CloudPath.spec"),
+	require("./CatchMath.spec"),
+}
+
+local passed, failed = 0, 0
+for _, spec in specs do
+	for name, fn in spec do
+		local ok, err = pcall(fn)
+		if ok then
+			passed += 1
+		else
+			failed += 1
+			print("FAIL  " .. name .. "\n      " .. tostring(err))
+		end
+	end
+end
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("tests failed")
+end
