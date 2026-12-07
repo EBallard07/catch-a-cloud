@@ -23,6 +23,10 @@ To take a snapshot:
 3. `lune run tests/run` checks the world against the same rules the game runs at startup
    (`src/server/AssetContracts.luau`), then commit.
 
+One model can also be snapshotted without the save dialog: in Studio (MCP or a plugin),
+`SerializationService:SerializeInstancesAsync({ model })` gives the exact `.rbxm` bytes; carry
+them over as base64 and compare a checksum before writing the file (done for Sunny, D20).
+
 History: the first snapshot (2026-12-07) was exported from Studio through Luau because the save
 dialog could not be driven remotely (1,974 of 1,974 values matched). The D18 snapshot was rebuilt
 from it with the same moves made in Studio; a summary fingerprint of all 17 models (323 values)

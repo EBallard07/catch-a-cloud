@@ -1,4 +1,5 @@
 -- ArtChoice keeps exactly one art folder on a cloud clone (D20).
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local ArtChoice = require("../src/server/ArtChoice")
 
@@ -63,6 +64,23 @@ tests["ArtChoice: an unknown choice uses Parts, with a warning"] = function()
 		"warning should say unknown"
 	)
 	assert(has(m, "PartArt") and not has(m, "MeshArt"), "a typo should fall back to PartArt")
+end
+
+-- the real Sunny snapshot (D20): both looks present, and each choice leaves one
+tests["ArtChoice: the Sunny snapshot switches between its two looks"] = function()
+	local function load(): any
+		return roblox.deserializeModel(fs.readFile("assets/Templates/Clouds/Sunny.rbxm"))[1]
+	end
+	local mesh = load()
+	assert(ArtChoice.apply(mesh, "Mesh") == nil, "no warning expected for Mesh")
+	local meshPart = mesh:FindFirstChild("MeshArt") and mesh.MeshArt:FindFirstChildWhichIsA("MeshPart")
+	assert(meshPart and not has(mesh, "PartArt"), "Mesh should keep MeshArt with its MeshPart")
+	assert(mesh.PrimaryPart == mesh:FindFirstChild("Body"), "Body stays the PrimaryPart")
+
+	local parts = load()
+	assert(ArtChoice.apply(parts, "Parts") == nil, "no warning expected for Parts")
+	assert(parts.PartArt:FindFirstChild("BodyVisual"), "the Part look needs its visible body ball")
+	assert(not has(parts, "MeshArt"), "Parts should drop MeshArt")
 end
 
 return tests

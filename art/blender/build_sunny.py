@@ -7,9 +7,12 @@ It rebuilds the "Sunny" scene from scratch every run and never touches other sce
 1 Blender unit = 1 stud. Layout and colours are read from today's Part version
 (assets/Templates/Clouds/Sunny.rbxm), relative to the Body centre.
 
-Axes: Roblox (x, y, z) -> Blender (x, -z, y). The face looks toward Roblox -Z,
-which is Blender +Y, so the FBX export (forward -Z, up Y) keeps it facing -Z.
-Checked on import, see the guide.
+Axes: Roblox (x, y, z) -> Blender (x, -z, y); the face is built toward Blender +Y.
+Checked on import (2026-12-07, asset 113309692284724): the uploaded mesh's own
+frame came out turned 180 degrees around Y (face at +Z, not a mirror), so the
+template places CloudMesh with CFrame.Angles(0, math.pi, 0). The FBX also arrived
+100x too big (1 cm read as 1 stud) and was scaled down in Studio. For new models,
+build the face toward Blender -Y (Blender's own front) to avoid the turn.
 """
 
 import bmesh
