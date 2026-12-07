@@ -17,6 +17,7 @@ local CatchConfig = {
 		sampleInterval = 0.1,
 		maxSpeed = 6,
 		passFraction = 0.6,
+		grabMargin = 0.15, -- share of panel width around it where a press still grabs the net
 	},
 
 	AttemptCooldown = 0.4, -- seconds between catch attempts per player
