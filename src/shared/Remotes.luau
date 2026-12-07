@@ -16,6 +16,7 @@ local DEFINITIONS = {
 	PlantSeed = "RemoteFunction", -- client -> server: (plotIndex, plantId) -> { ok, reason? }
 	AssignCloud = "RemoteFunction", -- client -> server: (plotIndex, assign: boolean) -> { ok, reason? }
 	Harvest = "RemoteFunction", -- client -> server: (plotIndex) -> { ok, reason?, reward? }
+	BuyUpgrade = "RemoteFunction", -- client -> server: (upgradeId) -> { ok, reason? }
 }
 
 local Remotes = {}

@@ -240,3 +240,66 @@ selected automatically in Studio, so tests can never overwrite real player saves
 
 Storm event and rewards (Phase 3), decorating, final art, sound, tutorial (Phase 4), any Robux
 products or shop (Phase 6), trading, gifting, friend visits, leaderboards, daily quests.
+
+## 13. D12 asset conversion (D12 A approved; this section waits for Emile's OK)
+
+Emile's direction: clouds, islands and every other visible element are real models, built in
+Roblox Studio ("make sure to build using actual models in roblox studio"), with Blender pieces
+added later. Scripts clone and place models; they no longer build parts.
+
+**Where the models live.** `ServerStorage/Assets` in the place, in folders `Islands`, `Clouds`,
+`Plants`. This folder is deliberately *not* in `default.project.json`, so `rojo serve` never
+overwrites or deletes work done in Studio.
+
+**How they are built.** Ciel builds the first kit in Studio through the Studio MCP: real Model
+instances made of parts, which Emile can open, move, recolor and replace by hand. Blender meshes
+replace parts piece by piece later; installing Blender and each asset upload need their own yes.
+
+**Repo copy (Studio to repo, one way).** A second project file, `assets.project.json`, maps only
+`ServerStorage/Assets` to `assets/`. A snapshot is: the place saved to a local file in a
+gitignored `build/` folder, then `rojo syncback --input build/place.rbxl assets.project.json`,
+then commit. Open question for Emile, how the local file is made:
+- A: Emile uses File > Save to File As into `build/` before each snapshot (place stays cloud-saved).
+- B: Studio works from that local file, so Ciel's saves write it and snapshots need no clicks
+  (cloud saves then happen only when Emile chooses).
+- C: no repo copy; Roblox place version history is the only backup.
+
+**Template contracts** (the names scripts rely on; checked at server start):
+
+| Template | Must contain |
+| --- | --- |
+| `Islands/Shared` | PrimaryPart at the top-surface centre, a `SpawnLocation` named `Spawn`, Attachment `StarterCloud` |
+| `Islands/Home` | PrimaryPart `Top` at the top-surface centre, facing -Z toward the shared island; Part `SpawnPad`; `Sign` with a TextLabel named `OwnerLabel`; Folder `Plots` with BaseParts `Plot_1` to `Plot_6`; Attachment `StarterCloud` |
+| `Clouds/Sunny`, `Rainy`, `Windy` | PrimaryPart; any parts and lights (CloudVisualController only needs a Model of BaseParts) |
+| `Plants/SunMelon`, `RainLily`, `BreezeBerry` | PrimaryPart at the base; scaled by growth with `Model:ScaleTo` |
+
+The invisible fall reset plane stays in code (gameplay safety, not art). Lighting stays in the
+Rojo project.
+
+**Code changes.** New `src/server/Assets.luau`: `get(path)` returns a clone or warns with the
+exact missing name; `check()` runs every contract once at start and prints one line per problem.
+WorldService, CloudService and GardenService clone templates and keep only placement,
+attributes, streaming settings and labels. The part-building code is removed.
+
+**Edge cases.** A missing or renamed template: islands are required (server logs the broken
+contract and stops building the world, so the problem is obvious); a missing cloud or plant
+template skips that element with a warning. Streaming settings (Atomic, PersistentPerPlayer)
+are set by code on each clone. `Model:ScaleTo` and syncback output are checked against the
+docs and a dry run before use.
+
+**How to test.** Existing Lune tests stay green. After the first snapshot, a Lune test reads
+`assets/` with `@lune/roblox` and checks every contract. Studio playtest: screenshots before
+and after, catch all three types, plant, grow and harvest on a cloned home island.
+
+**Order.** 1) Build the kit in Studio, matching today's layout. 2) Switch the scripts to
+templates. 3) First snapshot and contract test. 4) Blender pieces later, each with its own yes.
+
+**Codex review (2026-12-07), folded in:**
+- Contracts match the code exactly: `Spawn` stays a real `SpawnLocation` (inside the shared island
+  clone, which sits in Workspace); `Plot_1` to `Plot_6` stay BaseParts because prompts and
+  visuals attach to them; the sign's label is found by the name `OwnerLabel`.
+- Streaming: cloud clones are set to `Atomic`; CloudVisualController is checked for clouds that
+  stream out and back in. Home discovery already retries as homes stream in (milestone 3).
+- Asset safety: before every syncback, save a versioned copy of the place; the asset tree is
+  never in the served project; the first syncback is a `--dry-run` and its files are checked.
+- Plants: pivot at the base, scale set absolutely from growth each redraw (never incremental).

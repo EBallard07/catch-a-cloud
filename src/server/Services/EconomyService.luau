@@ -16,6 +16,7 @@ local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local InventoryService = require(script.Parent:WaitForChild("InventoryService"))
+local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local EconomyService = {}
 
@@ -88,6 +89,18 @@ function EconomyService.rewardCatch(
 		reward.addedToCollection = false
 	end
 	InventoryService.refresh(player)
+	local data = DataService.read(player)
+	if data then
+		Telemetry.economy(
+			player,
+			"Source",
+			"Fluff",
+			reward.fluff,
+			data.fluff,
+			"Gameplay",
+			"Catch_" .. cloud.cloudType
+		)
+	end
 	return reward
 end
 

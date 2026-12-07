@@ -16,9 +16,12 @@ local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local GardenConfig = require(Shared.Config:WaitForChild("GardenConfig"))
 local PlantTypes = require(Shared.Config:WaitForChild("PlantTypes"))
+local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
+local Economy = require(Shared:WaitForChild("Economy"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
+local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local GardenService = {}
 
@@ -28,9 +31,9 @@ local limiter = RateLimiter.new(4, 8) -- garden actions per second per player, b
 local DIRT = Color3.fromRGB(150, 105, 70)
 local LOCKED = Color3.fromRGB(125, 125, 130)
 
--- Growth speed for this player. Growth upgrades (milestone 4) raise it.
-local function growthSpeed(_data: any): number
-	return 1
+-- Growth speed for this player; the growth upgrade raises it (D17).
+local function growthSpeed(data: any): number
+	return Economy.upgradeEffect(UpgradeConfig.growth, data.upgrades.growth, 1)
 end
 
 local function plotLabel(plot: any): string
@@ -68,7 +71,7 @@ local function ball(name: string, size: number, color: Color3, cframe: CFrame, p
 end
 
 -- Redraws the player's plots from their save.
-local function render(player: Player)
+function GardenService.render(player: Player)
 	local home = WorldService.getHome(player)
 	local data = DataService.read(player)
 	if not home or not data then
@@ -162,7 +165,7 @@ local function act(player: Player, action: (data: any) -> (any, string?)): Resul
 	if not written then
 		return { ok = false, reason = "not_ready" }
 	end
-	render(player)
+	GardenService.render(player)
 	if not value then
 		return { ok = false, reason = reason }
 	end
@@ -170,9 +173,26 @@ local function act(player: Player, action: (data: any) -> (any, string?)): Resul
 end
 
 local function onPlantSeed(player: Player, plotIndex: any, plantId: any): Result
-	return act(player, function(data)
-		return Garden.plant(data, plotIndex, plantId, PlantTypes, GardenConfig.FreeSeedHarvests)
+	local spent = 0
+	local result = act(player, function(data)
+		local before = data.currency
+		local ok, reason = Garden.plant(data, plotIndex, plantId, PlantTypes, GardenConfig.FreeSeedHarvests)
+		spent = before - data.currency
+		return ok, reason
 	end)
+	local data = DataService.read(player)
+	if result.ok and data then
+		Telemetry.economy(
+			player,
+			"Sink",
+			"Sunbeams",
+			spent,
+			data.currency,
+			"Shop",
+			"Seed_" .. tostring(plantId)
+		)
+	end
+	return result
 end
 
 local function onAssignCloud(player: Player, plotIndex: any, assign: any): Result
@@ -182,9 +202,14 @@ local function onAssignCloud(player: Player, plotIndex: any, assign: any): Resul
 end
 
 local function onHarvest(player: Player, plotIndex: any): Result
-	return act(player, function(data)
+	local result = act(player, function(data)
 		return Garden.harvest(data, plotIndex, PlantTypes, EconomyConfig.MaxBalance)
 	end)
+	local data = DataService.read(player)
+	if result.ok and result.reward and data then
+		Telemetry.economy(player, "Source", "Sunbeams", result.reward, data.currency, "Gameplay", "Harvest")
+	end
+	return result
 end
 
 -- True if any plot could grow right now (so idle gardens send nothing).
@@ -205,7 +230,7 @@ local function grow(player: Player, seconds: number)
 	DataService.update(player, function(live)
 		Garden.grow(live, seconds, PlantTypes, growthSpeed(live))
 	end)
-	render(player)
+	GardenService.render(player)
 end
 
 function GardenService.start()
@@ -221,10 +246,10 @@ function GardenService.start()
 		if offlineSeconds > 0 then
 			grow(player, offlineSeconds)
 		end
-		render(player)
+		GardenService.render(player)
 	end)
 	WorldService.onHomeAssigned(function(player)
-		render(player)
+		GardenService.render(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)

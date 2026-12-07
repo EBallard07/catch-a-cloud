@@ -14,6 +14,8 @@ local CatchMath = require(Shared:WaitForChild("CatchMath"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Economy = require(Shared:WaitForChild("Economy"))
+local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -132,6 +134,10 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		return nil, "out_of_range"
 	end
 
+	-- the net upgrade widens the catch window (D17); never required to catch anything
+	local data = DataService.read(player)
+	local net = Economy.upgradeEffect(UpgradeConfig.net, data and data.upgrades.net, 1)
+
 	local challenge: Challenge = {
 		id = HttpService:GenerateGUID(false),
 		cloudId = cloudId,
@@ -141,9 +147,9 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		-- the starter cloud gets a wider window so the first catch is easy
 		period = def.ringPeriod * (if cloud.isStarter then 1.25 else 1),
 		target = def.ringTarget,
-		window = def.ringWindow * (if cloud.isStarter then 1.8 else 1),
+		window = def.ringWindow * (if cloud.isStarter then 1.8 else 1) * net,
 		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1),
-		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1),
+		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * net,
 	}
 	-- TODO(human): a previous challenge still sitting in state.challenge was never
 	-- submitted (the player let the ring time out, or the client dropped it).

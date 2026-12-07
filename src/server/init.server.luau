@@ -13,6 +13,7 @@ local order = {
 	"CloudService",
 	"CatchService",
 	"GardenService",
+	"UpgradeService",
 }
 
 local loaded = {}

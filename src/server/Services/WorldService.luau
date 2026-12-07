@@ -106,7 +106,7 @@ local function buildHome(index: number, parent: Instance): Home
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(180, 40)
 	billboard.StudsOffset = Vector3.new(0, 3.5, 0)
-	billboard.MaxDistance = 120
+	billboard.MaxDistance = 50 -- far-away signs clutter the view
 	billboard.Parent = post
 	local sign = Instance.new("TextLabel")
 	sign.Size = UDim2.fromScale(1, 1)

@@ -93,6 +93,7 @@ local function closePanel()
 	openPlot = nil
 	panel.Visible = false
 end
+GardenController.closePanel = closePanel
 
 local function call(remoteName: string, ...: any)
 	if busy then
@@ -126,6 +127,7 @@ local function addButton(text: string, enabled: boolean, onClick: () -> ())
 	b.TextSize = 20
 	b.TextColor3 = INK
 	b.Text = text
+	b.LayoutOrder = #buttons:GetChildren() -- keep the order buttons were added in
 	b.Parent = buttons
 	round(b, 12)
 	if enabled then
@@ -247,6 +249,10 @@ local function setupPrompts(home: Model)
 				if plot and plot.seed and plot.growth >= 1 then
 					call("Harvest", index) -- one tap to harvest, no panel
 				else
+					local upgrades = HudController.getGui():FindFirstChild("UpgradePanel")
+					if upgrades and upgrades:IsA("GuiObject") then
+						upgrades.Visible = false -- one panel at a time
+					end
 					openPlot = index
 					drawPanel()
 				end
@@ -302,6 +308,7 @@ local function buildPanel()
 	buttons.Parent = panel
 	local list = Instance.new("UIListLayout")
 	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = buttons
 
 	local close = Instance.new("TextButton")

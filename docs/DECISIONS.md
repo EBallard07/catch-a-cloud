@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (latest approval recorded 2026-12-07 05:53 UTC)
+Last updated: 2026-12-07 (latest approval: D12, 2026-12-07)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -21,6 +21,10 @@ Emile's exact words (2026-12-07 05:59 UTC), answering "Do you approve D9, D16 an
 
 **Approved scope:** D9 Option A, D16 Option A, D17 Option A (see register), PLAN.md as committed in `63ecc77`, and downloading ProfileStore 1.0.3 (`ProfileStore.luau` plus LICENSE) from github.com/MadStudioRoblox/ProfileStore into `src/server/Packages/`. **Not covered:** turning on Studio API access and publishing a private test place (D14); both are asked separately at the gate.
 
+Emile's exact words (2026-12-07 08:02 UTC), answering "Do you approve D12 Option A (models in the repo, Blender added piece by piece)?": "Approve D12 A"
+
+**Approved scope:** D12 Option A, pulled forward from Phase 4. The world (islands, clouds, plots, plants and other visible elements) moves from code-built parts to model files kept in the repo and synced by Rojo; scripts clone and place them. Blender meshes replace pieces one at a time later. Milestone 4 continues meanwhile. **Not covered:** installing Blender, uploading any asset to Roblox (Studio 3D Importer or Open Cloud), creating Open Cloud API keys, or AI-generated 3D beyond concepts. Each needs its own yes. The conversion itself waits for Emile's OK on its plan (PLAN.md section 13).
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -40,7 +44,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D9 | Multiplayer rules | A: shared island, personal plots, non-exclusive catches, no PvP. B: private instances. C: competitive | A | Phases 2 to 3 | Approved by Emile (Phase 2 part) | Option A as refined for Phase 2: each player gets a small personal home island set around a shared cloud sky (6 to 8 players per server); catches stay non-exclusive (per player); no PvP. Storm co-op rules are still open for Phase 3. |
 | D10 | Event cadence | A: server-local storm every 15 to 20 min. B: global schedule. C: player-triggered | A | Phase 3 | Needs War Room | none |
 | D11 | Project architecture | A: Rojo + private Git, services/controllers. B: Studio-only Team Create | A | Phase 0 | Approved by Emile | Rojo plus private Git repo, services/controllers layout |
-| D12 | Art pipeline | A: Studio parts + some Blender, modular kits. B: all Blender. C: AI 3D with cleanup | A (C for concepts only) | Phase 4 | Needs War Room | none |
+| D12 | Art pipeline | A: Studio parts + some Blender, modular kits. B: all Blender. C: AI 3D with cleanup | A (C for concepts only) | Phase 2 onward (pulled forward from Phase 4) | Approved by Emile | Option A: world elements become model files in the repo (Rojo synced), scripts clone them; Blender meshes added piece by piece. Installs, uploads and API keys need separate approval. |
 | D13 | Dependencies, tools, external services | Rojo, ProfileStore, Luau test runner, Studio MCP server, third-party analytics | Rojo, ProfileStore, test runner; Studio MCP if Emile is comfortable; no third-party services | Phases 0 to 2 | Approved by Emile | Rojo, ProfileStore, a Luau test runner, no third-party services. Studio MCP server confirmed by Emile on 2026-12-07 ("use the Roblox mcp to create the game in roblox studio"). |
 | D14 | Publishing, ads, spending | Private test, public release, ad budget | Separate approval at Phase 5 | Phase 5 | Needs War Room | none |
 | D16 | Garden loop | A: plant a seed, assign a cloud of matching weather, real-time growth, harvest for currency. B: clouds at home produce currency, garden is decor. C: carry clouds and water plants by hand | A | Phase 2 garden | Approved by Emile | Option A: weather-matched plots, real-time growth (offline capped at 2 h per D5), harvest pays soft currency. Numbers are config placeholders tuned in playtests. |
@@ -88,6 +92,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved D12 Option A ("Approve D12 A"), pulled forward from Phase 4, after asking that clouds, islands and other elements be models rather than code and that Blender be used. Milestones 2 and 3 committed (64dc71e, 26236ae). |
 | 2026-12-07 | Emile approved D9 (Phase 2 part), D16, D17, PLAN.md and the ProfileStore download ("Approve all"). Phase 2 build starts with milestone 1. |
 | 2026-12-07 | Emile approved starting Phase 2 ("Start Phase 2"), ahead of the Phase 1 human playtests. Code waits on PLAN.md approval. |
 | 2026-12-07 | Emile approved D2, D4 and D5 as recommended ("Approve all three"). Phase 2 itself still needs its own approval. |
