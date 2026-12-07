@@ -96,7 +96,8 @@ local function draw(list: { any })
 			local fill = track:FindFirstChild("Fill") :: Frame
 			fill.Size = UDim2.fromScale(progress / def.goal, 1)
 			fill.Visible = progress > 0
-			(track:FindFirstChild("Count") :: TextLabel).Text = string.format("%d/%d", progress, def.goal)
+			local count = track:FindFirstChild("Count") :: TextLabel
+			count.Text = string.format("%d/%d", progress, def.goal)
 		end
 	end
 end
@@ -109,7 +110,13 @@ local function celebrate(reward: number)
 	toast.Visible = true
 	task.delay(2.5, function()
 		if token == toastToken then
-			TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+			local fade = TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1 })
+			fade.Completed:Connect(function()
+				if token == toastToken then
+					toast.Visible = false -- no empty gap left in the list
+				end
+			end)
+			fade:Play()
 		end
 	end)
 	local character = Players.LocalPlayer.Character
@@ -123,7 +130,7 @@ local function build()
 	local gui = HudController.getGui()
 	panel = Instance.new("Frame")
 	panel.Name = "QuestList" -- not "...Panel": it stays open beside the other panels
-	panel.Position = UDim2.fromOffset(12, 64) -- under Roblox's top bar
+	panel.Position = UDim2.new(0, 12, 0.16, 50) -- under the banner line (a Frame lets touches through to the thumbstick)
 	panel.Size = UDim2.fromOffset(240, 0)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	panel.BackgroundColor3 = CREAM
@@ -155,12 +162,15 @@ local function build()
 end
 
 function QuestUI.start()
-	build()(Remotes.get("DataChanged") :: RemoteEvent).OnClientEvent:Connect(function(view)
+	build()
+	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
+	dataChanged.OnClientEvent:Connect(function(view)
 		if type(view) == "table" and type(view.quests) == "table" then
 			draw(view.quests)
 		end
-	end);
-	(Remotes.get("QuestDone") :: RemoteEvent).OnClientEvent:Connect(function(_id: any, reward: any)
+	end)
+	local questDone = Remotes.get("QuestDone") :: RemoteEvent
+	questDone.OnClientEvent:Connect(function(_id: any, reward: any)
 		celebrate(if type(reward) == "number" then reward else 0)
 	end)
 end

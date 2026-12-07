@@ -89,7 +89,8 @@ local function respawn(player: Player, mine: { [string]: Drop }, id: string)
 		if spot and drop then
 			drop.position = spot
 			drop.active = true
-			(Remotes.get("DropFeed") :: RemoteEvent):FireClient(player, "set", id, spot)
+			local dropFeed = Remotes.get("DropFeed") :: RemoteEvent
+			dropFeed:FireClient(player, "set", id, spot)
 		end
 	end)
 end
@@ -128,7 +129,9 @@ local function onCollect(player: Player, id: any)
 			data.currency = balance
 			paid = cfg.Value
 		end
-	end)(Remotes.get("DropFeed") :: RemoteEvent):FireClient(player, "hide", id, paid)
+	end)
+	local dropFeed = Remotes.get("DropFeed") :: RemoteEvent
+	dropFeed:FireClient(player, "hide", id, paid)
 	local data = DataService.read(player)
 	if data and paid > 0 then
 		Telemetry.economy(player, "Source", "Sunbeams", paid, data.currency, "Gameplay", "SunDrop")
@@ -138,8 +141,10 @@ local function onCollect(player: Player, id: any)
 end
 
 function DropService.start()
-	(Remotes.get("GetDrops") :: RemoteFunction).OnServerInvoke = onGetDrops;
-	(Remotes.get("CollectDrop") :: RemoteEvent).OnServerEvent:Connect(onCollect)
+	local getDrops = Remotes.get("GetDrops") :: RemoteFunction
+	getDrops.OnServerInvoke = onGetDrops
+	local collectDrop = Remotes.get("CollectDrop") :: RemoteEvent
+	collectDrop.OnServerEvent:Connect(onCollect)
 	Remotes.get("DropFeed")
 	Players.PlayerRemoving:Connect(function(player)
 		drops[player] = nil

@@ -34,7 +34,8 @@ local function now(): number
 end
 
 local function feed(kind: string, reward: number?)
-	(Remotes.get("StormFeed") :: RemoteEvent):FireAllClients(kind, reward)
+	local stormFeed = Remotes.get("StormFeed") :: RemoteEvent
+	stormFeed:FireAllClients(kind, reward)
 end
 
 local function clear()

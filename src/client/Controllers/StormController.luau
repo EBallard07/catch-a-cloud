@@ -43,7 +43,7 @@ local function build()
 	bar = Instance.new("Frame")
 	bar.Name = "StormBar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 92) -- under the wallet
+	bar.Position = UDim2.new(0.5, 0, 0.16, 50) -- under the banner line, so banners stay readable
 	bar.Size = UDim2.fromOffset(300, 30)
 	bar.BackgroundColor3 = TRACK
 	bar.Visible = false
@@ -75,19 +75,19 @@ local function build()
 	rain.CanQuery = false
 	rain.CanTouch = false
 	rain.Transparency = 1
-	rain.Size = Vector3.new(110, 1, 110)
+	rain.Size = Vector3.new(70, 1, 70)
 	local drops = Instance.new("ParticleEmitter")
 	drops.Name = "Drops"
 	drops.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	drops.Color = ColorSequence.new(Color3.fromRGB(205, 220, 255))
+	drops.Color = ColorSequence.new(Color3.fromRGB(170, 190, 230))
 	drops.LightEmission = 0.3
 	drops.Orientation = Enum.ParticleOrientation.VelocityParallel
 	drops.EmissionDirection = Enum.NormalId.Bottom
 	drops.Speed = NumberRange.new(70, 85)
 	drops.Lifetime = NumberRange.new(0.6, 0.8)
-	drops.Size = NumberSequence.new(0.35)
-	drops.Squash = NumberSequence.new(-3) -- long thin streaks
-	drops.Transparency = NumberSequence.new(0.25)
+	drops.Size = NumberSequence.new(0.6)
+	drops.Squash = NumberSequence.new(2.5) -- positive squash = tall and thin, so streaks
+	drops.Transparency = NumberSequence.new(0.1)
 	drops.Rate = 0
 	drops.Parent = rain
 	rain.Parent = Workspace
@@ -126,7 +126,8 @@ local function setMood(stormy: boolean)
 	if not stormy then
 		saved = {}
 	end
-	(rain:FindFirstChild("Drops") :: ParticleEmitter).Rate = if stormy then 450 else 0
+	local drops = rain:FindFirstChild("Drops") :: ParticleEmitter
+	drops.Rate = if stormy then 800 else 0
 end
 
 local function burstOnMe(color: Color3)
@@ -170,8 +171,9 @@ function StormController.start()
 		refresh()
 	end
 	Workspace:GetAttributeChangedSignal("StormActive"):Connect(onActive)
-	onActive(); -- a storm may already be on when we join
-	(Remotes.get("StormFeed") :: RemoteEvent).OnClientEvent:Connect(function(kind: any, reward: any)
+	onActive() -- a storm may already be on when we join
+	local stormFeed = Remotes.get("StormFeed") :: RemoteEvent
+	stormFeed.OnClientEvent:Connect(function(kind: any, reward: any)
 		if kind == "start" then
 			HudController.showFeedback("A Cloud Storm! Catch clouds together!", STORM, 4)
 		elseif kind == "cleared" then
