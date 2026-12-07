@@ -49,6 +49,10 @@ Emile's exact words (2026-12-07), answering "Is the Sunny plan (PLAN.md section 
 
 **Approved scope:** PLAN.md section 15 as committed in `b150766`: the Blender build script, .blend and FBX export, the `PartArt`/`MeshArt` folders with the `CloudArt` switch, and its test. **Not covered:** the mesh upload through the 3D Importer and the choice of its owner (asked at the gate), saving the place to Roblox, pushing.
 
+Emile's exact words (2026-12-07), answering "Who should own Sunny's mesh upload?": "My account"
+
+**Approved scope:** meshes uploaded for this game are owned by Emile's personal Roblox account (not a group). **Not covered:** the upload itself, which still needs its own yes.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -119,6 +123,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile chose his personal account as the owner of uploaded meshes ("My account"). Sunny built in Blender and the CloudArt switch committed (`459dd40`). |
 | 2026-12-07 | Emile approved PLAN.md section 15 ("Plan OK, build it"). Sunny build starts; the upload stays gated. |
 | 2026-12-07 | War Room on the first Blender model (5 advisors, anonymous peer review, chairman; code checked: CloudVisualController only moves and scales the whole model). Emile approved D20 ("Approve D20"): Sunny first, Route A, one evening timebox. Upload ownership still open. |
 | 2026-12-07 | D19 steps 1 and 2 done: blender_mcp v1.0.3 cloned to ~/CIEL/Claude/Repos/blender_mcp (`2cea8d5`, code reviewed: localhost only, no outbound network), add-on built (`mcp-1.0.3.zip`, 17,975 bytes) and installed and enabled in Blender 5.3. A community add-on (`mcp-for-blender` v2.2, used by ashen-grimoire) already listens on 9876, so with Emile's yes ("Yes, use 9877") the official add-on moved to port 9877. Registration as `blender-lab` is Emile's step. |
