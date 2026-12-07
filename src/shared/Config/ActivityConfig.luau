@@ -1,0 +1,71 @@
+--!strict
+-- Sky Quests, Sun Drops and the Cloud Storm (D24, PLAN.md section 19). All
+-- placeholders, tuned in playtests. Change values here, not in code.
+
+export type QuestDef = {
+	id: string,
+	event: string, -- "catch", "harvest", "plant" or "drop"
+	cloudType: string?, -- catch quests: only this cloud type counts
+	variant: string?, -- catch quests: only this variant counts
+	goal: number,
+	reward: number, -- Sunbeams, paid once when the quest is done
+	text: string, -- shown to the player; %d is the goal
+}
+
+local ActivityConfig = {
+	Quests = {
+		ActiveCount = 3, -- quests on screen at once
+		Pool = {
+			{ id = "catchAny", event = "catch", goal = 6, reward = 25, text = "Catch %d clouds" },
+			{
+				id = "catchRainy",
+				event = "catch",
+				cloudType = "Rainy",
+				goal = 3,
+				reward = 30,
+				text = "Catch %d Rainy clouds",
+			},
+			{
+				id = "catchWindy",
+				event = "catch",
+				cloudType = "Windy",
+				goal = 2,
+				reward = 40,
+				text = "Catch %d Windy clouds",
+			},
+			{
+				id = "catchGolden",
+				event = "catch",
+				variant = "Golden",
+				goal = 1,
+				reward = 45,
+				text = "Catch a Golden cloud",
+			},
+			{ id = "harvest", event = "harvest", goal = 2, reward = 30, text = "Harvest %d plants" },
+			{ id = "plant", event = "plant", goal = 3, reward = 20, text = "Plant %d seeds" },
+			{ id = "drops", event = "drop", goal = 8, reward = 25, text = "Collect %d Sun Drops" },
+		} :: { QuestDef },
+	},
+	Drops = {
+		PerPlayer = 10, -- Sun Drops each player has on the shared island
+		Value = 1, -- Sunbeams per drop
+		RespawnSeconds = 40, -- a collected drop comes back somewhere else after this
+		EdgeMargin = 10, -- studs kept clear of the island edge
+		CollectRange = 10, -- the server pays only if the player is this close (lag allowance)
+		MaxSpeed = 60, -- studs per second between two collects; faster is refused (teleports)
+		TouchRange = 4.5, -- the client asks to collect at this distance
+		HeightAboveGround = 2.5,
+	},
+	Storm = {
+		EverySeconds = 8 * 60, -- about this long between storms (D10, Ciel's call)
+		Jitter = 0.25, -- each wait is EverySeconds times (1 - Jitter) to (1 + Jitter)
+		FirstDelaySeconds = 3 * 60, -- the first storm comes sooner, so new servers see one
+		LastsSeconds = 90,
+		GoalBase = 6,
+		GoalPerPlayer = 4,
+		GoalMax = 30,
+		Reward = 50, -- Sunbeams to every player in the server when the goal is reached
+	},
+}
+
+return ActivityConfig

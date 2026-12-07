@@ -38,6 +38,8 @@ export type Data = {
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
+	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
+	questsDone: number,
 }
 
 export type Migration = (data: any) -> any
@@ -61,6 +63,8 @@ function DataSchema.template(): Data
 		stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
 		purchases = {},
 		book = {},
+		quests = {},
+		questsDone = 0,
 	}
 end
 
@@ -123,6 +127,14 @@ local function repair(data: any)
 	if type(data.book) == "table" then
 		for key, n in data.book do
 			data.book[key] = cleanCount(n)
+		end
+	end
+	data.questsDone = cleanCount(data.questsDone)
+	if type(data.quests) == "table" then
+		for _, quest in data.quests do
+			if type(quest) == "table" then
+				quest.progress = cleanCount(quest.progress)
+			end
 		end
 	end
 	if type(data.stats) == "table" then
@@ -215,6 +227,17 @@ function DataSchema.validate(data: any): (boolean, string?)
 	for key, n in data.book do
 		if type(key) ~= "string" or #key > 32 or not isCount(n) then
 			return false, "bad_book"
+		end
+	end
+	if type(data.quests) ~= "table" or #data.quests > 8 or not isCount(data.questsDone) then
+		return false, "bad_quests"
+	end
+	for key, quest in data.quests do
+		if type(key) ~= "number" or type(quest) ~= "table" then
+			return false, "bad_quests"
+		end
+		if type(quest.id) ~= "string" or #quest.id > 32 or not isCount(quest.progress) then
+			return false, "bad_quests"
 		end
 	end
 	return true, nil
@@ -345,6 +368,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		plots = plots,
 		upgrades = deepCopy(data.upgrades),
 		book = deepCopy(data.book),
+		quests = deepCopy(data.quests),
 	}
 end
 

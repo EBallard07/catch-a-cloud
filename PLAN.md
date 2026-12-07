@@ -716,3 +716,13 @@ quest data is rejected. Storm goal scales and caps; waits stay in band. Drop poi
 the island; the distance check refuses far players. Studio: quest progress from a catch, a
 harvest and drops; force a storm, clear it with scripted catches, check the payout, banners, bar,
 lighting and rain; console clean.
+
+**Codex review (2026-12-07) and what changed.** Taken: a drop is marked used before it pays, and
+the server also refuses collects that would need impossible movement speed since the last one
+(60 studs/s); the storm goal is fixed when the storm starts; quest progress, completion, the
+replacement quest and the Sunbeams happen in one non-yielding `DataService.update`; starter clouds
+are refused in the quest and storm hooks; unknown quest ids are replaced from the pool on load.
+Decided: everyone in the server when a storm clears is paid, including late joiners (a co-op
+moment for young players, not a contest). Noted, not changed now: Sunbeam income now outpaces
+the few things to spend it on (upgrades total about 1,070); a new sink is a later decision.
+Rejected: shipping only quests first; Emile asked for more to do.

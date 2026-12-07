@@ -24,6 +24,7 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
 
 local GardenService = {}
 
@@ -193,6 +194,9 @@ local function onPlantSeed(player: Player, plotIndex: any, plantId: any): Result
 			"Seed_" .. tostring(plantId)
 		)
 	end
+	if result.ok then
+		QuestService.record(player, "plant", nil, 1) -- Sky Quests (D24)
+	end
 	return result
 end
 
@@ -209,6 +213,9 @@ local function onHarvest(player: Player, plotIndex: any): Result
 	local data = DataService.read(player)
 	if result.ok and result.reward and data then
 		Telemetry.economy(player, "Source", "Sunbeams", result.reward, data.currency, "Gameplay", "Harvest")
+	end
+	if result.ok then
+		QuestService.record(player, "harvest", nil, 1) -- Sky Quests (D24)
 	end
 	return result
 end

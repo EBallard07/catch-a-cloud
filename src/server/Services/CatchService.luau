@@ -21,6 +21,8 @@ local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
+local StormService = require(script.Parent:WaitForChild("StormService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
@@ -112,6 +114,11 @@ local function grant(
 	Telemetry.catchResult(player, challenge.style, true, extra)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
 	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant)
+	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
+	if not cloud.isStarter then
+		QuestService.record(player, "catch", { cloudType = cloud.cloudType, variant = challenge.variant }, 1)
+		StormService.recordCatch(cloud)
+	end
 	return {
 		success = true,
 		fluff = reward.fluff,
