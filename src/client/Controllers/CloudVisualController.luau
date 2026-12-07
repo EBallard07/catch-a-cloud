@@ -1,6 +1,7 @@
 --!strict
 -- Animates server-created clouds locally from their seed (CloudPath), hides
 -- clouds this player just caught, and shows the latest catch following them.
+-- D22: clouds also bob gently and give off a few sparkles in their own colour.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
+local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 
 local CloudVisualController = {}
 
@@ -20,6 +22,9 @@ type Tracked = {
 	hiddenUntil: number,
 }
 
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds" -- ships with every client
+local BOB = 0.5 -- studs; display only, the catch range uses positionOf
+
 local tracked: { [string]: Tracked } = {}
 local follower: Model? = nil
 local player = Players.LocalPlayer
@@ -28,10 +33,37 @@ local function setVisible(model: Model, visible: boolean)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = if visible then 0 else 1
-		elseif d:IsA("PointLight") then
+		elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
 			d.Enabled = visible
 		end
 	end
+end
+
+-- a few slow sparkles around the cloud, in its accent colour
+local function addSparkles(model: Model)
+	local body = model.PrimaryPart
+	if not body or body:FindFirstChild("CloudSparkles") then
+		return
+	end
+	local cloudType = model:GetAttribute("CloudType")
+	local def = if type(cloudType) == "string" then CloudTypes[cloudType] else nil
+	local accent = (def and def.accent) or Color3.fromRGB(255, 205, 80)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "CloudSparkles"
+	emitter.Texture = SPARKLE
+	emitter.Shape = Enum.ParticleEmitterShape.Sphere
+	emitter.Rate = 3
+	emitter.Lifetime = NumberRange.new(1.2, 2)
+	emitter.Speed = NumberRange.new(0.5, 1.5)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.5),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Color = ColorSequence.new(accent, Color3.fromRGB(255, 250, 238))
+	emitter.Parent = body
 end
 
 local function track(model: Instance)
@@ -61,6 +93,7 @@ local function track(model: Instance)
 		spawnTime = spawnTime,
 		hiddenUntil = 0,
 	}
+	addSparkles(model)
 end
 
 function CloudVisualController.positionOf(id: string): Vector3?
@@ -144,8 +177,9 @@ function CloudVisualController.start()
 			end
 			local pos = CloudVisualController.positionOf(id)
 			if pos then
+				local bob = Vector3.yAxis * math.sin(serverNow * 1.6 + t.params.px) * BOB
 				t.model:PivotTo(
-					CFrame.new(pos) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0)
+					CFrame.new(pos + bob) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0)
 				)
 			end
 		end

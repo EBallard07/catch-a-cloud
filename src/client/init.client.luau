@@ -4,8 +4,10 @@
 local Controllers = script:WaitForChild("Controllers")
 
 local order = {
+	"AmbienceController",
 	"HudController",
 	"CloudVisualController",
+	"EffectsController",
 	"MinigameUI",
 	"CatchController",
 	"SpawnController",

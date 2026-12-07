@@ -17,6 +17,7 @@ local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
 local CloudVisualController = require(Controllers:WaitForChild("CloudVisualController"))
 local MinigameUI = require(Controllers:WaitForChild("MinigameUI"))
+local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 
 local CatchController = {}
 
@@ -129,6 +130,7 @@ local function attempt(cloudId: string)
 	end
 
 	if type(result) == "table" and result.success then
+		EffectsController.celebrateOwn(cloudId, result.fluff) -- before the cloud hides (D22)
 		CloudVisualController.onCaught(cloudId, CatchConfig.RecatchCooldown)
 		local text = "You caught a " .. cloudName(cloudId) .. "!"
 		local fluff = result.fluff
