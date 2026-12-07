@@ -127,6 +127,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 30, a save, not a publish) so the Sunny template with PartArt and MeshArt (asset 113309692284724) is kept. |
 | 2026-12-07 | Emile approved one upload of Sunny.fbx to his account through the Studio MCP import skill ("Use the MCP skill"); route for this mesh changes from A to the MCP upload. |
 | 2026-12-07 | Emile chose his personal account as the owner of uploaded meshes ("My account"). Sunny built in Blender and the CloudArt switch committed (`459dd40`). |
 | 2026-12-07 | Emile approved PLAN.md section 15 ("Plan OK, build it"). Sunny build starts; the upload stays gated. |
