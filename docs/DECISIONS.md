@@ -29,7 +29,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D10 | Event cadence | A: server-local storm every 15 to 20 min. B: global schedule. C: player-triggered | A | Phase 3 | Needs War Room | none |
 | D11 | Project architecture | A: Rojo + private Git, services/controllers. B: Studio-only Team Create | A | Phase 0 | Approved by Emile | Rojo plus private Git repo, services/controllers layout |
 | D12 | Art pipeline | A: Studio parts + some Blender, modular kits. B: all Blender. C: AI 3D with cleanup | A (C for concepts only) | Phase 4 | Needs War Room | none |
-| D13 | Dependencies, tools, external services | Rojo, ProfileStore, Luau test runner, Studio MCP server, third-party analytics | Rojo, ProfileStore, test runner; Studio MCP if Emile is comfortable; no third-party services | Phases 0 to 2 | Approved by Emile | Rojo, ProfileStore, a Luau test runner, no third-party services. Studio MCP server was recommended only if Emile is comfortable, so it is not yet confirmed. |
+| D13 | Dependencies, tools, external services | Rojo, ProfileStore, Luau test runner, Studio MCP server, third-party analytics | Rojo, ProfileStore, test runner; Studio MCP if Emile is comfortable; no third-party services | Phases 0 to 2 | Approved by Emile | Rojo, ProfileStore, a Luau test runner, no third-party services. Studio MCP server confirmed by Emile on 2026-12-07 ("use the Roblox mcp to create the game in roblox studio"). |
 | D14 | Publishing, ads, spending | Private test, public release, ad budget | Separate approval at Phase 5 | Phase 5 | Needs War Room | none |
 | D15 | Catch minigame style | A: timing ring tap. B: drag to track. C: hold-release meter | Prototype A and B, keep the better | Phase 1 | Approved by Emile | Prototype A (timing ring) and B (drag to track) in Phase 1, keep the better one after testing |
 
@@ -42,8 +42,8 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 - ProfileStore is approved but not added yet: saving is Phase 2.
 - Prototype catches are per player (catching doesn't remove the cloud for others). This is a config flag, not a D9 decision.
 - Prototype telemetry uses Roblox AnalyticsService custom events only (no third-party services).
-- The private GitHub repo could not be created from this session. The repo exists as a local Git repository delivered as a zip until Emile creates an empty private GitHub repo to push to.
-- Studio MCP server: not used (not confirmed).
+- Code lives in Emile's private repo EBallard07/catch-the-cloud (pushed 2026-12-07).
+- Studio MCP server: confirmed 2026-12-07; used to build the place on Emile's Mac (no publishing).
 
 ## Proposed deferrals (not yet confirmed by Emile)
 
@@ -72,6 +72,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Code pushed to EBallard07/catch-the-cloud. Emile confirmed the Studio MCP server (D13). |
 | 2026-12-07 | Phase 0 and Phase 1 prototype built and committed locally. Gate review pending (Emile playtests). |
 | 2026-12-07 | Emile approved Phase 0 and 1 with D1, D3, D11, D13, D15. D6 moved to Discussing (paid products stay; timing open). Revenue is now an explicit goal; project rules (no paid random rewards, pressure prompts or hard walls) still apply unless Emile changes them. |
 | 2026-12-07 | Initial War Room Brief and register created. All decisions Needs War Room. No approvals. |
