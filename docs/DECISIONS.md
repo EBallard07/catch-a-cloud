@@ -53,6 +53,10 @@ Emile's exact words (2026-12-07), answering "Who should own Sunny's mesh upload?
 
 **Approved scope:** meshes uploaded for this game are owned by Emile's personal Roblox account (not a group). **Not covered:** the upload itself, which still needs its own yes.
 
+Emile's exact words (2026-12-07), answering "Do you approve uploading Sunny.fbx to your account with Studio's 3D Importer?" with the choice between importing it himself and the Roblox Studio MCP `rbx-import-asset` skill: "Use the MCP skill"
+
+**Approved scope:** one upload of `art/export/Sunny.fbx` to Emile's account as a Model asset through the Roblox Studio MCP (`open_cloud_invoke`, Studio's own login, no API key), then inserting it, repairing scale, colour, rotation and anchoring, and placing the mesh in `Templates/Clouds/Sunny/MeshArt`. This changes D20's route from A (manual import) to the MCP upload for this mesh. **Not covered:** a second upload of the same file (a pending or failed moderation is waited out, not re-uploaded), image uploads beyond what the skill needs to repair this mesh, saving the place to Roblox, pushing.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -123,6 +127,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved one upload of Sunny.fbx to his account through the Studio MCP import skill ("Use the MCP skill"); route for this mesh changes from A to the MCP upload. |
 | 2026-12-07 | Emile chose his personal account as the owner of uploaded meshes ("My account"). Sunny built in Blender and the CloudArt switch committed (`459dd40`). |
 | 2026-12-07 | Emile approved PLAN.md section 15 ("Plan OK, build it"). Sunny build starts; the upload stays gated. |
 | 2026-12-07 | War Room on the first Blender model (5 advisors, anonymous peer review, chairman; code checked: CloudVisualController only moves and scales the whole model). Emile approved D20 ("Approve D20"): Sunny first, Route A, one evening timebox. Upload ownership still open. |
