@@ -61,6 +61,10 @@ Emile's exact words (2026-12-07), answering "Do you approve D21 as the council l
 
 **Approved scope:** D21 as the council laid it out. Emile completes the Content Ratings Questionnaire himself, answering honestly (default Roblox chat is on; planned paid products count). Slice 1, no new assets or uploads, in order: hide the Ring/Track toggle from players; fix the spawn camera and tree canopy (checked on a phone emulator); a beam and a "Tap the cloud!" line to the starter cloud, removed after the first catch; a simple fall reset (fade, move to the home pad, fade in, cancel any catch in progress, no death; fallback a near-zero respawn delay); a bigger CATCH button and prompt text only; a spawn timestamp so Telemetry logs spawn-to-first-catch beside join-to-first-catch; a gate test for each change. Done when a fresh player on a phone emulator catches within 10 s of spawn, with a screenshot and passing checks. Dropped: showing one currency first (every upgrade costs both). Rejected: purchase offers aimed at young players. Deferred to after the Phase 1 playtest (which must include at least two testers aged 9 to 11 with a parent's consent): sound (one free library chime, own yes), wider text and icon work, music. The build waits for Emile's OK on PLAN.md section 16. **Not covered:** any audio or image upload, saving the place to Roblox, pushing, the questionnaire itself (Emile's).
 
+Emile's exact words (2026-12-07), answering "Is PLAN.md section 16 OK to build?": "Plan OK, build it". Answering "how should Phase 1 playtesters get Ring or Track so D15 can still be compared?": "Alternate by join (Recommended)"
+
+**Approved scope:** PLAN.md section 16 as committed in `45765dc`, with the catch style assigned by join order (odd Ring, even Track; the server uses the assigned style for players without dev tools; the owner and Studio keep the switch). Checks, Studio phone-emulator playtest, local commits. **Not covered:** saving the place to Roblox, pushing, any upload.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -132,6 +136,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved PLAN.md section 16 ("Plan OK, build it") and chose catch styles by join order ("Alternate by join (Recommended)"). Ciel corrected a War Room claim: the first-catch clock already starts at the first character spawn, not at join. |
 | 2026-12-07 | War Room on young-audience changes (5 advisors, anonymous peer review, chairman; code checked: FirstCatchSeconds already logged from join, every upgrade costs both currencies, the style toggle is UI only). Emile approved D21 ("Approve D21"). Rating questionnaire is his step; slice 1 waits for the PLAN.md section 16 OK. |
 | 2026-12-07 | Respawn bug: Studio's default `Workspace/SpawnLocation` at (0, 0.5, 0) sat under the shared island, and Roblox picked it on about half of spawns (3 of 6 in a test). Emile chose "Delete it (Recommended)"; deleted in Studio (not yet saved to Roblox). New startup check and test: any enabled SpawnLocation other than World/Shared/Spawn is reported. After: 8 of 8 respawns start on the island. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 30, a save, not a publish) so the Sunny template with PartArt and MeshArt (asset 113309692284724) is kept. |
