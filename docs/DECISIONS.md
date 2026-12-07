@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (latest approval: D21, 2026-12-07)
+Last updated: 2026-12-07 (latest approval: D21, 2026-12-07; D22 built on Emile's instruction, awaiting his review)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -65,6 +65,10 @@ Emile's exact words (2026-12-07), answering "Is PLAN.md section 16 OK to build?"
 
 **Approved scope:** PLAN.md section 16 as committed in `45765dc`, with the catch style assigned by join order (odd Ring, even Track; the server uses the assigned style for players without dev tools; the owner and Studio keep the switch). Checks, Studio phone-emulator playtest, local commits. **Not covered:** saving the place to Roblox, pushing, any upload.
 
+Emile's exact words (2026-12-07): "the game still looks pretty boring right now make it more interesting", then, while Ciel was planning: "do not wait for me to answer each decision I will approve the final product or make changes then."
+
+**Scope Ciel took from this (D22, decided by Ciel, not yet approved by Emile):** make the world look and feel more alive, with no change to rules, rewards, prices or saving. Ciel makes each design call, records it here and in PLAN.md section 17, and Emile approves or changes the finished result. No War Room was run, at Emile's instruction not to wait. **Still needs its own yes:** saving the place to Roblox (the island decoration lives in the place), any upload (images, sounds), pushing.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -93,6 +97,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D18 | Edit-mode world | A: hand-placed islands in Workspace, visible template shelf for clouds and plants, Home_1 copy helper. B: keep runtime build, add an Edit-mode preview that is thrown away | A | Editing the world by hand in Studio | Approved by Emile | Option A: islands and fall reset placed in Workspace/World and assigned by WorldService; cloud and plant templates on a visible shelf moved out of sight at startup; Home_1 copy helper. Plan in PLAN.md section 14 needs its own OK. |
 | D19 | Blender connection | A: Blender Python scripts in the repo, run headless, no install. B: a Blender MCP connector (add-on plus server in Claude settings), live and interactive | A | Blender-made models for this and later games | Approved by Emile | Option B: a Blender MCP connector. Downloads, installs, settings changes and Roblox uploads each need their own yes. |
 | D20 | First Blender model and route into Roblox | Model: Sunny cloud, a plant, the home island, or a decor prop. Route: A: export and import by hand with Studio's 3D Importer. B: upload by script through Open Cloud | Sunny first behind an invisible anchor Part, Route A, one evening timebox, playtests before a second model | Blender art in the game; the Blender-to-Roblox guide | Approved by Emile | Sunny first (then plant, prop, island), Route A, anchor Part plus one welded MeshPart, vertex colors, contracts and tests unchanged, Part version kept as a toggle, .blend and asset IDs committed. Uploads and upload ownership need their own yes. |
+| D22 | Make the world more interesting to look at | A: presentation only (sky and light, cloud sea, distant islands, living clouds, catch celebration, island decoration). B: new gameplay (rare clouds, events). C: both | A now; B stays with D10 and the playtests | Look and feel; phone performance | Built by Ciel on Emile's instruction, awaiting his review | No rule, reward or save changes. No uploads; built-in particle textures only. Place save needed for the island decoration. |
 | D21 | Young-audience changes | A hide tester toggle, B gentle fall reset, C bigger text and icons, D guide to the starter cloud, E sound, F spawn camera, G one currency first, H content questionnaire (Emile) | H first; slice 1: A, F, D, simple B, CATCH text, spawn timer, gate tests; G dropped; sound and C after the kid playtest | Reaching players under 13; the Phase 1 playtest build | Approved by Emile | As in "Current approval state" (D21). Plan in PLAN.md section 16 needs its own OK. Uploads, place saves and pushes need their own yes. |
 
 ## Implementation assumptions (routine, within approved scope)
@@ -136,6 +141,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile asked to make the game more interesting and said not to wait on each decision. Ciel logged D22 (presentation only) and PLAN.md section 17, and started building. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 36, a save, not a publish). It keeps the deletion of the stray default SpawnLocation; D21 code lives in the repo (`d079d0b`). |
 | 2026-12-07 | Emile chose "Try one more fix" for the camera after a fall. Debug logging showed the committed code already works: after a fall the camera set runs and holds (10 frames), and a fall triggered from the server shows the camera behind the player facing the starter cloud. The earlier failure was the test method: falls were triggered from a client script, and the Studio MCP resets the client camera around client calls. No code change. Full-screen fade and the beam after a fall also confirmed in play. |
 | 2026-12-07 | D21 slice 1 built (local commit, not saved to Roblox, not pushed). Verified in Studio on an iPhone 17 Pro emulator: Ring/Track switch owner-only, styles by join order, spawn camera behind the player (root cause: the camera kept its shared-spawn angle and sat inside the home tree), beam to the starter cloud cleared by the first catch, falls send the player home without dying and cancel an open catch, 8 of 8 respawns on the pad, CATCH 140 px. Open: after a fall the camera keeps its old angle (stopped after two tries; the Studio MCP may reset the camera itself); the 10 s first catch needs a human tap. Ciel changed two details from the plan: Studio alone no longer shows the switch (owner only, so Studio test players see what players see), and the beam shows even when in range (the starter is already in range at spawn). |

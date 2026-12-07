@@ -580,3 +580,40 @@ normally. The respawn-under-the-island bug: its exact repro is rerun.
 
 **Not covered by this plan (each needs its own yes).** Saving the place to Roblox, pushing,
 any audio or image upload, the questionnaire.
+
+## 17. D22 make the world more interesting (Emile 2026-12-07: "do not wait for me to answer each decision I will approve the final product or make changes then")
+
+**What was wrong (looked in Studio first).** The shared island is one flat green disc with a
+few trees and flower dots. Below and around the islands is plain grey haze, so the "sky world"
+reads as a grey void. Lighting is near default (grey ambient, no colour grading). Clouds glide
+but don't bob, sparkle or react, and a catch has no burst, only a text line.
+
+**Ciel's calls (presentation only; no rule, reward, price or save changes).**
+1. **Sky and light** (`default.project.json`, Rojo keeps it in the repo): warmer afternoon,
+   soft pastel ambient, pink and blue haze instead of grey, gentle colour grading, softer bloom.
+2. **Cloud sea and far islands** (new client `AmbienceController`): a ring of big soft cloud
+   puffs below the islands (players fall through it before the fade home), a few small floating
+   islands far out that bob slowly, built-in Terrain clouds overhead, and slow drifting sparkles
+   over the shared island. All client-side, non-colliding, not clickable, no physics.
+3. **Living clouds** (`CloudVisualController`): catchable clouds bob gently and give off a few
+   sparkles in their accent colour.
+4. **Catch celebration** (new client `EffectsController`, from the existing `CatchFeed`): a
+   burst of confetti in the cloud's colours where it was caught (smaller for other players'
+   catches), and for your own catch a "+N fluff" that floats up and fades.
+5. **Island decoration** (new Edit-mode tool `tools/DecorateIsland.luau`, layout from the pure
+   module `src/shared/SkyLayout.luau`): bushes, rocks, mushrooms, flower patches, lighter and
+   darker meadow patches and a small pond, kept away from the spawn, the beacon, the trees and
+   the walk toward each home. Seeded, so rerunning gives the same island; it replaces only its
+   own folder `World/Shared/Decor/Extra`.
+
+**Limits.** Built-in textures only (no uploads). Kids audience: no flashing, slow motion only.
+Phones: about 250 new decor parts, about 150 sea and far-island parts on the client, particle
+rates kept low.
+
+**Tests.** Lune: `SkyLayout` is deterministic, stays on the island, keeps clear of the spawn,
+beacon, paths and trees, and places rings inside their band. Studio: phone-emulator playtest
+with screenshots of the spawn view, the island, a catch burst and a fall through the cloud sea;
+the console must stay clean.
+
+**Needs Emile's yes at the end:** saving the place (the decoration lives in the place),
+pushing. Sound stays deferred (D21).
