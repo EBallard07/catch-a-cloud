@@ -617,3 +617,42 @@ the console must stay clean.
 
 **Needs Emile's yes at the end:** saving the place (the decoration lives in the place),
 pushing. Sound stays deferred (D21).
+
+## 18. D23 features from top "catch a", "steal a" and rising games (Emile 2026-12-07)
+
+**What the top games share (research, fan guides and trackers; numbers approximate).**
+- Rare versions of the thing you collect ("mutations": Golden, Rainbow) that pay more: Steal a
+  Brainrot, Steal An Egg, Grow a Garden, Fish It!, Catch and Tame.
+- A rare spawn everyone rushes for (the item on the belt in Steal a Brainrot, server-wide weather
+  in Grow a Garden).
+- A collection book ("Index") with rewards for filling it: Catch a Monster, Fish It!.
+- Also common but not taken: stealing from other players, rebirth resets, zones locked behind a
+  stat, paid luck boosts.
+
+**Ciel's calls.**
+1. **Golden and Rainbow clouds.** About every 35 s (randomised) a roaming cloud turns Golden for
+   60 s (at most 2 at once); about every 4 min one turns Rainbow for 45 s (at most 1). Starter
+   clouds never change. Catching one pays 3x (Golden) or 5x (Rainbow) the cloud's fluff, still
+   under the recatch rule. The variant is locked when the catch starts, so it can't expire
+   mid-minigame. Shown with a Highlight (gold, or cycling rainbow), extra sparkles, and for
+   Rainbow a tall soft light pillar so it can be found from anywhere.
+2. **Rainbow call-out.** When a Rainbow cloud appears, every player sees "A Rainbow Cloud
+   appeared! Look for the light!". Everyone can catch it (catches stay non-exclusive, D9).
+3. **Cloud Book.** 9 entries: Sunny, Rainy and Windy, each Normal, Golden and Rainbow. Caught
+   entries show a count, the rest show "?". The first catch of each entry gives Sunbeams once
+   (Normal 5, Golden 15, Rainbow 40) and filling the book gives 100 once. Saved in a new `book`
+   field (`{ ["Sunny:Golden"] = count }`), added to old saves by reconcile, so no version bump.
+   Collection entries also remember their variant.
+4. **Feedback.** "You caught a Golden Sunny Cloud!", "New in your Cloud Book! +15 Sunbeams", and
+   bigger confetti for Golden and Rainbow catches.
+
+**Files.** New: `src/shared/Variants.luau` (pure: timing, picking, rewards, book keys),
+`src/shared/Config/VariantConfig.luau`, `src/client/Controllers/BookUI.luau`,
+`tests/Variants.spec.luau`. Changed: `DataSchema` (+ its spec), `tests/run.luau`,
+`CloudService` (variant loop), `CatchService`, `EconomyService`, `CloudVisualController`,
+`EffectsController`, `CatchController`, `src/client/init.client.luau`.
+
+**Tests.** Lune: variant timing and picking (never starters, caps respected), fluff multiplier,
+book keys and one-time bonuses (first entry pays, repeats don't, completion pays once), old saves
+gain an empty book, bad book data is rejected. Studio: force a Golden and a Rainbow cloud, catch
+one, check the fluff, the book entry and bonus, the call-out, and the console.
