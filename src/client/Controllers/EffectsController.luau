@@ -21,7 +21,8 @@ local EffectsController = {}
 local player = Players.LocalPlayer
 local CONFETTI = "rbxasset://textures/particles/sparkles_main.dds" -- ships with every client
 local CREAM = Color3.fromRGB(255, 250, 238)
-local PINK = Color3.fromRGB(255, 190, 212)
+local PINK = Color3.fromRGB(255, 150, 196)
+local SKY = Color3.fromRGB(120, 196, 255)
 local INK = Color3.fromRGB(60, 64, 90)
 local OWN_BURST, OTHER_BURST = 45, 14
 
@@ -41,7 +42,23 @@ end
 
 function EffectsController.burst(position: Vector3, accent: Color3, count: number)
 	local holder = anchorAt(position)
+	-- one emitter per colour: an emitter's colour applies to every particle it
+	-- has in the air, so a single emitter could only show one colour at a time
+	local colours = { accent, PINK, SKY, CREAM }
+	local each = math.max(1, math.floor(count / #colours))
+	for _, colour in colours do
+		local emitter = EffectsController.confettiEmitter(colour)
+		emitter.Parent = holder
+		emitter:Emit(each)
+	end
+	task.delay(2, function()
+		holder:Destroy()
+	end)
+end
+
+function EffectsController.confettiEmitter(colour: Color3): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(colour)
 	emitter.Texture = CONFETTI
 	emitter.Rate = 0 -- only the Emit below
 	emitter.Shape = Enum.ParticleEmitterShape.Sphere
@@ -52,10 +69,10 @@ function EffectsController.burst(position: Vector3, accent: Color3, count: numbe
 	emitter.Lifetime = NumberRange.new(0.9, 1.5)
 	emitter.Rotation = NumberRange.new(0, 360)
 	emitter.RotSpeed = NumberRange.new(-180, 180)
-	emitter.LightEmission = 0.6
+	emitter.LightEmission = 0.2
 	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1.1),
-		NumberSequenceKeypoint.new(0.7, 0.8),
+		NumberSequenceKeypoint.new(0, 1.5),
+		NumberSequenceKeypoint.new(0.7, 1.1),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	emitter.Transparency = NumberSequence.new({
@@ -63,16 +80,7 @@ function EffectsController.burst(position: Vector3, accent: Color3, count: numbe
 		NumberSequenceKeypoint.new(0.7, 0.1),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, accent),
-		ColorSequenceKeypoint.new(0.5, PINK),
-		ColorSequenceKeypoint.new(1, CREAM),
-	})
-	emitter.Parent = holder
-	emitter:Emit(count)
-	task.delay(2, function()
-		holder:Destroy()
-	end)
+	return emitter
 end
 
 -- Text that floats up from a spot and fades, e.g. "+1 fluff".
@@ -94,10 +102,12 @@ function EffectsController.floatText(position: Vector3, text: string, color: Col
 	label.TextStrokeColor3 = INK
 	label.TextStrokeTransparency = 0.3
 	label.Parent = board
-	local info = TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(board, info, { StudsOffset = Vector3.new(0, 7, 0) }):Play()
-	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	task.delay(1.5, function()
+	-- rise the whole time, stay solid long enough to read, then fade
+	local rise = TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local fade = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.8)
+	TweenService:Create(board, rise, { StudsOffset = Vector3.new(0, 7, 0) }):Play()
+	TweenService:Create(label, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(1.7, function()
 		holder:Destroy()
 	end)
 end
