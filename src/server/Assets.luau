@@ -5,31 +5,15 @@
 --
 -- Each template's pivot is its origin: islands at the top-surface centre,
 -- clouds at the body centre, plants at the base. Islands face -Z toward the
--- shared island. `check` lists every name the scripts rely on (PLAN.md 13).
+-- shared island. `check` tests every name the scripts rely on (AssetContracts).
 
 local ServerStorage = game:GetService("ServerStorage")
 
+local AssetContracts = require(script.Parent:WaitForChild("AssetContracts"))
+
 local Assets = {}
 
--- The names each template must contain, as paths below the template.
-local CONTRACTS: { [string]: { string } } = {
-	["Islands/Shared"] = { "Spawn" },
-	["Islands/Home"] = {
-		"SpawnPad",
-		"Plots/Plot_1",
-		"Plots/Plot_2",
-		"Plots/Plot_3",
-		"Plots/Plot_4",
-		"Plots/Plot_5",
-		"Plots/Plot_6",
-	},
-	["Clouds/Sunny"] = {},
-	["Clouds/Rainy"] = {},
-	["Clouds/Windy"] = {},
-	["Plants/SunMelon"] = {},
-	["Plants/RainLily"] = {},
-	["Plants/BreezeBerry"] = {},
-}
+local CONTRACTS = AssetContracts.templates
 
 local function find(root: Instance?, path: string): Instance?
 	local node = root
@@ -74,8 +58,9 @@ function Assets.check(): { string }
 		end
 	end
 	local home = Assets.template("Islands/Home")
-	if home and not home:FindFirstChild("OwnerLabel", true) then
-		table.insert(problems, "Islands/Home is missing a TextLabel named OwnerLabel")
+	local label = home and home:FindFirstChild(AssetContracts.ownerLabel, true)
+	if home and not (label and label:IsA("TextLabel")) then
+		table.insert(problems, "Islands/Home is missing a TextLabel named " .. AssetContracts.ownerLabel)
 	end
 	table.sort(problems)
 	return problems

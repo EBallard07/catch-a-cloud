@@ -11,6 +11,7 @@ local specs = {
 	require("./RateLimiter.spec"),
 	require("./Economy.spec"),
 	require("./Garden.spec"),
+	require("./Assets.spec"),
 }
 
 local passed, failed = 0, 0
