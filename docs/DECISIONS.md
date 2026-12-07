@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (latest approval: D18, 2026-12-07)
+Last updated: 2026-12-07 (latest approval: D19, 2026-12-07)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -37,6 +37,10 @@ Emile's exact words (2026-12-07), answering "Is the D18 plan OK to build, includ
 
 **Approved scope:** PLAN.md section 14 as committed in `b7f21af`, including one commit of about 34 files (over the 20-file line). **Not covered:** deleting the stray scripts or default SpawnLocation, saving the place to Roblox, plugin installs.
 
+Emile's exact words (2026-12-07), answering "For Blender (D19), which option should I use?": "B: MCP connector"
+
+**Approved scope:** D19 Option B: connect Claude to Blender 5.3 through a Blender MCP connector to build and improve models, and keep what is learned as a reusable Blender-to-Roblox guide for Emile's other games. **Not covered (each needs its own yes, naming the action):** downloading the connector, installing its Blender add-on or its server, any change to Claude's settings (Emile makes that change himself under CIEL Law 1), uploading any mesh to Roblox, and replacing models in the place.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -63,6 +67,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D17 | Progression and upgrades | A: short upgrade list (plots 3 to 6, net tiers, growth speed), no levels, all cloud types catchable from day one. B: player levels gate Rainy and Windy. C: areas unlocked with currency | A | Phase 2 upgrades | Approved by Emile | Option A: short upgrade list bought with soft currency and fluff, no levels, no content gated behind upgrades. Fluff anti-farm limits per PLAN.md. |
 | D15 | Catch minigame style | A: timing ring tap. B: drag to track. C: hold-release meter | Prototype A and B, keep the better | Phase 1 | Approved by Emile | Prototype A (timing ring) and B (drag to track) in Phase 1, keep the better one after testing |
 | D18 | Edit-mode world | A: hand-placed islands in Workspace, visible template shelf for clouds and plants, Home_1 copy helper. B: keep runtime build, add an Edit-mode preview that is thrown away | A | Editing the world by hand in Studio | Approved by Emile | Option A: islands and fall reset placed in Workspace/World and assigned by WorldService; cloud and plant templates on a visible shelf moved out of sight at startup; Home_1 copy helper. Plan in PLAN.md section 14 needs its own OK. |
+| D19 | Blender connection | A: Blender Python scripts in the repo, run headless, no install. B: a Blender MCP connector (add-on plus server in Claude settings), live and interactive | A | Blender-made models for this and later games | Approved by Emile | Option B: a Blender MCP connector. Downloads, installs, settings changes and Roblox uploads each need their own yes. |
 
 ## Implementation assumptions (routine, within approved scope)
 
@@ -105,6 +110,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile chose D19 Option B ("B: MCP connector") for Blender 5.3. Install steps go to him one by one. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 26, a save, not a publish) so the hand-placed D18 world is kept. |
 | 2026-12-07 | D18 built: the world is hand-placed in `Workspace/World` (Shared, Home_1 to Home_8, FallReset) and the cloud and plant templates sit on a `Workspace/Templates` shelf moved to ServerStorage at server start. WorldService finds homes instead of placing them; contract checks (names, pivots, plots on their island) shared by the game and the tests; `tools/CopyHome.luau` added. Studio did not accept an undo waypoint from the MCP edit. Snapshot rebuilt in `assets/World` and `assets/Templates`. |
 | 2026-12-07 | Emile approved the D18 plan, PLAN.md section 14, and the ~34-file commit ("Plan OK, build it"). |
