@@ -116,6 +116,10 @@ local function attempt(cloudId: string)
 	if type(result) == "table" and result.success then
 		CloudVisualController.onCaught(cloudId, CatchConfig.RecatchCooldown)
 		local text = "You caught a " .. cloudName(cloudId) .. "!"
+		local fluff = result.fluff
+		if type(fluff) == "number" and fluff > 0 then
+			text ..= string.format(" +%d fluff", fluff)
+		end
 		if not caughtOnce then
 			caughtOnce = true
 			text ..= " It will follow you home."

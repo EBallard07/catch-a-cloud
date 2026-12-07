@@ -140,7 +140,8 @@ function CloudService.start()
 	local o = CatchConfig.StarterCloudOffset
 	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true)
 
-	-- roaming clouds in a ring around and just beyond the island edge
+	-- roaming clouds: each type in its own distance band (Sunny close, Windy
+	-- furthest), spread evenly around the island
 	local enabled = {}
 	for id, def in CloudTypes do
 		if def.enabled then
@@ -148,12 +149,17 @@ function CloudService.start()
 		end
 	end
 	table.sort(enabled)
-	for i = 1, CatchConfig.CloudCount do
-		local angle = (i / CatchConfig.CloudCount) * math.pi * 2
-		local dist = radius * rng:NextNumber(0.55, 1.05)
-		local home = center
-			+ Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
-		spawnCloud(enabled[(i - 1) % #enabled + 1], home, false)
+	for typeIndex, id in enabled do
+		local def = CloudTypes[id]
+		local count = def.spawnCount
+		local offset = typeIndex * 2.39996 -- golden angle, so the types don't line up
+		for i = 1, count do
+			local angle = offset + (i / count) * math.pi * 2
+			local dist = radius * rng:NextNumber(def.spawnBand[1], def.spawnBand[2])
+			local home = center
+				+ Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
+			spawnCloud(id, home, false)
+		end
 	end
 end
 

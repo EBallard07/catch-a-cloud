@@ -27,7 +27,6 @@ local CatchConfig = {
 	-- (a catch does not remove the cloud for anyone else). Revisit with D9.
 	PerPlayerCatches = true,
 
-	CloudCount = 6, -- roaming clouds around the island
 	StarterCloudOffset = { x = 0, y = 7, z = -16 }, -- easy cloud in front of spawn
 }
 

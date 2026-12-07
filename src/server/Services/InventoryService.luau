@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
-local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
@@ -22,17 +21,10 @@ local function refreshLeaderstats(player: Player)
 	end
 end
 
--- Records a catch. Returns true if the cloud joined the collection, false if
--- the collection is full or the save isn't available. The catch is counted in
--- stats either way.
-function InventoryService.addCloud(player: Player, cloudType: string): boolean
-	local added = false
-	DataService.update(player, function(data)
-		added = DataSchema.addCloud(data, cloudType, os.time(), DataConfig.CollectionCap) ~= nil
-		data.stats.catches[cloudType] = (data.stats.catches[cloudType] or 0) + 1
-	end)
+-- Brings the "Clouds" leaderboard value in step with the save. Catches are
+-- written by EconomyService.rewardCatch, which calls this afterwards.
+function InventoryService.refresh(player: Player)
 	refreshLeaderstats(player)
-	return added
 end
 
 function InventoryService.start()

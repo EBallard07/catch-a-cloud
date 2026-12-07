@@ -17,7 +17,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
-local InventoryService = require(script.Parent:WaitForChild("InventoryService"))
+local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local CatchService = {}
@@ -73,16 +73,31 @@ local function inRange(player: Player, cloudId: string, extra: number): boolean
 	return (cloudPos - pos).Magnitude <= CatchConfig.CatchRange + CatchConfig.RangeTolerance + extra
 end
 
-local function grant(player: Player, state: PlayerState, challenge: Challenge, extra: { [string]: any })
+type SubmitResult = { success: boolean, reason: string?, fluff: number? }
+
+-- Applies a passed challenge. Fails with "not_ready" if the save could not be
+-- written, so the player is never told they caught something that wasn't kept.
+local function grant(
+	player: Player,
+	state: PlayerState,
+	challenge: Challenge,
+	extra: { [string]: any }
+): SubmitResult
 	local cloud = CloudService.getCloud(challenge.cloudId)
 	if not cloud then
-		return
+		return { success = false, reason = "no_cloud" }
 	end
-	InventoryService.addCloud(player, cloud.cloudType)
+	local reward = EconomyService.rewardCatch(player, cloud)
+	if not reward.granted then
+		Telemetry.catchResult(player, challenge.style, false, { reason = "save_unavailable" })
+		return { success = false, reason = "not_ready" }
+	end
 	state.recatchUntil[cloud.id] = now() + CatchConfig.RecatchCooldown
+	extra.fluff = reward.fluff
 	Telemetry.catchResult(player, challenge.style, true, extra)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
 	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType)
+	return { success = true, fluff = reward.fluff }
 end
 
 local function onBeginCatch(player: Player, cloudId: any, style: any): (any, string?)
@@ -167,11 +182,7 @@ local function takeChallenge(player: Player, challengeId: any, style: string): (
 	return state, challenge
 end
 
-local function onSubmitRing(
-	player: Player,
-	challengeId: any,
-	tapTime: any
-): { success: boolean, reason: string? }
+local function onSubmitRing(player: Player, challengeId: any, tapTime: any): SubmitResult
 	local state, challenge = takeChallenge(player, challengeId, "Ring")
 	if not state or not challenge then
 		return { success = false, reason = "no_challenge" }
@@ -205,15 +216,10 @@ local function onSubmitRing(
 		Telemetry.catchResult(player, "Ring", false, { reason = "missed" })
 		return { success = false, reason = "missed" }
 	end
-	grant(player, state, challenge, {})
-	return { success = true }
+	return grant(player, state, challenge, {})
 end
 
-local function onSubmitTrack(
-	player: Player,
-	challengeId: any,
-	samples: any
-): { success: boolean, reason: string? }
+local function onSubmitTrack(player: Player, challengeId: any, samples: any): SubmitResult
 	local state, challenge = takeChallenge(player, challengeId, "Track")
 	if not state or not challenge then
 		return { success = false, reason = "no_challenge" }
@@ -245,8 +251,7 @@ local function onSubmitTrack(
 		Telemetry.catchResult(player, "Track", false, { reason = reason or "missed", fraction = fraction })
 		return { success = false, reason = if reason then "invalid" else "missed" }
 	end
-	grant(player, state, challenge, { fraction = fraction })
-	return { success = true }
+	return grant(player, state, challenge, { fraction = fraction })
 end
 
 function CatchService.start()

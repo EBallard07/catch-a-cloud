@@ -9,6 +9,7 @@ local order = {
 	"DataService",
 	"WorldService",
 	"InventoryService",
+	"EconomyService",
 	"CloudService",
 	"CatchService",
 }

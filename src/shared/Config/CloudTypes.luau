@@ -1,6 +1,6 @@
 --!strict
--- Cloud type definitions. Phase 1 enables only Sunny (one cloud type).
--- Rainy and Windy are listed so later phases add data, not new code paths.
+-- Cloud type definitions. All three types are catchable from the start (no hard
+-- walls); harder types drift further out, move faster and pay more fluff.
 
 export type CloudType = {
 	id: string,
@@ -17,6 +17,10 @@ export type CloudType = {
 	-- drag to track (style B)
 	trackDifficulty: number, -- wobble speed multiplier
 	trackHitRadius: number, -- normalised radius counted as on target
+	-- spawning and reward (Phase 2)
+	spawnCount: number, -- roaming clouds of this type around the island
+	spawnBand: { number }, -- {min, max} distance from island centre, as a share of island radius
+	fluff: number, -- cloud fluff per catch (EconomyConfig limits apply)
 }
 
 local function rgb(r: number, g: number, b: number): Color3?
@@ -41,11 +45,14 @@ local CloudTypes: { [string]: CloudType } = {
 		ringWindow = 0.22,
 		trackDifficulty = 1.0,
 		trackHitRadius = 0.12,
+		spawnCount = 3,
+		spawnBand = { 0.35, 0.75 },
+		fluff = 1,
 	},
 	Rainy = {
 		id = "Rainy",
 		displayName = "Rainy Cloud",
-		enabled = false,
+		enabled = true,
 		color = rgb(196, 214, 232),
 		accent = rgb(90, 150, 220),
 		driftRadius = 14,
@@ -55,11 +62,14 @@ local CloudTypes: { [string]: CloudType } = {
 		ringWindow = 0.16,
 		trackDifficulty = 1.3,
 		trackHitRadius = 0.1,
+		spawnCount = 2,
+		spawnBand = { 0.75, 1.0 },
+		fluff = 3,
 	},
 	Windy = {
 		id = "Windy",
 		displayName = "Windy Cloud",
-		enabled = false,
+		enabled = true,
 		color = rgb(222, 248, 244),
 		accent = rgb(80, 200, 190),
 		driftRadius = 18,
@@ -69,6 +79,9 @@ local CloudTypes: { [string]: CloudType } = {
 		ringWindow = 0.12,
 		trackDifficulty = 1.7,
 		trackHitRadius = 0.085,
+		spawnCount = 2,
+		spawnBand = { 0.95, 1.2 },
+		fluff = 5,
 	},
 }
 
