@@ -1,0 +1,12 @@
+{
+  "name": "catch-the-cloud-assets",
+  "tree": {
+    "$className": "DataModel",
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Assets": {
+        "$path": "assets"
+      }
+    }
+  }
+}

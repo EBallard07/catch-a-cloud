@@ -3,7 +3,8 @@
 -- home island (D9). Remotes carry intent only; every call is rate limited,
 -- needs a loaded save and a home island, and must come from near that island.
 -- The rules live in the pure Garden module; this service applies them in one
--- DataService.update each and draws the plots for everyone to see.
+-- DataService.update each and draws the plots for everyone to see, using the
+-- Studio-built plant and cloud models.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
+local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local GardenService = {}
@@ -28,7 +30,8 @@ local GardenService = {}
 type Result = { ok: boolean, reason: string?, reward: number? }
 
 local limiter = RateLimiter.new(4, 8) -- garden actions per second per player, burst
-local DIRT = Color3.fromRGB(150, 105, 70)
+local PLANT_MIN_SCALE = 0.35 -- a fresh seedling
+local PLANT_MAX_SCALE = 1.3 -- fully grown
 local LOCKED = Color3.fromRGB(125, 125, 130)
 
 -- Growth speed for this player; the growth upgrade raises it (D17).
@@ -53,23 +56,6 @@ local function plotLabel(plot: any): string
 	return string.format("%s %d%%", plant.displayName, math.floor(plot.growth * 100))
 end
 
-local function ball(name: string, size: number, color: Color3, cframe: CFrame, parent: Instance): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Shape = Enum.PartType.Ball
-	p.Size = Vector3.one * size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.CastShadow = false
-	p.CFrame = cframe
-	p.Parent = parent
-	return p
-end
-
 -- Redraws the player's plots from their save.
 function GardenService.render(player: Player)
 	local home = WorldService.getHome(player)
@@ -85,23 +71,36 @@ function GardenService.render(player: Player)
 		end
 		local visual = Instance.new("Folder")
 		visual.Name = "Visual"
-		part.Color = if plot.unlocked then DIRT else LOCKED
+		-- keep the plot's own colour from its model; tint it only while locked
+		if part:GetAttribute("BaseColor") == nil then
+			part:SetAttribute("BaseColor", part.Color)
+		end
+		part.Color = if plot.unlocked then part:GetAttribute("BaseColor") :: Color3 else LOCKED
 		part.Transparency = if plot.unlocked then 0 else 0.4
 
-		local top = part.CFrame + Vector3.new(0, part.Size.Y / 2, 0)
+		local top = part.CFrame * CFrame.new(0, part.Size.Y / 2, 0)
 		local plant = plot.seed and PlantTypes[plot.seed]
 		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
-		if plant then
-			local def = CloudTypes[plant.weather]
-			local size = 0.8 + plot.growth * 2.4
-			local sprout = ball("Plant", size, def.accent or DIRT, top + Vector3.new(0, size / 2, 0), visual)
-			if plot.growth >= 1 then
-				sprout.Material = Enum.Material.Neon
+		-- plants and the plot's cloud are Studio-built models (D12); each redraw
+		-- starts from a fresh clone, so the growth scale is always absolute
+		local sprout = plant and Assets.clone("Plants/" .. plant.id)
+		if plant and sprout then
+			sprout:ScaleTo(PLANT_MIN_SCALE + plot.growth * (PLANT_MAX_SCALE - PLANT_MIN_SCALE))
+			sprout:PivotTo(top)
+			if plot.growth >= 1 and sprout.PrimaryPart then
+				local glow = Instance.new("PointLight")
+				glow.Color = CloudTypes[plant.weather].accent or Color3.new(1, 1, 1)
+				glow.Range = 8
+				glow.Brightness = 2
+				glow.Parent = sprout.PrimaryPart
 			end
+			sprout.Parent = visual
 		end
-		if cloud then
-			local def = CloudTypes[cloud.type]
-			ball("Cloud", 2.2, def.color or Color3.new(1, 1, 1), top + Vector3.new(0, 6, 0), visual)
+		local badge = cloud and Assets.clone("Clouds/" .. cloud.type)
+		if badge then
+			badge:ScaleTo(0.35)
+			badge:PivotTo(top * CFrame.new(0, 6, 0))
+			badge.Parent = visual
 		end
 
 		local billboard = Instance.new("BillboardGui")
@@ -124,6 +123,8 @@ function GardenService.render(player: Player)
 			cloudType = cloud and cloud.type,
 		})
 		text.Parent = billboard
+		-- locked plots show no label (the prompt says "Locked"), which keeps the view clear
+		billboard.Enabled = plot.unlocked
 		billboard.Parent = visual
 		visual.Parent = part
 	end

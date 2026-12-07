@@ -25,6 +25,10 @@ Emile's exact words (2026-12-07 08:02 UTC), answering "Do you approve D12 Option
 
 **Approved scope:** D12 Option A, pulled forward from Phase 4. The world (islands, clouds, plots, plants and other visible elements) moves from code-built parts to model files kept in the repo and synced by Rojo; scripts clone and place them. Blender meshes replace pieces one at a time later. Milestone 4 continues meanwhile. **Not covered:** installing Blender, uploading any asset to Roblox (Studio 3D Importer or Open Cloud), creating Open Cloud API keys, or AI-generated 3D beyond concepts. Each needs its own yes. The conversion itself waits for Emile's OK on its plan (PLAN.md section 13).
 
+Emile's exact words (2026-12-07 08:15 UTC), answering "Is the model plan (PLAN.md section 13) OK, and which snapshot method should it use?": "OK, option A"
+
+**Approved scope:** PLAN.md section 13 as committed in `a28b93c`, snapshot method A: Emile saves the place to a local file (File > Save to File As, into the gitignored `build/` folder) before each snapshot; the place itself stays cloud-saved. Ciel builds the kit in Studio and switches the scripts to clone it. **Not covered:** saving the place to Roblox on Emile's behalf, installing Blender, any asset upload.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -92,6 +96,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved PLAN.md section 13 with snapshot option A ("OK, option A"). Milestone 4 committed (a28b93c). |
 | 2026-12-07 | Emile approved D12 Option A ("Approve D12 A"), pulled forward from Phase 4, after asking that clouds, islands and other elements be models rather than code and that Blender be used. Milestones 2 and 3 committed (64dc71e, 26236ae). |
 | 2026-12-07 | Emile approved D9 (Phase 2 part), D16, D17, PLAN.md and the ProfileStore download ("Approve all"). Phase 2 build starts with milestone 1. |
 | 2026-12-07 | Emile approved starting Phase 2 ("Start Phase 2"), ahead of the Phase 1 human playtests. Code waits on PLAN.md approval. |

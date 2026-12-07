@@ -1,8 +1,8 @@
 --!strict
--- Builds the gray-box world from code: the shared island with a placeholder
--- weather beacon, and small personal home islands around it (D9), each with a
--- spawn pad and garden plots. Hands one home island to each player while they
--- are in the server. Final art replaces this in Phase 4.
+-- Places the world from the Studio-built models (D12): the shared island and
+-- the personal home islands around it (D9). Hands one home island to each
+-- player while they are in the server. Only the invisible fall reset is made
+-- in code, because it is gameplay safety, not art.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local GardenConfig = require(Shared.Config:WaitForChild("GardenConfig"))
+local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
 local WorldService = {}
 
@@ -21,133 +22,56 @@ export type Home = {
 	spawn: Vector3,
 	model: Model,
 	plots: { BasePart },
-	sign: TextLabel,
+	sign: TextLabel?,
 }
 
 local homes: { Home } = {}
 local owners: { [Player]: Home } = {}
 local assignedListeners: { (Player, Home) -> () } = {}
 
-WorldService.IslandCenter = Vector3.new(0, 50, 0)
+WorldService.IslandCenter = Vector3.new(0, 50, 0) -- the shared island's pivot (top part centre)
 WorldService.IslandRadius = 70
--- island top surface is at center.Y + 2; the spawn pad sits on it
+-- where the shared spawn puts players; replaced by the real spawn's position in init
 WorldService.SpawnPosition = WorldService.IslandCenter + Vector3.new(0, 5, 30)
 
-local function part(props: { [string]: any }): Part
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Material = Enum.Material.SmoothPlastic
-	for key, value in props do
-		(p :: any)[key] = value
+local function placeHome(index: number, parent: Instance): Home?
+	local model = Assets.clone("Islands/Home")
+	if not model then
+		return nil
 	end
-	return p
-end
-
-local function cylinder(
-	name: string,
-	center: Vector3,
-	height: number,
-	diameter: number,
-	color: Color3,
-	parent: Instance
-)
-	return part({
-		Name = name,
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(height, diameter, diameter),
-		CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = color,
-		Parent = parent,
-	})
-end
-
-local function buildHome(index: number, parent: Instance): Home
 	local angle = (index - 1) / GardenConfig.HomeCount * math.pi * 2
 	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	local right = Vector3.new(-outward.Z, 0, outward.X)
-	local c = WorldService.IslandCenter
-	local r = GardenConfig.HomeRadius
-	local center = c + outward * GardenConfig.HomeRingRadius
-
-	local model = Instance.new("Model")
+	-- the template's origin is its top surface; sit it 0.05 above the shared
+	-- island's surface so the overlapping edge doesn't flicker
+	local surface = WorldService.IslandCenter
+		+ outward * GardenConfig.HomeRingRadius
+		+ Vector3.new(0, 2.05, 0)
+	model:PivotTo(CFrame.lookAt(surface, surface - outward)) -- -Z faces the shared island
 	model.Name = "Home_" .. index
 	model:SetAttribute("HomeIndex", index)
 	model:SetAttribute("OwnerUserId", 0)
 	-- streams in as one piece; the owner's own island never streams out (see assign)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	-- the top sits 0.05 above the shared island so the overlap doesn't flicker
-	cylinder("Top", center + Vector3.new(0, 0.05, 0), 4, r * 2, Color3.fromRGB(140, 215, 120), model)
-	local rock =
-		cylinder("Rock", center - Vector3.new(0, 6, 0), 8, r * 1.6, Color3.fromRGB(150, 130, 110), model)
-	rock.CastShadow = false
-	model.PrimaryPart = model:FindFirstChild("Top") :: BasePart
 
-	local surface = center + Vector3.new(0, 2.05, 0)
-	local spawnPos = surface - outward * 9
-	part({
-		Name = "SpawnPad",
-		Size = Vector3.new(6, 0.4, 6),
-		CFrame = CFrame.new(spawnPos + Vector3.new(0, 0.2, 0)),
-		Color = Color3.fromRGB(255, 250, 235),
-		CanCollide = false,
-		Parent = model,
-	})
-
-	-- owner sign on a post by the spawn pad
-	local post = part({
-		Name = "SignPost",
-		Size = Vector3.new(0.6, 5, 0.6),
-		CFrame = CFrame.new(spawnPos + right * 5 + Vector3.new(0, 2.5, 0)),
-		Color = Color3.fromRGB(170, 125, 85),
-		Parent = model,
-	})
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(180, 40)
-	billboard.StudsOffset = Vector3.new(0, 3.5, 0)
-	billboard.MaxDistance = 50 -- far-away signs clutter the view
-	billboard.Parent = post
-	local sign = Instance.new("TextLabel")
-	sign.Size = UDim2.fromScale(1, 1)
-	sign.BackgroundTransparency = 1
-	sign.Font = Enum.Font.FredokaOne
-	sign.TextScaled = true
-	sign.TextColor3 = Color3.fromRGB(255, 250, 238)
-	sign.TextStrokeTransparency = 0.4
-	sign.Text = "Free island"
-	sign.Parent = billboard
-
-	-- garden plots in two rows of three on the far side of the island
-	local plotsFolder = Instance.new("Folder")
-	plotsFolder.Name = "Plots"
-	plotsFolder.Parent = model
 	local plots = {}
+	local plotsFolder = model:FindFirstChild("Plots") :: Instance
 	for i = 1, DataSchema.PLOT_COUNT do
-		local row = (i - 1) // 3
-		local col = (i - 1) % 3 - 1
-		local pos = surface + outward * (3 + row * 7) + right * (col * 7)
-		local plot = part({
-			Name = "Plot_" .. i,
-			Size = Vector3.new(5.5, 0.5, 5.5),
-			CFrame = CFrame.lookAt(pos + Vector3.new(0, 0.25, 0), pos + Vector3.new(0, 0.25, 0) - outward),
-			Color = Color3.fromRGB(150, 105, 70),
-			CanCollide = false,
-			Parent = plotsFolder,
-		})
+		local plot = plotsFolder:FindFirstChild("Plot_" .. i) :: BasePart
 		plot:SetAttribute("PlotIndex", i)
 		plots[i] = plot
 	end
+	local pad = model:FindFirstChild("SpawnPad") :: BasePart
+	local sign = model:FindFirstChild("OwnerLabel", true)
 
 	model.Parent = parent
 	return {
 		index = index,
 		center = surface,
 		front = -outward,
-		spawn = spawnPos,
+		spawn = pad.Position,
 		model = model,
 		plots = plots,
-		sign = sign,
+		sign = if sign and sign:IsA("TextLabel") then sign else nil,
 	}
 end
 
@@ -156,60 +80,22 @@ function WorldService.init()
 	folder.Name = "World"
 	folder.Parent = Workspace
 
-	local c = WorldService.IslandCenter
-	local r = WorldService.IslandRadius
+	local problems = Assets.check()
+	for _, problem in problems do
+		warn("[Assets] " .. problem)
+	end
 
-	-- grass top (cylinder lies on its side by default, so rotate it upright)
-	part({
-		Name = "IslandTop",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(4, r * 2, r * 2),
-		CFrame = CFrame.new(c) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(120, 205, 110),
-		Parent = folder,
-	})
-	-- rocky underside, two stacked tapers for a chunky silhouette
-	part({
-		Name = "IslandRockUpper",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(10, r * 1.7, r * 1.7),
-		CFrame = CFrame.new(c - Vector3.new(0, 7, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(150, 130, 110),
-		CastShadow = false,
-		Parent = folder,
-	})
-	part({
-		Name = "IslandRockLower",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(12, r * 1.1, r * 1.1),
-		CFrame = CFrame.new(c - Vector3.new(0, 17, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(130, 112, 96),
-		CastShadow = false,
-		Parent = folder,
-	})
-
-	-- placeholder weather beacon at the centre
-	part({
-		Name = "BeaconBase",
-		Size = Vector3.new(10, 3, 10),
-		CFrame = CFrame.new(c + Vector3.new(0, 3.5, 0)),
-		Color = Color3.fromRGB(235, 225, 200),
-		Parent = folder,
-	})
-	local beacon = part({
-		Name = "BeaconTower",
-		Size = Vector3.new(4, 16, 4),
-		CFrame = CFrame.new(c + Vector3.new(0, 13, 0)),
-		Color = Color3.fromRGB(255, 240, 190),
-		Material = Enum.Material.Neon,
-		CastShadow = false,
-		Parent = folder,
-	})
-	local light = Instance.new("PointLight")
-	light.Range = 24
-	light.Brightness = 1.5
-	light.Color = Color3.fromRGB(255, 230, 160)
-	light.Parent = beacon
+	local shared = Assets.clone("Islands/Shared")
+	if shared then
+		shared:PivotTo(CFrame.new(WorldService.IslandCenter))
+		shared.Parent = folder
+		local spawn = shared:FindFirstChild("Spawn")
+		if spawn and spawn:IsA("BasePart") then
+			WorldService.SpawnPosition = spawn.Position + Vector3.new(0, 2.5, 0)
+		end
+	else
+		warn("[WorldService] the shared island model is missing; the world is not built")
+	end
 
 	-- home islands in a ring that overlaps the shared island's edge, so players
 	-- walk straight between home and the shared sky
@@ -217,29 +103,21 @@ function WorldService.init()
 	homesFolder.Name = "Homes"
 	homesFolder.Parent = folder
 	for i = 1, GardenConfig.HomeCount do
-		table.insert(homes, buildHome(i, homesFolder))
+		local home = placeHome(i, homesFolder)
+		if home then
+			table.insert(homes, home)
+		end
 	end
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "Spawn"
-	spawn.Anchored = true
-	spawn.Size = Vector3.new(8, 1, 8)
-	-- faces -Z: toward the starter cloud and the beacon
-	spawn.CFrame = CFrame.new(WorldService.SpawnPosition - Vector3.new(0, 2.5, 0))
-	spawn.Color = Color3.fromRGB(255, 250, 235)
-	spawn.Material = Enum.Material.SmoothPlastic
-	spawn.Duration = 0
-	spawn.Parent = folder
-
 	-- safety net: anyone who falls off is respawned
-	local killPlane = part({
-		Name = "FallReset",
-		Size = Vector3.new(2048, 1, 2048),
-		CFrame = CFrame.new(0, -40, 0),
-		Transparency = 1,
-		CanCollide = false,
-		Parent = folder,
-	})
+	local killPlane = Instance.new("Part")
+	killPlane.Name = "FallReset"
+	killPlane.Anchored = true
+	killPlane.Size = Vector3.new(2048, 1, 2048)
+	killPlane.CFrame = CFrame.new(0, -40, 0)
+	killPlane.Transparency = 1
+	killPlane.CanCollide = false
+	killPlane.Parent = folder
 	killPlane.Touched:Connect(function(hit: BasePart)
 		local humanoid = hit.Parent and hit.Parent:FindFirstChildOfClass("Humanoid")
 		if humanoid then
@@ -281,7 +159,9 @@ local function assign(player: Player)
 			home.model:SetAttribute("OwnerUserId", player.UserId)
 			home.model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 			home.model:AddPersistentPlayer(player)
-			home.sign.Text = player.DisplayName .. "'s island"
+			if home.sign then
+				home.sign.Text = player.DisplayName .. "'s island"
+			end
 			for _, listener in assignedListeners do
 				task.spawn(listener, player, home)
 			end
@@ -300,7 +180,9 @@ local function release(player: Player)
 	home.model:SetAttribute("OwnerUserId", 0)
 	home.model:RemovePersistentPlayer(player)
 	home.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	home.sign.Text = "Free island"
+	if home.sign then
+		home.sign.Text = "Free island"
+	end
 	for _, plot in home.plots do
 		local visual = plot:FindFirstChild("Visual")
 		if visual then

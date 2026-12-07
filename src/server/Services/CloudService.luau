@@ -1,5 +1,5 @@
 --!strict
--- Owns every cloud on the server. A cloud is a lightweight model plus
+-- Owns every cloud on the server. A cloud is a clone of its Studio-built model plus
 -- attributes (seed, spawn time, home point). Its motion is deterministic
 -- (CloudPath), so the server can compute where it is at any moment without
 -- streaming positions, and clients animate it locally from the same data.
@@ -12,6 +12,7 @@ local CloudPath = require(Shared:WaitForChild("CloudPath"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
+local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
 local CloudService = {}
 
@@ -31,54 +32,13 @@ local folder: Folder
 local nextId = 0
 local rng = Random.new()
 
--- Gray-box cloud: a cluster of balls with simple eyes. Built from code so the
--- prototype needs no uploaded assets. Visuals are refined in Phase 4.
-local function buildModel(def: CloudTypes.CloudType, scale: number): Model
-	local model = Instance.new("Model")
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Shape = Enum.PartType.Ball
-	body.Size = Vector3.one * 6 * scale
-	body.Color = def.color or Color3.new(1, 1, 1)
-	body.Material = Enum.Material.SmoothPlastic
-	body.Anchored = true
-	body.CanCollide = false
-	body.CanTouch = false
-	body.CastShadow = false
-	body.Parent = model
-	model.PrimaryPart = body
-
-	local puffs = {
-		{ Vector3.new(-3.2, -0.6, 0), 4.4 },
-		{ Vector3.new(3.2, -0.6, 0), 4.4 },
-		{ Vector3.new(-1.4, 1.6, 0.4), 4 },
-		{ Vector3.new(1.6, 1.4, -0.4), 3.6 },
-	}
-	for i, puff in puffs do
-		local p = body:Clone()
-		p.Name = "Puff" .. i
-		p.Size = Vector3.one * puff[2] * scale
-		p.CFrame = body.CFrame + puff[1] * scale
-		p.Parent = model
-	end
-	for _, side in { -1, 1 } do
-		local eye = body:Clone()
-		eye.Name = "Eye"
-		eye.Size = Vector3.one * 0.7 * scale
-		eye.Color = Color3.fromRGB(40, 40, 60)
-		eye.CFrame = body.CFrame + Vector3.new(0.9 * side, 0.4, -2.8) * scale
-		eye.Parent = model
-	end
-	local glow = Instance.new("PointLight")
-	glow.Color = def.accent or Color3.new(1, 1, 1)
-	glow.Range = 10 * scale
-	glow.Brightness = 0.8
-	glow.Parent = body
-	return model
-end
-
-local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean): CloudRecord
+local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean): CloudRecord?
 	local def = CloudTypes[cloudType]
+	-- each cloud type is a Studio-built model (D12)
+	local model = Assets.clone("Clouds/" .. cloudType)
+	if not model then
+		return nil
+	end
 	nextId += 1
 	local id = tostring(nextId)
 	local seed = rng:NextInteger(1, 2 ^ 30)
@@ -87,7 +47,10 @@ local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean):
 	local params = CloudPath.params(seed, driftRadius, def.driftSpeed)
 	local spawnTime = Workspace:GetServerTimeNow()
 
-	local model = buildModel(def, if isStarter then 0.8 else 1)
+	if isStarter then
+		model:ScaleTo(0.8)
+	end
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- arrives whole on clients
 	model.Name = "Cloud_" .. id
 	model:SetAttribute("CloudId", id)
 	model:SetAttribute("CloudType", cloudType)

@@ -241,7 +241,7 @@ selected automatically in Studio, so tests can never overwrite real player saves
 Storm event and rewards (Phase 3), decorating, final art, sound, tutorial (Phase 4), any Robux
 products or shop (Phase 6), trading, gifting, friend visits, leaderboards, daily quests.
 
-## 13. D12 asset conversion (D12 A approved; this section waits for Emile's OK)
+## 13. D12 asset conversion (approved by Emile 2026-12-07, snapshot option A)
 
 Emile's direction: clouds, islands and every other visible element are real models, built in
 Roblox Studio ("make sure to build using actual models in roblox studio"), with Blender pieces
