@@ -303,3 +303,116 @@ templates. 3) First snapshot and contract test. 4) Blender pieces later, each wi
 - Asset safety: before every syncback, save a versioned copy of the place; the asset tree is
   never in the served project; the first syncback is a `--dry-run` and its files are checked.
 - Plants: pivot at the base, scale set absolutely from growth each redraw (never incremental).
+
+## 14. D18 edit-mode world (approved by Emile 2026-12-07, plan awaiting OK)
+
+Emile's direction: "I want everything to be in edit mode so I can specifically edit things myself
+if needed". What you see in Edit mode is what plays. Code stops placing islands and only finds,
+checks and assigns them.
+
+**Place layout (Edit mode).**
+
+```
+Workspace
+  World (Folder)
+    Shared      Model, the shared island, pivot at the top-surface centre
+    Homes (Folder)
+      Home_1 .. Home_8   Models, one per player slot
+    FallReset   Part, transparent, CanCollide off, Anchored (now visible in Explorer and resizable)
+  Templates (Folder)    a display shelf about 160 studs past the home ring
+    Clouds/Sunny, Rainy, Windy
+    Plants/SunMelon, RainLily, BreezeBerry
+ServerStorage
+  (Assets folder removed once empty: every model in it is moved, none deleted)
+```
+
+`default.project.json` has no Workspace node, so `rojo serve` never touches any of this.
+
+**Building it (one time, Ciel through the Studio MCP, Edit mode, one undo waypoint).**
+1. Move `ServerStorage/Assets/Islands/Shared` to `World/Shared` at today's spot (0, 50, 0).
+2. Move `Islands/Home` to `World/Homes/Home_1` at ring slot 1, then copy it to Home_2 to Home_8
+   with today's ring math (radius 84, 2.05 above the shared surface, -Z toward the centre).
+3. Make `World/FallReset` with today's size and position.
+4. Move the cloud and plant models onto the `Templates` shelf in a labelled row.
+5. Check: every placed CFrame matches what the runtime build produced (compared numerically),
+   and an Edit-mode screenshot shows the full world.
+
+**Code changes.**
+- `AssetContracts.luau`: two lists. `world` (Shared needs `Spawn`; each home needs `SpawnPad`,
+  `Plots/Plot_1` to `Plot_6`, a TextLabel `OwnerLabel`, a PrimaryPart; `FallReset` is a BasePart)
+  and `templates` (the 3 clouds and 3 plants).
+- `Assets.luau`: `init()` is called by `src/server/init.server.luau` before any service `init()`, and moves `Workspace/Templates` into
+  ServerStorage before any player joins; `clone(path)` reads from there (paths stay
+  `Clouds/Sunny` etc., so CloudService and GardenService do not change). `check()` covers the
+  placed world and the templates.
+- `WorldService.luau`: no cloning. It reads `World/Shared` (IslandCenter is its pivot, so moving
+  the island moves the cloud zone with it) and every `World/Homes/Home_N` in index order. For
+  each home: `center` = PrimaryPart top, `front` = flat direction from the home to the shared
+  island (computed, so a home Emile rotates still works), `spawn` = SpawnPad. Streaming modes,
+  attributes and the owner sign stay set by code. `FallReset` is used from the place; if it is
+  missing, code makes the old one and warns (fall safety never depends on art).
+- Client code is unchanged: it already looks for `World/Homes` and `Clouds`.
+- `GardenConfig.HomeCount` becomes the expected count: a mismatch with the placed homes warns, and
+  the game uses the homes that are really there.
+
+**Home_1 copy helper.** `tools/CopyHome.luau`, a snippet for Studio's command bar (no plugin
+install). It copies Home_1 onto Home_2 to Home_N, keeping each target's pivot and name, inside one
+ChangeHistoryService waypoint so Ctrl+Z undoes it. It replaces the target homes, so Ciel runs it
+only when Emile asks.
+
+**Repo snapshot.** `assets.project.json` maps `Workspace/World` to `assets/World` and
+`Workspace/Templates` to `assets/Templates`; the old `assets/Islands`, `Clouds`, `Plants` files
+are replaced. Same snapshot route as before (Download a Copy, or the Luau export), with a
+`--dry-run` first to confirm syncback ignores the rest of Workspace.
+
+**Tests.** `tests/Assets.spec.luau` reads the new snapshot: each contract holds, there are
+`HomeCount` homes, and each model's pivot sits where scripts expect it relative to the model
+(islands at the top-surface centre, clouds at the body centre, plants at the base), since
+templates on the shelf are no longer at the origin. These rules are checked against the current
+models before the test is committed.
+
+**Edge cases.**
+- A deleted or broken home: startup check names it, that home is skipped, players still get
+  the others.
+- Templates replicating: the shelf moves out of Workspace in the first line of server start,
+  before players can join. Tested by joining a playtest and checking the client has no
+  `Templates` folder.
+- Emile edits Home_1 only: homes differ until he runs the copy helper; not an error.
+- Unsaved Studio work: the placed world lives only in the place. It is lost if Studio closes
+  without saving, so Ciel asks Emile to save (or for a yes to save it) once it is built.
+
+**How to test.** Lune tests, syntax, StyLua, Selene, `rojo build`, then a Studio playtest: Edit
+mode shows the full world; Play gives 8 homes, the player owns Home_1, catch all three types,
+plant, grow, harvest; client has no `Templates`; fall reset respawns. Then move one home in Edit
+mode and confirm the game follows it, and undo.
+
+**Size.** About 34 files change in one commit, most of them the snapshot (10 new world files, 6
+moved templates, 8 old snapshot files removed) plus about 6 code and 4 doc and test files. This
+passes the 20-file line, so it needs Emile's yes along with this plan.
+
+**Not covered:** deleting the stray "Hello world" scripts or the default SpawnLocation, saving
+the place to Roblox, and any plugin install. Each needs its own yes.
+
+**Codex review (2026-12-07), folded in:**
+- Startup order: `Assets` is a module, not a service, so the bootstrap calls `Assets.init()`
+  explicitly before the service loop. Without that, WorldService could look for templates before
+  they move.
+- Template replication: with StreamingEnabled on, a client could receive the shelf before the
+  move. Accepted: the templates are the same cloud and plant models every client already
+  receives in play, so nothing is exposed; the move happens before any service starts, and the
+  playtest checks the client has no `Templates`. If a template ever holds something private, it
+  goes back to ServerStorage.
+- Geometry contracts, not only names: the startup check and the Lune test also check that the
+  Shared island's and each home's pivot sit on its PrimaryPart's top-surface centre (within 0.5
+  studs), and that each home's SpawnPad and plots sit inside that home's bounding box. The Studio
+  test moves *and rotates* a home and confirms spawn, plots and the starter cloud follow.
+- Placed homes are saved with `ModelStreamingMode = Atomic` in the place, so they stream in whole
+  even before code runs. The client already finds a home that streams in later
+  (`GardenController` watches `ChildAdded` and `OwnerUserId` changes); Codex's concern there does
+  not apply.
+- More tests: `FallReset` exists and is a BasePart; homes are exactly `Home_1` to `Home_N` with
+  no gaps or duplicates and N = `HomeCount`. The syncback dry run must list only files under
+  `assets/World` and `assets/Templates`; if it would touch anything else in Workspace (Terrain,
+  SpawnLocation, stray scripts), stop and report.
+- Not taken: keeping templates in ServerStorage and only displaying copies. It goes against
+  Emile's direction to edit everything in place.

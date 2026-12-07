@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (latest approval: D12, 2026-12-07)
+Last updated: 2026-12-07 (latest approval: D18, 2026-12-07)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -29,6 +29,10 @@ Emile's exact words (2026-12-07 08:15 UTC), answering "Is the model plan (PLAN.m
 
 **Approved scope:** PLAN.md section 13 as committed in `a28b93c`, snapshot method A: Emile saves the place to a local file (File > Save to File As, into the gitignored `build/` folder) before each snapshot; the place itself stays cloud-saved. Ciel builds the kit in Studio and switches the scripts to clone it. **Not covered:** saving the place to Roblox on Emile's behalf, installing Blender, any asset upload.
 
+Emile's exact words (2026-12-07), answering "Do you approve D18 Option A (hand-placed world, editable in Edit mode)?": "Approve D18 A"
+
+**Approved scope:** D18 Option A. The islands (Shared and Home_1 to Home_8) and the fall reset are placed in `Workspace/World` in the place, so Emile can see and edit them in Edit mode; WorldService finds and assigns them instead of cloning. Cloud and plant templates sit on a visible Templates shelf in Workspace that the server moves out of sight at startup and clones from. A helper copies Home_1 to the other homes while keeping their positions. Replaces the runtime island placement from D12/section 13 (the models stay Studio-built and snapshotted in `assets/`). The build waits for Emile's OK on its plan (PLAN.md section 14). **Not covered:** deleting the stray "Hello world" scripts or the default SpawnLocation in Workspace, and saving the place to Roblox; each needs its own yes.
+
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
 ## Decision register
@@ -54,6 +58,7 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | D16 | Garden loop | A: plant a seed, assign a cloud of matching weather, real-time growth, harvest for currency. B: clouds at home produce currency, garden is decor. C: carry clouds and water plants by hand | A | Phase 2 garden | Approved by Emile | Option A: weather-matched plots, real-time growth (offline capped at 2 h per D5), harvest pays soft currency. Numbers are config placeholders tuned in playtests. |
 | D17 | Progression and upgrades | A: short upgrade list (plots 3 to 6, net tiers, growth speed), no levels, all cloud types catchable from day one. B: player levels gate Rainy and Windy. C: areas unlocked with currency | A | Phase 2 upgrades | Approved by Emile | Option A: short upgrade list bought with soft currency and fluff, no levels, no content gated behind upgrades. Fluff anti-farm limits per PLAN.md. |
 | D15 | Catch minigame style | A: timing ring tap. B: drag to track. C: hold-release meter | Prototype A and B, keep the better | Phase 1 | Approved by Emile | Prototype A (timing ring) and B (drag to track) in Phase 1, keep the better one after testing |
+| D18 | Edit-mode world | A: hand-placed islands in Workspace, visible template shelf for clouds and plants, Home_1 copy helper. B: keep runtime build, add an Edit-mode preview that is thrown away | A | Editing the world by hand in Studio | Approved by Emile | Option A: islands and fall reset placed in Workspace/World and assigned by WorldService; cloud and plant templates on a visible shelf moved out of sight at startup; Home_1 copy helper. Plan in PLAN.md section 14 needs its own OK. |
 
 ## Implementation assumptions (routine, within approved scope)
 
@@ -96,6 +101,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile asked that everything be editable in Edit mode and approved D18 Option A ("Approve D18 A"). Plan goes in PLAN.md section 14. |
 | 2026-12-07 | Studio's save dialog could not be driven remotely, so Emile chose the Luau export ("Export via Luau") for the first asset snapshot: Studio dump to JSON, Lune rebuild of `build/place.rbxl`, then `rojo syncback` into `assets/`. All 1,974 dumped values across 219 instances matched after the round trip. Contract test `tests/Assets.spec.luau` added. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 21, a save, not a publish) so the Studio-built models in ServerStorage/Assets are kept. World switched to those models (7a77a9d). |
 | 2026-12-07 | Emile approved PLAN.md section 13 with snapshot option A ("OK, option A"). Milestone 4 committed (a28b93c). |
