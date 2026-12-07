@@ -96,6 +96,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 21, a save, not a publish) so the Studio-built models in ServerStorage/Assets are kept. World switched to those models (7a77a9d). |
 | 2026-12-07 | Emile approved PLAN.md section 13 with snapshot option A ("OK, option A"). Milestone 4 committed (a28b93c). |
 | 2026-12-07 | Emile approved D12 Option A ("Approve D12 A"), pulled forward from Phase 4, after asking that clouds, islands and other elements be models rather than code and that Blender be used. Milestones 2 and 3 committed (64dc71e, 26236ae). |
 | 2026-12-07 | Emile approved D9 (Phase 2 part), D16, D17, PLAN.md and the ProfileStore download ("Approve all"). Phase 2 build starts with milestone 1. |
