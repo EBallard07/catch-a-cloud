@@ -1,6 +1,6 @@
 # Catch the Cloud: Decision Log
 
-Last updated: 2026-12-07 (approval recorded 2026-12-07 04:10 UTC)
+Last updated: 2026-12-07 (latest approval recorded 2026-12-07 05:53 UTC)
 Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc)
 
 ## Current approval state
@@ -8,6 +8,10 @@ Full brief: Catch the Cloud: War Room Brief (https://claude.ai/artifact/LZYQf9mP
 Emile's exact words (2026-12-07): "keep paid products because the goal is being optimized for revenue. Approve Phase 0 and 1 with D1, D3, D11, D13 and D15."
 
 **Approved scope:** Phase 0 (setup) and Phase 1 (catch prototype) only, using decisions D1, D3, D11, D13 and D15 as recommended in the brief. Phases 2 to 6 are not approved. All other decisions remain unapproved. Silence or enthusiasm is not approval.
+
+Emile's exact words (2026-12-07 05:53 UTC), answering "Do you approve D2, D4 and D5 as recommended?" after the Phase 2 War Room: "Approve all three"
+
+**Approved scope:** D2, D4 and D5 as recommended (Option A each; D5 with a 2 hour offline growth cap). This approves the decisions only. **Phase 2 itself is not yet approved** and needs its own yes before any Phase 2 build work starts. The Phase 1 gate's human playtests (5+ testers, first catch within 10 s on a phone, Ring vs Track pick) are still open.
 
 Standing rule: plan approval never covers publishing, spending Robux, creating live marketplace products, public uploads or destructive edits. Each needs its own explicit approval.
 
@@ -18,10 +22,10 @@ Status values: Needs War Room, Discussing, Approved by Emile, Deferred.
 | ID | Decision | Options discussed | Recommendation | Unblocks | Status | Exact approved scope |
 | --- | --- | --- | --- | --- | --- | --- |
 | D1 | Core loop | A: catch, home, grow, decorate, co-op storm. B: catch-and-collect only. C: garden-first | A, built in phases, catching first | Everything | Approved by Emile | Option A core loop (catch, home, grow, decorate, co-op storm), built in phases with catching first |
-| D2 | Audience and maturity | A: all ages, core 9 to 14, Minimal or Mild. B: 13+. C: 16+ | A | Art tone, UI, shop | Needs War Room | none |
+| D2 | Audience and maturity | A: all ages, core 9 to 14, Minimal or Mild. B: 13+. C: 16+ | A | Art tone, UI, shop | Approved by Emile | Option A: all ages, core audience 9 to 14, aim for a Minimal or Mild maturity label. Applies to art tone, UI wording and shop rules. |
 | D3 | First playable scope | A: rundown slice (1 island, short route, 3 clouds, garden, saving, 1 storm). B: catch-only test. C: larger | A, with an internal catch-only gate in Phase 1 | Phases 1 to 4 | Approved by Emile | Option A rundown slice, with Phase 1 as an internal catch-only gate. Only Phases 0 and 1 are approved to build now. |
-| D4 | Currencies | A: one soft currency + cloud fluff, no premium currency. B: add premium currency. C: no currency | A | Economy, pricing | Needs War Room | none |
-| D5 | Saving and player data | A: session-locked DataStore, schema versions, capped offline growth. B: no offline growth. C: full offline growth | A, 1 to 2 hour offline cap | Phase 2 | Needs War Room | none |
+| D4 | Currencies | A: one soft currency + cloud fluff, no premium currency. B: add premium currency. C: no currency | A | Economy, pricing | Approved by Emile | Option A: one soft currency plus cloud fluff (a material), no premium currency. Any Robux purchases buy items directly at a clear price. Names and amounts are Phase 2 tuning, not part of this approval. |
+| D5 | Saving and player data | A: session-locked DataStore, schema versions, capped offline growth. B: no offline growth. C: full offline growth | A, 1 to 2 hour offline cap | Phase 2 | Approved by Emile | Option A with a 2 hour cap: session-locked saving with ProfileStore (approved in D13), versioned data with migrations, offline growth capped at 2 hours. ProfileStore's current API to be checked against official docs before use. |
 | D6 | When to monetize | A: no paid products in slice. B: small cosmetic shop at soft launch. C: full shop at launch | A (or B for early revenue data) | Phase 6 | Discussing | Emile: "keep paid products because the goal is being optimized for revenue." Option A (no paid products) is rejected. Timing (B at soft launch vs C full shop at launch) is not yet chosen. |
 | D7 | Products and prices | Cosmetics, decor, garden themes, convenience passes, supporter pack. Illustrative bands only: 25 to 150, 150 to 400, 100 to 400, 300 to 800 Robux | Decide after D6 | Phase 6 | Needs War Room | none |
 | D8 | Shop presentation | A: shop building + button, never auto-opened. B: pop-up offers. C: HUD shop | A | Phase 6 UI | Needs War Room | none |
@@ -44,6 +48,8 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 - Prototype telemetry uses Roblox AnalyticsService custom events only (no third-party services).
 - Code lives in Emile's private repo EBallard07/catch-the-cloud (pushed 2026-12-07).
 - Studio MCP server: confirmed 2026-12-07; used to build the place on Emile's Mac (no publishing).
+- Dev tooling installed 2026-12-07 with Emile's yes: Rokit 1.2.0 ("Yes, install Rokit"), the four pinned tools above, and the Rojo Studio plugin ("Yes, install plugin"). Studio now syncs from the repo with `rojo serve`.
+- Phase 1 cleanup (approved Phase 1 work) is in PR #1: the Track minigame ignores presses outside its panel, and the repo is formatted with StyLua.
 
 ## Proposed deferrals (not yet confirmed by Emile)
 
@@ -72,6 +78,8 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved D2, D4 and D5 as recommended ("Approve all three"). Phase 2 itself still needs its own approval. |
+| 2026-12-07 | Phase 1 cleanup: playtested both catch styles via the Studio MCP, fixed Track off-panel touches, formatted with StyLua, opened PR #1. Rokit, the pinned tools and the Rojo plugin installed with Emile's yes. |
 | 2026-12-07 | Code pushed to EBallard07/catch-the-cloud. Emile confirmed the Studio MCP server (D13). |
 | 2026-12-07 | Phase 0 and Phase 1 prototype built and committed locally. Gate review pending (Emile playtests). |
 | 2026-12-07 | Emile approved Phase 0 and 1 with D1, D3, D11, D13, D15. D6 moved to Discussing (paid products stay; timing open). Revenue is now an explicit goal; project rules (no paid random rewards, pressure prompts or hard walls) still apply unless Emile changes them. |
