@@ -110,6 +110,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Emile approved D19 install steps 1 and 2 ("Approve steps 1 and 2"): clone projects.blender.org/lab/blender_mcp at v1.0.3 into ~/CIEL/Claude/Repos/blender_mcp (read before use) and install its add-on into Blender 5.3. Registering the server in Claude settings is Emile's own step. |
 | 2026-12-07 | Emile chose D19 Option B ("B: MCP connector") for Blender 5.3. Install steps go to him one by one. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 26, a save, not a publish) so the hand-placed D18 world is kept. |
 | 2026-12-07 | D18 built: the world is hand-placed in `Workspace/World` (Shared, Home_1 to Home_8, FallReset) and the cloud and plant templates sit on a `Workspace/Templates` shelf moved to ServerStorage at server start. WorldService finds homes instead of placing them; contract checks (names, pivots, plots on their island) shared by the game and the tests; `tools/CopyHome.luau` added. Studio did not accept an undo waypoint from the MCP edit. Snapshot rebuilt in `assets/World` and `assets/Templates`. |
