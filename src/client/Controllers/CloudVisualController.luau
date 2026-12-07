@@ -86,6 +86,12 @@ function CloudVisualController.ids(): { string }
 	return list
 end
 
+-- The cloud's model on this client, if it is tracked.
+function CloudVisualController.modelOf(id: string): Model?
+	local t = tracked[id]
+	return if t then t.model else nil
+end
+
 -- Which cloud (if any) does this part belong to?
 function CloudVisualController.idFromPart(part: Instance): string?
 	local model = part:FindFirstAncestorOfClass("Model")

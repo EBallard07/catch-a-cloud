@@ -3,13 +3,18 @@
 -- islands in Workspace/World, built and edited in Studio (D9, D12). Hands one
 -- home island to each player while they are in the server. Nothing here
 -- places art; moving an island in Edit mode moves it in the game.
+-- Falling off an island sends the player home without dying (D21).
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
+local FallCheck = require(Shared:WaitForChild("FallCheck"))
+local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
 local WorldService = {}
@@ -27,6 +32,9 @@ export type Home = {
 local homes: { Home } = {}
 local owners: { [Player]: Home } = {}
 local assignedListeners: { (Player, Home) -> () } = {}
+local fellListeners: { (Player) -> () } = {}
+local fallPlane: BasePart? = nil
+local fallLimiter = RateLimiter.new(1, 1) -- one return home per second per player
 
 -- read from the placed shared island in init (its pivot is its top part's centre)
 WorldService.IslandCenter = Vector3.new(0, 50, 0)
@@ -150,10 +158,14 @@ function WorldService.init()
 		end
 	end
 
-	fallReset(world_).Touched:Connect(function(hit: BasePart)
-		local humanoid = hit.Parent and hit.Parent:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.Health = 0
+	-- falling no longer kills (D21): the plane, and a height check in start()
+	-- for falls fast enough to skip Touched, send the player home
+	local plane = fallReset(world_)
+	fallPlane = plane
+	plane.Touched:Connect(function(hit: BasePart)
+		local player = hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		if player then
+			WorldService.returnHome(player)
 		end
 	end)
 end
@@ -172,16 +184,53 @@ function WorldService.onHomeAssigned(listener: (Player, Home) -> ())
 	table.insert(assignedListeners, listener)
 end
 
-local function sendHome(player: Player, character: Model)
+-- Calls `listener(player)` each time a fall sends a player home.
+function WorldService.onFell(listener: (Player) -> ())
+	table.insert(fellListeners, listener)
+end
+
+-- Where a player stands after spawning or falling: their home pad facing the
+-- shared island, or the shared spawn facing the island centre if they have no home.
+local function homeCFrame(player: Player): CFrame
 	local home = owners[player]
-	if not home then
-		return -- no free island: the player stays at the shared spawn
-	end
-	character:WaitForChild("HumanoidRootPart", 5)
-	if character.Parent then
+	if home then
 		local at = home.spawn + Vector3.new(0, 3, 0)
-		character:PivotTo(CFrame.lookAt(at, at + home.front))
+		return CFrame.lookAt(at, at + home.front)
 	end
+	local at = WorldService.SpawnPosition
+	local flat = (WorldService.IslandCenter - at) * Vector3.new(1, 0, 1)
+	return CFrame.lookAt(at, at + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis))
+end
+
+-- Moves the character home and tells its client, which owns the character's
+-- physics, to do the same (and to turn the camera; with `fell`, to fade too).
+local function sendHome(player: Player, character: Model, fell: boolean)
+	local root = character:WaitForChild("HumanoidRootPart", 5)
+	if not (character.Parent and root and root:IsA("BasePart")) then
+		return
+	end
+	local target = homeCFrame(player)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, fell)
+end
+
+-- Sends a fallen player home without dying, at most once a second.
+function WorldService.returnHome(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (character and humanoid and humanoid.Health > 0) then
+		return
+	end
+	if not fallLimiter:allow(player, os.clock()) then
+		return
+	end
+	for _, listener in fellListeners do
+		task.spawn(listener, player)
+	end
+	sendHome(player, character, true)
 end
 
 local function assign(player: Player)
@@ -227,17 +276,38 @@ function WorldService.start()
 	local function added(player: Player)
 		assign(player)
 		player.CharacterAdded:Connect(function(character)
-			sendHome(player, character)
+			sendHome(player, character, false)
 		end)
 		if player.Character then
-			task.spawn(sendHome, player, player.Character)
+			task.spawn(sendHome, player, player.Character, false)
 		end
 	end
 	Players.PlayerAdded:Connect(added)
 	for _, player in Players:GetPlayers() do
 		task.spawn(added, player)
 	end
-	Players.PlayerRemoving:Connect(release)
+	Players.PlayerRemoving:Connect(function(player)
+		release(player)
+		fallLimiter:forget(player)
+	end)
+
+	-- height check: catches a fall fast enough to pass the plane between frames
+	local sinceCheck = 0
+	RunService.Heartbeat:Connect(function(dt)
+		sinceCheck += dt
+		local plane = fallPlane
+		if sinceCheck < 0.25 or not plane then
+			return
+		end
+		sinceCheck = 0
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and FallCheck.isBelow(root.Position.Y, plane.Position.Y) then
+				WorldService.returnHome(player)
+			end
+		end
+	end)
 end
 
 return WorldService

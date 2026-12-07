@@ -14,6 +14,7 @@ local CatchMath = require(Shared:WaitForChild("CatchMath"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local DevAccess = require(Shared:WaitForChild("DevAccess"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
@@ -21,6 +22,7 @@ local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
 local CatchService = {}
 
@@ -46,6 +48,7 @@ type PlayerState = {
 }
 
 local states: { [Player]: PlayerState } = {}
+local joinCount = 0 -- players seen this server, for the style by join order (D21)
 local STYLE_SET = {}
 for _, style in CatchConfig.Styles do
 	STYLE_SET[style] = true
@@ -112,6 +115,16 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 	end
 	if type(style) ~= "string" or not STYLE_SET[style] then
 		return nil, "bad_style"
+	end
+	-- players other than the owner play the style they were given on join (D21),
+	-- so the Ring vs Track comparison (D15) stays a fair split
+	if
+		not DevAccess.canUseDevTools(player.UserId, game.CreatorType == Enum.CreatorType.User, game.CreatorId)
+	then
+		local assigned = player:GetAttribute("CatchStyle")
+		if type(assigned) == "string" and STYLE_SET[assigned] then
+			style = assigned
+		end
 	end
 	local t = now()
 	if t - state.lastAttempt < CatchConfig.AttemptCooldown then
@@ -264,9 +277,22 @@ local function onSubmitTrack(player: Player, challengeId: any, samples: any): Su
 	return grant(player, state, challenge, { fraction = fraction })
 end
 
+-- Drops the player's open challenge, if any (for example when they fall off an
+-- island mid-minigame). Nothing is granted; Telemetry records why.
+function CatchService.cancel(player: Player, reason: string)
+	local state = states[player]
+	local challenge = state and state.challenge
+	if state and challenge then
+		state.challenge = nil
+		Telemetry.catchResult(player, challenge.style, false, { reason = reason })
+	end
+end
+
 function CatchService.start()
 	local function add(player: Player)
 		states[player] = { challenge = nil, lastAttempt = -math.huge, recatchUntil = {} }
+		joinCount += 1
+		player:SetAttribute("CatchStyle", DevAccess.styleForJoin(joinCount, CatchConfig.Styles))
 	end
 	Players.PlayerAdded:Connect(add)
 	for _, player in Players:GetPlayers() do
@@ -274,6 +300,11 @@ function CatchService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
+	end)
+
+	-- a fall mid-minigame ends the challenge; nothing is granted (D21)
+	WorldService.onFell(function(player)
+		CatchService.cancel(player, "fell")
 	end)
 
 	local begin = Remotes.get("BeginCatch") :: RemoteFunction

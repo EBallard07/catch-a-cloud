@@ -13,6 +13,7 @@ local specs = {
 	require("./Garden.spec"),
 	require("./Assets.spec"),
 	require("./ArtChoice.spec"),
+	require("./YoungAudience.spec"),
 }
 
 local passed, failed = 0, 0

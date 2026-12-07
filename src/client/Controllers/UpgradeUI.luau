@@ -146,7 +146,7 @@ local function build()
 	local open = Instance.new("TextButton")
 	open.Name = "UpgradesButton"
 	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -28, 1, -284) -- above the Catch button, thumb-reachable
+	open.Position = UDim2.new(1, -38, 1, -304) -- centred above the 140 px Catch button, thumb-reachable
 	open.Size = UDim2.fromOffset(120, 44)
 	open.BackgroundColor3 = CREAM
 	open.Font = Enum.Font.FredokaOne

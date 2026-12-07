@@ -1,6 +1,8 @@
 --!strict
 -- On-screen HUD built from code: a large Catch button (thumb-reachable on
--- phones), a catch-style switch for playtesting D15, and feedback text.
+-- phones), feedback text, and a catch-style switch that only the place owner
+-- sees (D21). Everyone else plays the style the server gave them by join
+-- order, so Ring and Track can still be compared (D15).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local DevAccess = require(Shared:WaitForChild("DevAccess"))
 
 local HudController = {}
 
@@ -49,8 +52,16 @@ function HudController.getGui(): ScreenGui
 	return gui
 end
 
+-- the owner's switch choice, else the style the server assigned by join order
 function HudController.getStyle(): string
 	return currentStyle
+end
+
+local function assignedStyle(): string
+	local style = player:GetAttribute("CatchStyle")
+	return if type(style) == "string" and table.find(CatchConfig.Styles, style)
+		then style
+		else CatchConfig.DefaultStyle
 end
 
 function HudController.onCatchPressed(callback: () -> ())
@@ -100,37 +111,7 @@ local function fireCatch()
 	end
 end
 
-function HudController.init()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "CatchHud"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	-- scale the whole HUD down a little on small phone screens
-	local scale = Instance.new("UIScale")
-	scale.Parent = gui
-
-	catchButton = Instance.new("TextButton")
-	catchButton.Name = "CatchButton"
-	catchButton.AnchorPoint = Vector2.new(1, 1)
-	catchButton.Position = UDim2.new(1, -28, 1, -150)
-	catchButton.Size = UDim2.fromOffset(120, 120)
-	catchButton.BackgroundColor3 = SUN
-	catchButton.Font = Enum.Font.FredokaOne
-	catchButton.Text = "CATCH"
-	catchButton.TextColor3 = INK
-	catchButton.TextSize = 28
-	catchButton.Parent = gui
-	round(catchButton, UDim.new(0.5, 0))
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = CREAM
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = catchButton
-	catchButton.Activated:Connect(fireCatch)
-
-	-- catch style switch (prototype only, for comparing D15 options)
+function HudController.buildStyleSwitch()
 	local bar = Instance.new("Frame")
 	bar.Name = "StyleBar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
@@ -159,6 +140,47 @@ function HudController.init()
 		styleButtons[style] = b
 	end
 	refreshStyleButtons()
+end
+
+function HudController.init()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "CatchHud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	-- scale the whole HUD down a little on small phone screens
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+
+	catchButton = Instance.new("TextButton")
+	catchButton.Name = "CatchButton"
+	catchButton.AnchorPoint = Vector2.new(1, 1)
+	catchButton.Position = UDim2.new(1, -28, 1, -150)
+	catchButton.Size = UDim2.fromOffset(140, 140) -- big thumb target for young players (D21)
+	catchButton.BackgroundColor3 = SUN
+	catchButton.Font = Enum.Font.FredokaOne
+	catchButton.Text = "CATCH"
+	catchButton.TextColor3 = INK
+	catchButton.TextSize = 34
+	catchButton.Parent = gui
+	round(catchButton, UDim.new(0.5, 0))
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 4
+	stroke.Color = CREAM
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = catchButton
+	catchButton.Activated:Connect(fireCatch)
+
+	-- catch style switch: the place owner only (D21); others keep their assigned style
+	if DevAccess.canUseDevTools(player.UserId, game.CreatorType == Enum.CreatorType.User, game.CreatorId) then
+		HudController.buildStyleSwitch()
+	else
+		currentStyle = assignedStyle()
+		player:GetAttributeChangedSignal("CatchStyle"):Connect(function()
+			currentStyle = assignedStyle()
+		end)
+	end
 
 	feedback = label("Feedback", gui)
 	feedback.AnchorPoint = Vector2.new(0.5, 0)
@@ -175,7 +197,7 @@ function HudController.init()
 	hint = label("Hint", gui)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.5, 0, 1, -24)
-	hint.Size = UDim2.new(0.6, 0, 0, 30)
+	hint.Size = UDim2.new(0.6, 0, 0, 40)
 	hint.Visible = false
 
 	gui.Parent = player:WaitForChild("PlayerGui")

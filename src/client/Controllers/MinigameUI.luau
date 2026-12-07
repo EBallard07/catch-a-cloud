@@ -16,6 +16,15 @@ local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local MinigameUI = {}
 
+-- bumped by cancel(); a running minigame stops when it sees a new value
+local cancelToken = 0
+
+-- Closes any running minigame at once (for example when the player falls off
+-- an island, D21). The play function then reports `cancelled = true`.
+function MinigameUI.cancel()
+	cancelToken += 1
+end
+
 local PANEL = 260 -- pixels, before HUD scaling
 local SUN = Color3.fromRGB(255, 196, 70)
 local CREAM = Color3.fromRGB(255, 250, 238)
@@ -99,8 +108,10 @@ local function isTapInput(input: InputObject): boolean
 		or k == Enum.KeyCode.ButtonX
 end
 
--- Style A. Returns the server time of the player's tap, or nil if they never tapped.
-function MinigameUI.playRing(challenge: any): number?
+-- Style A. Returns the server time of the player's tap, or nil if they never
+-- tapped, and whether the minigame was cancelled.
+function MinigameUI.playRing(challenge: any): (number?, boolean)
+	local token = cancelToken
 	local overlay, panel, tapCatcher = makeOverlay("Tap when the ring hits gold!")
 	-- UIStroke draws outward from the frame edge, so start the frame at the inner
 	-- edge of the hit band and let the stroke cover the band's full width.
@@ -130,23 +141,28 @@ function MinigameUI.playRing(challenge: any): number?
 	end)
 
 	local timeout = challenge.startTime + challenge.period * 5
-	while tapTime == nil and Workspace:GetServerTimeNow() < timeout do
+	while tapTime == nil and Workspace:GetServerTimeNow() < timeout and token == cancelToken do
 		local elapsed = Workspace:GetServerTimeNow() - challenge.startTime
 		local scale = CatchMath.ringScale(elapsed, challenge.period)
 		ring.Size = UDim2.fromOffset(PANEL * scale, PANEL * scale)
 		RunService.RenderStepped:Wait()
 	end
-	-- freeze the ring where the player tapped, briefly, for feedback
-	task.wait(0.15)
+	local cancelled = token ~= cancelToken
+	if not cancelled then
+		-- freeze the ring where the player tapped, briefly, for feedback
+		task.wait(0.15)
+	end
 	c1:Disconnect()
 	c2:Disconnect()
 	overlay:Destroy()
 	tapCatcher:Destroy()
-	return tapTime
+	return if cancelled then nil else tapTime, cancelled
 end
 
--- Style B. Returns the reticle samples (elapsed seconds, normalised x/y).
-function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
+-- Style B. Returns the reticle samples (elapsed seconds, normalised x/y) and
+-- whether the minigame was cancelled.
+function MinigameUI.playTrack(challenge: any): ({ CatchMath.Sample }, boolean)
+	local token = cancelToken
 	local overlay, panel, tapCatcher = makeOverlay("Drag the net onto the cloud!")
 	tapCatcher.Active = false -- let drags reach the panel logic below
 	local params = CatchMath.trackParams(challenge.seed, challenge.trackDifficulty)
@@ -246,7 +262,7 @@ function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
 	local duration = challenge.trackDuration
 	while true do
 		local elapsed = Workspace:GetServerTimeNow() - challenge.startTime
-		if elapsed > duration then
+		if elapsed > duration or token ~= cancelToken then
 			break
 		end
 		local tx, ty = CatchMath.trackTarget(params, math.max(elapsed, 0))
@@ -268,7 +284,7 @@ function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
 	end
 	overlay:Destroy()
 	tapCatcher:Destroy()
-	return samples
+	return samples, token ~= cancelToken
 end
 
 return MinigameUI

@@ -17,6 +17,7 @@ local DEFINITIONS = {
 	AssignCloud = "RemoteFunction", -- client -> server: (plotIndex, assign: boolean) -> { ok, reason? }
 	Harvest = "RemoteFunction", -- client -> server: (plotIndex) -> { ok, reason?, reward? }
 	BuyUpgrade = "RemoteFunction", -- client -> server: (upgradeId) -> { ok, reason? }
+	SentHome = "RemoteEvent", -- server -> one client: (target CFrame, fell) after spawn or a fall (D21)
 }
 
 local Remotes = {}

@@ -2,7 +2,7 @@
 -- Tunable numbers for the Phase 1 catch prototype. Change values here, not in code.
 
 local CatchConfig = {
-	Styles = { "Ring", "Track" }, -- D15: both prototyped, tester can switch
+	Styles = { "Ring", "Track" }, -- D15: both prototyped; players get one by join order, the owner can switch (D21)
 	DefaultStyle = "Ring",
 
 	CatchRange = 38, -- studs from the player's root part to the cloud
