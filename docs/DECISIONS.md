@@ -127,6 +127,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | Respawn bug: Studio's default `Workspace/SpawnLocation` at (0, 0.5, 0) sat under the shared island, and Roblox picked it on about half of spawns (3 of 6 in a test). Emile chose "Delete it (Recommended)"; deleted in Studio (not yet saved to Roblox). New startup check and test: any enabled SpawnLocation other than World/Shared/Spawn is reported. After: 8 of 8 respawns start on the island. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 30, a save, not a publish) so the Sunny template with PartArt and MeshArt (asset 113309692284724) is kept. |
 | 2026-12-07 | Emile approved one upload of Sunny.fbx to his account through the Studio MCP import skill ("Use the MCP skill"); route for this mesh changes from A to the MCP upload. |
 | 2026-12-07 | Emile chose his personal account as the owner of uploaded meshes ("My account"). Sunny built in Blender and the CloudArt switch committed (`459dd40`). |

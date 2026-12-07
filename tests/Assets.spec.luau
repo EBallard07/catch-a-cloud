@@ -123,4 +123,21 @@ tests["Assets: the check catches a missing template"] = function()
 	expectProblem(AssetContracts.checkTemplates(templates), "missing Templates/Clouds/Windy")
 end
 
+-- Players must only ever spawn on the shared island: any other enabled
+-- SpawnLocation (like a stray default one under the island) is a problem.
+tests["Assets: an extra enabled SpawnLocation is reported"] = function()
+	local root = folder("Workspace")
+	local world = loadWorld()
+	world.Parent = root
+	assert(#AssetContracts.checkSpawns(root) == 0, "the placed world alone should have one spawn")
+
+	local stray = Instance.new("SpawnLocation")
+	stray.Name = "SpawnLocation"
+	stray.Parent = root
+	expectProblem(AssetContracts.checkSpawns(root), "SpawnLocation")
+
+	stray.Enabled = false
+	assert(#AssetContracts.checkSpawns(root) == 0, "a disabled SpawnLocation is harmless")
+end
+
 return tests

@@ -194,4 +194,24 @@ function AssetContracts.checkTemplates(templates): { string }
 	return problems
 end
 
+-- Every enabled SpawnLocation under `root` (Workspace) other than
+-- World/Shared/Spawn. Roblox picks randomly among enabled spawns, so a stray
+-- one (like Studio's default plate) sends players to the wrong place.
+function AssetContracts.checkSpawns(root): { string }
+	local problems = {}
+	local world = root and root:FindFirstChild("World")
+	local shared = world and world:FindFirstChild("Shared")
+	local allowed = shared and shared:FindFirstChild("Spawn")
+	for _, d in root:GetDescendants() do
+		if d.ClassName == "SpawnLocation" and d ~= allowed and d.Enabled then
+			table.insert(
+				problems,
+				d:GetFullName() .. " is an extra enabled SpawnLocation (only World/Shared/Spawn)"
+			)
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
 return AssetContracts

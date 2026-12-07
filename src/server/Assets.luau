@@ -65,6 +65,9 @@ function Assets.check(): { string }
 	for _, problem in AssetContracts.checkTemplates(shelf()) do
 		table.insert(problems, problem)
 	end
+	for _, problem in AssetContracts.checkSpawns(Workspace) do
+		table.insert(problems, problem)
+	end
 	return problems
 end
 
