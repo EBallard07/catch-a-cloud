@@ -1,6 +1,9 @@
 --!strict
 -- Animates server-created clouds locally from their seed (CloudPath), hides
 -- clouds this player just caught, and shows the latest catch following them.
+-- D22: clouds also bob gently and give off a few sparkles in their own colour.
+-- D23: Golden and Rainbow clouds glow (a Highlight), sparkle more, and a
+-- Rainbow cloud gets a tall light pillar and a call-out to every player.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +12,10 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
+local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
+
+local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local CloudVisualController = {}
 
@@ -18,7 +25,15 @@ type Tracked = {
 	home: Vector3,
 	spawnTime: number,
 	hiddenUntil: number,
+	variant: string?,
+	glow: Highlight?,
+	pillar: Part?,
 }
+
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds" -- ships with every client
+local BOB = 0.5 -- studs; display only, the catch range uses positionOf
+local PILLAR_HEIGHT = 160
+local CREAM = Color3.fromRGB(255, 250, 238)
 
 local tracked: { [string]: Tracked } = {}
 local follower: Model? = nil
@@ -28,9 +43,105 @@ local function setVisible(model: Model, visible: boolean)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = if visible then 0 else 1
-		elseif d:IsA("PointLight") then
+		elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") or d:IsA("Highlight") then
 			d.Enabled = visible
 		end
+	end
+end
+
+-- a few slow sparkles around the cloud, in its accent colour
+local function addSparkles(model: Model)
+	local body = model.PrimaryPart
+	if not body or body:FindFirstChild("CloudSparkles") then
+		return
+	end
+	local cloudType = model:GetAttribute("CloudType")
+	local def = if type(cloudType) == "string" then CloudTypes[cloudType] else nil
+	local accent = (def and def.accent) or Color3.fromRGB(255, 205, 80)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "CloudSparkles"
+	emitter.Texture = SPARKLE
+	emitter.Shape = Enum.ParticleEmitterShape.Sphere
+	emitter.Rate = 3
+	emitter.Lifetime = NumberRange.new(1.2, 2)
+	emitter.Speed = NumberRange.new(0.5, 1.5)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.5),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Color = ColorSequence.new(accent, Color3.fromRGB(255, 250, 238))
+	emitter.Parent = body
+end
+
+local function sparklesOf(model: Model): ParticleEmitter?
+	local body = model.PrimaryPart
+	local emitter = body and body:FindFirstChild("CloudSparkles")
+	return if emitter and emitter:IsA("ParticleEmitter") then emitter else nil
+end
+
+-- Shows the cloud's Golden or Rainbow look, or takes it away (D23).
+local function applyVariant(t: Tracked)
+	local raw = t.model:GetAttribute("Variant")
+	local variant = if type(raw) == "string" and VariantConfig.Variants[raw] then raw else nil
+	if variant == t.variant then
+		return
+	end
+	t.variant = variant
+	if t.glow then
+		t.glow:Destroy()
+		t.glow = nil
+	end
+	if t.pillar then
+		t.pillar:Destroy()
+		t.pillar = nil
+	end
+	local sparkles = sparklesOf(t.model)
+	local cloudType = t.model:GetAttribute("CloudType")
+	local def = if type(cloudType) == "string" then CloudTypes[cloudType] else nil
+	local accent = (def and def.accent) or Color3.fromRGB(255, 205, 80)
+	if not variant then
+		if sparkles then
+			sparkles.Rate = 3
+			sparkles.Color = ColorSequence.new(accent, CREAM)
+		end
+		return
+	end
+	local rare = VariantConfig.Variants[variant]
+	local colour = rare.color or accent
+	-- parented to the model (no Adornee), so the follower copy glows too
+	local glow = Instance.new("Highlight")
+	glow.Name = "VariantGlow"
+	glow.FillColor = colour
+	glow.FillTransparency = 0.55
+	glow.OutlineColor = colour
+	glow.OutlineTransparency = 0.15
+	glow.DepthMode = Enum.HighlightDepthMode.Occluded
+	glow.Enabled = Workspace:GetServerTimeNow() >= t.hiddenUntil
+	glow.Parent = t.model
+	t.glow = glow
+	if sparkles then
+		sparkles.Rate = 14
+		sparkles.Color = ColorSequence.new(colour, CREAM)
+	end
+	if variant == "Rainbow" then
+		local pillar = Instance.new("Part")
+		pillar.Name = "RainbowPillar"
+		pillar.Shape = Enum.PartType.Cylinder
+		pillar.Size = Vector3.new(PILLAR_HEIGHT, 3, 3)
+		pillar.Material = Enum.Material.Neon
+		pillar.Color = colour
+		pillar.Transparency = 0.6
+		pillar.Anchored = true
+		pillar.CanCollide = false
+		pillar.CanQuery = false
+		pillar.CanTouch = false
+		pillar.CastShadow = false
+		pillar.Parent = Workspace
+		t.pillar = pillar
+		HudController.showFeedback("A Rainbow Cloud appeared! Look for the light!", colour, 4)
 	end
 end
 
@@ -61,6 +172,14 @@ local function track(model: Instance)
 		spawnTime = spawnTime,
 		hiddenUntil = 0,
 	}
+	local t = tracked[id]
+	addSparkles(model)
+	applyVariant(t)
+	model:GetAttributeChangedSignal("Variant"):Connect(function()
+		if tracked[id] == t then
+			applyVariant(t)
+		end
+	end)
 end
 
 function CloudVisualController.positionOf(id: string): Vector3?
@@ -84,6 +203,12 @@ function CloudVisualController.ids(): { string }
 		table.insert(list, id)
 	end
 	return list
+end
+
+-- The cloud's model on this client, if it is tracked.
+function CloudVisualController.modelOf(id: string): Model?
+	local t = tracked[id]
+	return if t then t.model else nil
 end
 
 -- Which cloud (if any) does this part belong to?
@@ -124,6 +249,10 @@ function CloudVisualController.start()
 	end
 	folder.ChildRemoved:Connect(function(child)
 		local id = child:GetAttribute("CloudId")
+		local t = if type(id) == "string" then tracked[id] else nil
+		if t and t.pillar then
+			t.pillar:Destroy()
+		end
 		if type(id) == "string" then
 			tracked[id] = nil
 		end
@@ -138,7 +267,26 @@ function CloudVisualController.start()
 			end
 			local pos = CloudVisualController.positionOf(id)
 			if pos then
-				t.model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0))
+				local bob = Vector3.yAxis * math.sin(serverNow * 1.6 + t.params.px) * BOB
+				t.model:PivotTo(
+					CFrame.new(pos + bob) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0)
+				)
+				-- Rainbow (D23): colours cycle slowly; the pillar stands on the cloud
+				-- and hides while this player can't catch it again
+				if t.variant == "Rainbow" then
+					local colour = Color3.fromHSV((serverNow * 0.2) % 1, 0.5, 1)
+					if t.glow then
+						t.glow.FillColor = colour
+						t.glow.OutlineColor = colour
+					end
+					local pillar = t.pillar
+					if pillar then
+						pillar.Color = colour
+						pillar.Transparency = if t.hiddenUntil > 0 then 1 else 0.6
+						pillar.CFrame = CFrame.new(pos + Vector3.yAxis * (PILLAR_HEIGHT / 2 + 3))
+							* CFrame.Angles(0, 0, math.rad(90))
+					end
+				end
 			end
 		end
 		-- follower floats behind and above the character

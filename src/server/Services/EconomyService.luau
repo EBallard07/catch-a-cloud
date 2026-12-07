@@ -1,0 +1,160 @@
+--!strict
+-- The only code that changes currency and fluff (D4, D17). A catch reward is
+-- applied in one DataService.update: the cloud joins the collection (or, when
+-- the collection is full, turns into bonus fluff), the catch is counted, and
+-- fluff is paid within the anti-farm limits in Economy.fluffForCatch.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
+local Economy = require(Shared:WaitForChild("Economy"))
+local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
+local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
+local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
+local Variants = require(Shared:WaitForChild("Variants"))
+
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local InventoryService = require(script.Parent:WaitForChild("InventoryService"))
+local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+
+local EconomyService = {}
+
+export type CatchReward = {
+	granted: boolean,
+	fluff: number,
+	addedToCollection: boolean,
+	bookBonus: number, -- Sunbeams from a new Cloud Book entry (D23)
+	newEntry: boolean,
+	bookComplete: boolean,
+}
+
+local BOOK_ENTRIES = Variants.bookEntries(VariantConfig :: any, DataSchema.CLOUD_TYPES)
+
+-- When each cloud last paid each player fluff (os.clock time), this session only.
+local lastFluffAt: { [Player]: { [string]: number } } = {}
+
+local function totalCatches(data: DataSchema.Data): number
+	local n = 0
+	for _, count in data.stats.catches do
+		n += count
+	end
+	return n
+end
+
+-- Rewards one successful catch. `granted` is false if the save is not available.
+function EconomyService.rewardCatch(
+	player: Player,
+	cloud: { id: string, cloudType: string, isStarter: boolean },
+	variant: string?
+): CatchReward
+	local reward: CatchReward = {
+		granted = false,
+		fluff = 0,
+		addedToCollection = false,
+		bookBonus = 0,
+		newEntry = false,
+		bookComplete = false,
+	}
+	local def = CloudTypes[cloud.cloudType]
+	if not def then
+		return reward
+	end
+	local paid = lastFluffAt[player]
+	if not paid then
+		paid = {}
+		lastFluffAt[player] = paid
+	end
+	local clock = os.clock()
+
+	local ok = DataService.update(player, function(data)
+		-- work out everything first, then write, so a failure changes nothing
+		local full = DataSchema.cloudCount(data) >= DataConfig.CollectionCap
+		local fluff = Economy.fluffForCatch({
+			baseFluff = def.fluff * Variants.fluffMultiplier(VariantConfig :: any, variant),
+			isStarter = cloud.isStarter,
+			priorCatches = totalCatches(data),
+			lastFluffAt = paid[cloud.id],
+			now = clock,
+			recatchSeconds = EconomyConfig.FluffRecatchSeconds,
+			collectionFull = full,
+			fullBonus = EconomyConfig.CollectionFullBonusFluff,
+		})
+		local balance = Economy.addToBalance(data.fluff, fluff, EconomyConfig.MaxBalance)
+		if balance == nil then
+			fluff = 0
+		end
+
+		if not full then
+			reward.addedToCollection = DataSchema.addCloud(
+				data,
+				cloud.cloudType,
+				os.time(),
+				DataConfig.CollectionCap,
+				variant
+			) ~= nil
+		end
+		-- Cloud Book (D23): count the catch; a new entry pays Sunbeams once
+		local key = Variants.bookKey(cloud.cloudType, variant)
+		local bonus, isNew, complete = Variants.bookReward(VariantConfig :: any, data.book, key, BOOK_ENTRIES)
+		data.book[key] = (data.book[key] or 0) + 1
+		local currency = if bonus > 0
+			then Economy.addToBalance(data.currency, bonus, EconomyConfig.MaxBalance)
+			else nil
+		if currency ~= nil then
+			data.currency = currency
+			reward.bookBonus = bonus
+		end
+		reward.newEntry = isNew
+		reward.bookComplete = complete
+		data.stats.catches[cloud.cloudType] = (data.stats.catches[cloud.cloudType] or 0) + 1
+		if balance ~= nil and fluff > 0 then
+			data.fluff = balance
+			paid[cloud.id] = clock
+		end
+		reward.fluff = fluff
+	end)
+	reward.granted = ok
+	if not ok then
+		reward.fluff = 0
+		reward.addedToCollection = false
+		reward.bookBonus = 0
+		reward.newEntry = false
+		reward.bookComplete = false
+	end
+	InventoryService.refresh(player)
+	local data = DataService.read(player)
+	if data then
+		Telemetry.economy(
+			player,
+			"Source",
+			"Fluff",
+			reward.fluff,
+			data.fluff,
+			"Gameplay",
+			"Catch_" .. cloud.cloudType
+		)
+		if reward.bookBonus > 0 then
+			Telemetry.economy(
+				player,
+				"Source",
+				"Sunbeams",
+				reward.bookBonus,
+				data.currency,
+				"Gameplay",
+				"Book_" .. Variants.bookKey(cloud.cloudType, variant)
+			)
+		end
+	end
+	return reward
+end
+
+function EconomyService.start()
+	Players.PlayerRemoving:Connect(function(player)
+		lastFluffAt[player] = nil
+	end)
+end
+
+return EconomyService

@@ -3,7 +3,19 @@
 
 local Controllers = script:WaitForChild("Controllers")
 
-local order = { "HudController", "CloudVisualController", "MinigameUI", "CatchController" }
+local order = {
+	"AmbienceController",
+	"HudController",
+	"CloudVisualController",
+	"EffectsController",
+	"MinigameUI",
+	"CatchController",
+	"SpawnController",
+	"GuideController",
+	"GardenController",
+	"UpgradeUI",
+	"BookUI",
+}
 local loaded = {}
 for _, name in order do
 	local controller = require(Controllers:WaitForChild(name)) :: any

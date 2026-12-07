@@ -21,6 +21,7 @@ local function walk(dir: string)
 end
 walk("src")
 walk("tests")
+walk("tools")
 print(string.format("%d files compiled, %d failed", checked, failed))
 if failed > 0 then
 	error("syntax check failed")

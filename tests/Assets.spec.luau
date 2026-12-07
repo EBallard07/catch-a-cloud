@@ -1,0 +1,143 @@
+-- Checks the snapshot of the hand-placed world and the template shelf in
+-- assets/ (D12, D18) with the same rules the game runs at startup
+-- (src/server/AssetContracts), and that those rules catch broken models.
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local AssetContracts = require("../src/server/AssetContracts")
+local GardenConfig = require("../src/shared/Config/GardenConfig")
+
+local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
+
+local tests = {}
+
+local function load(path: string): any
+	local file = "assets/" .. path .. ".rbxm"
+	assert(fs.isFile(file), "missing snapshot " .. file .. " (see assets/README.md)")
+	local roots = roblox.deserializeModel(fs.readFile(file))
+	assert(#roots == 1, file .. " should hold exactly one instance")
+	return roots[1]
+end
+
+local function folder(name: string, parent: any?): any
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+-- World as the place holds it, rebuilt from the snapshot files
+local function loadWorld(): any
+	local world = folder("World")
+	load("World/Shared").Parent = world
+	load("World/FallReset").Parent = world
+	local homes = folder("Homes", world)
+	for _, name in fs.readDir("assets/World/Homes") do
+		local home = string.match(name, "^(Home_%d+)%.rbxm$")
+		if home then
+			load("World/Homes/" .. home).Parent = homes
+		end
+	end
+	return world
+end
+
+local function loadTemplates(): any
+	local templates = folder("Templates")
+	for _, kind in { "Clouds", "Plants" } do
+		local f = folder(kind, templates)
+		for _, name in fs.readDir("assets/Templates/" .. kind) do
+			local model = string.match(name, "^(.+)%.rbxm$")
+			if model then
+				load("Templates/" .. kind .. "/" .. model).Parent = f
+			end
+		end
+	end
+	return templates
+end
+
+local function expectProblem(problems: { string }, needle: string)
+	for _, p in problems do
+		if string.find(p, needle, 1, true) then
+			return
+		end
+	end
+	error("expected a problem mentioning '" .. needle .. "', got: " .. table.concat(problems, "; "))
+end
+
+tests["Assets: the placed world meets every contract"] = function()
+	local problems = AssetContracts.checkWorld(loadWorld(), GardenConfig.HomeCount)
+	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: the template shelf meets every contract"] = function()
+	local problems = AssetContracts.checkTemplates(loadTemplates())
+	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: there are exactly HomeCount homes"] = function()
+	local homes = loadWorld():FindFirstChild("Homes"):GetChildren()
+	assert(#homes == GardenConfig.HomeCount, #homes .. " homes, HomeCount is " .. GardenConfig.HomeCount)
+end
+
+tests["Assets: the check catches a missing plot"] = function()
+	local world = loadWorld()
+	world.Homes.Home_3.Plots.Plot_4.Parent = nil
+	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_3 is missing Plots/Plot_4")
+end
+
+tests["Assets: the check catches a missing or extra home"] = function()
+	local world = loadWorld()
+	world.Homes.Home_8.Parent = nil
+	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "missing World/Homes/Home_8")
+	local extra = world.Homes.Home_1:Clone()
+	extra.Name = "Home_9"
+	extra.Parent = world.Homes
+	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_9 exists")
+end
+
+tests["Assets: the check catches a missing fall reset"] = function()
+	local world = loadWorld()
+	world.FallReset.Parent = nil
+	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "FallReset")
+end
+
+tests["Assets: the check catches a pivot off its rule"] = function()
+	local world = loadWorld()
+	local home = world.Homes.Home_2
+	home.PrimaryPart.PivotOffset = CFrame.new(0, 5, 0)
+	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_2 pivot is")
+	local templates = loadTemplates()
+	templates.Plants.SunMelon.PrimaryPart.PivotOffset = CFrame.new(0, 1, 0)
+	expectProblem(AssetContracts.checkTemplates(templates), "SunMelon pivot is")
+end
+
+tests["Assets: the check catches a plot moved off its island"] = function()
+	local world = loadWorld()
+	local plot = world.Homes.Home_5.Plots.Plot_1
+	plot.CFrame = plot.CFrame + Vector3.new(0, 0, 60)
+	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Plot_1 is off the island")
+end
+
+tests["Assets: the check catches a missing template"] = function()
+	local templates = loadTemplates()
+	templates.Clouds.Windy.Parent = nil
+	expectProblem(AssetContracts.checkTemplates(templates), "missing Templates/Clouds/Windy")
+end
+
+-- Players must only ever spawn on the shared island: any other enabled
+-- SpawnLocation (like a stray default one under the island) is a problem.
+tests["Assets: an extra enabled SpawnLocation is reported"] = function()
+	local root = folder("Workspace")
+	local world = loadWorld()
+	world.Parent = root
+	assert(#AssetContracts.checkSpawns(root) == 0, "the placed world alone should have one spawn")
+
+	local stray = Instance.new("SpawnLocation")
+	stray.Name = "SpawnLocation"
+	stray.Parent = root
+	expectProblem(AssetContracts.checkSpawns(root), "SpawnLocation")
+
+	stray.Enabled = false
+	assert(#AssetContracts.checkSpawns(root) == 0, "a disabled SpawnLocation is harmless")
+end
+
+return tests

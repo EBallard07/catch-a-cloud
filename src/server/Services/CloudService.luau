@@ -1,5 +1,5 @@
 --!strict
--- Owns every cloud on the server. A cloud is a lightweight model plus
+-- Owns every cloud on the server. A cloud is a clone of its Studio-built model plus
 -- attributes (seed, spawn time, home point). Its motion is deterministic
 -- (CloudPath), so the server can compute where it is at any moment without
 -- streaming positions, and clients animate it locally from the same data.
@@ -11,7 +11,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
+local Variants = require(Shared:WaitForChild("Variants"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
+local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
 local CloudService = {}
 
@@ -31,54 +34,13 @@ local folder: Folder
 local nextId = 0
 local rng = Random.new()
 
--- Gray-box cloud: a cluster of balls with simple eyes. Built from code so the
--- prototype needs no uploaded assets. Visuals are refined in Phase 4.
-local function buildModel(def: CloudTypes.CloudType, scale: number): Model
-	local model = Instance.new("Model")
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Shape = Enum.PartType.Ball
-	body.Size = Vector3.one * 6 * scale
-	body.Color = def.color or Color3.new(1, 1, 1)
-	body.Material = Enum.Material.SmoothPlastic
-	body.Anchored = true
-	body.CanCollide = false
-	body.CanTouch = false
-	body.CastShadow = false
-	body.Parent = model
-	model.PrimaryPart = body
-
-	local puffs = {
-		{ Vector3.new(-3.2, -0.6, 0), 4.4 },
-		{ Vector3.new(3.2, -0.6, 0), 4.4 },
-		{ Vector3.new(-1.4, 1.6, 0.4), 4 },
-		{ Vector3.new(1.6, 1.4, -0.4), 3.6 },
-	}
-	for i, puff in puffs do
-		local p = body:Clone()
-		p.Name = "Puff" .. i
-		p.Size = Vector3.one * puff[2] * scale
-		p.CFrame = body.CFrame + puff[1] * scale
-		p.Parent = model
-	end
-	for _, side in { -1, 1 } do
-		local eye = body:Clone()
-		eye.Name = "Eye"
-		eye.Size = Vector3.one * 0.7 * scale
-		eye.Color = Color3.fromRGB(40, 40, 60)
-		eye.CFrame = body.CFrame + Vector3.new(0.9 * side, 0.4, -2.8) * scale
-		eye.Parent = model
-	end
-	local glow = Instance.new("PointLight")
-	glow.Color = def.accent or Color3.new(1, 1, 1)
-	glow.Range = 10 * scale
-	glow.Brightness = 0.8
-	glow.Parent = body
-	return model
-end
-
-local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean): CloudRecord
+local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean): CloudRecord?
 	local def = CloudTypes[cloudType]
+	-- each cloud type is a Studio-built model (D12)
+	local model = Assets.clone("Clouds/" .. cloudType)
+	if not model then
+		return nil
+	end
 	nextId += 1
 	local id = tostring(nextId)
 	local seed = rng:NextInteger(1, 2 ^ 30)
@@ -87,7 +49,10 @@ local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean):
 	local params = CloudPath.params(seed, driftRadius, def.driftSpeed)
 	local spawnTime = Workspace:GetServerTimeNow()
 
-	local model = buildModel(def, if isStarter then 0.8 else 1)
+	if isStarter then
+		model:ScaleTo(0.8)
+	end
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- arrives whole on clients
 	model.Name = "Cloud_" .. id
 	model:SetAttribute("CloudId", id)
 	model:SetAttribute("CloudType", cloudType)
@@ -119,6 +84,67 @@ function CloudService.getCloud(id: string): CloudRecord?
 	return clouds[id]
 end
 
+-- Golden or Rainbow (D23), or nil. The model's attributes are the truth, so
+-- clients see the same thing; only the server can set them.
+function CloudService.variantOf(record: CloudRecord): string?
+	local variant = record.model:GetAttribute("Variant")
+	return if Variants.isVariant(VariantConfig :: any, variant) then variant :: string else nil
+end
+
+local function setVariant(record: CloudRecord, variant: string?, untilTime: number)
+	record.model:SetAttribute("Variant", variant)
+	record.model:SetAttribute("VariantUntil", if variant then untilTime else nil)
+end
+
+-- Turns roaming clouds Golden or Rainbow now and then and back again (D23).
+-- Starter clouds never change, so the first catch stays simple.
+local function runVariants()
+	local order = {}
+	for _, id in VariantConfig.Order do
+		if VariantConfig.Variants[id] then
+			table.insert(order, id)
+		end
+	end
+	local nextAt: { [string]: number } = {}
+	local start = Workspace:GetServerTimeNow()
+	for _, id in order do
+		local def = VariantConfig.Variants[id]
+		nextAt[id] = start + Variants.nextWait(def.everySeconds, VariantConfig.Jitter, rng:NextNumber())
+	end
+	while true do
+		task.wait(1)
+		local t = Workspace:GetServerTimeNow()
+		local candidates = {}
+		for _, record in clouds do
+			local untilTime = record.model:GetAttribute("VariantUntil")
+			local variant = CloudService.variantOf(record)
+			if variant and (type(untilTime) ~= "number" or t >= untilTime) then
+				setVariant(record, nil, 0)
+				variant = nil
+			end
+			table.insert(candidates, { id = record.id, isStarter = record.isStarter, variant = variant })
+		end
+		for _, id in order do
+			local def = VariantConfig.Variants[id]
+			if t >= nextAt[id] then
+				nextAt[id] = t + Variants.nextWait(def.everySeconds, VariantConfig.Jitter, rng:NextNumber())
+				if Variants.countActive(candidates, id) < def.maxAtOnce then
+					local pick = Variants.pickCloud(candidates, rng:NextNumber())
+					local record = pick and clouds[pick]
+					if record then
+						setVariant(record, id, t + def.lastsSeconds)
+						for _, c in candidates do
+							if c.id == pick then
+								c.variant = id
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Where the cloud is at a given server time.
 function CloudService.positionAt(record: CloudRecord, serverTime: number): Vector3
 	local t = serverTime - record.spawnTime
@@ -139,8 +165,13 @@ function CloudService.start()
 	-- one easy starter cloud right in front of spawn (first catch within ~10 s)
 	local o = CatchConfig.StarterCloudOffset
 	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true)
+	-- and one in front of each home island's spawn pad, facing the shared island
+	for _, home in WorldService.getHomes() do
+		spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true)
+	end
 
-	-- roaming clouds in a ring around and just beyond the island edge
+	-- roaming clouds: each type in its own distance band (Sunny close, Windy
+	-- furthest), spread evenly around the island
 	local enabled = {}
 	for id, def in CloudTypes do
 		if def.enabled then
@@ -148,12 +179,20 @@ function CloudService.start()
 		end
 	end
 	table.sort(enabled)
-	for i = 1, CatchConfig.CloudCount do
-		local angle = (i / CatchConfig.CloudCount) * math.pi * 2
-		local dist = radius * rng:NextNumber(0.55, 1.05)
-		local home = center + Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
-		spawnCloud(enabled[(i - 1) % #enabled + 1], home, false)
+	for typeIndex, id in enabled do
+		local def = CloudTypes[id]
+		local count = def.spawnCount
+		local offset = typeIndex * 2.39996 -- golden angle, so the types don't line up
+		for i = 1, count do
+			local angle = offset + (i / count) * math.pi * 2
+			local dist = radius * rng:NextNumber(def.spawnBand[1], def.spawnBand[2])
+			local home = center
+				+ Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
+			spawnCloud(id, home, false)
+		end
 	end
+
+	task.spawn(runVariants)
 end
 
 return CloudService

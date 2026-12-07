@@ -2,7 +2,7 @@
 -- Tunable numbers for the Phase 1 catch prototype. Change values here, not in code.
 
 local CatchConfig = {
-	Styles = { "Ring", "Track" }, -- D15: both prototyped, tester can switch
+	Styles = { "Ring", "Track" }, -- D15: both prototyped; players get one by join order, the owner can switch (D21)
 	DefaultStyle = "Ring",
 
 	CatchRange = 38, -- studs from the player's root part to the cloud
@@ -17,6 +17,7 @@ local CatchConfig = {
 		sampleInterval = 0.1,
 		maxSpeed = 6,
 		passFraction = 0.6,
+		grabMargin = 0.15, -- share of panel width around it where a press still grabs the net
 	},
 
 	AttemptCooldown = 0.4, -- seconds between catch attempts per player
@@ -26,7 +27,6 @@ local CatchConfig = {
 	-- (a catch does not remove the cloud for anyone else). Revisit with D9.
 	PerPlayerCatches = true,
 
-	CloudCount = 6, -- roaming clouds around the island
 	StarterCloudOffset = { x = 0, y = 7, z = -16 }, -- easy cloud in front of spawn
 }
 

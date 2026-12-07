@@ -7,6 +7,15 @@ local specs = {
 	require("./Rng.spec"),
 	require("./CloudPath.spec"),
 	require("./CatchMath.spec"),
+	require("./DataSchema.spec"),
+	require("./RateLimiter.spec"),
+	require("./Economy.spec"),
+	require("./Garden.spec"),
+	require("./Assets.spec"),
+	require("./ArtChoice.spec"),
+	require("./YoungAudience.spec"),
+	require("./SkyLayout.spec"),
+	require("./Variants.spec"),
 }
 
 local passed, failed = 0, 0

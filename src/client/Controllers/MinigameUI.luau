@@ -11,9 +11,19 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchMath = require(Shared:WaitForChild("CatchMath"))
+local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local MinigameUI = {}
+
+-- bumped by cancel(); a running minigame stops when it sees a new value
+local cancelToken = 0
+
+-- Closes any running minigame at once (for example when the player falls off
+-- an island, D21). The play function then reports `cancelled = true`.
+function MinigameUI.cancel()
+	cancelToken += 1
+end
 
 local PANEL = 260 -- pixels, before HUD scaling
 local SUN = Color3.fromRGB(255, 196, 70)
@@ -92,16 +102,22 @@ local function isTapInput(input: InputObject): boolean
 		return true
 	end
 	local k = input.KeyCode
-	return k == Enum.KeyCode.Space or k == Enum.KeyCode.E or k == Enum.KeyCode.ButtonA or k == Enum.KeyCode.ButtonX
+	return k == Enum.KeyCode.Space
+		or k == Enum.KeyCode.E
+		or k == Enum.KeyCode.ButtonA
+		or k == Enum.KeyCode.ButtonX
 end
 
--- Style A. Returns the server time of the player's tap, or nil if they never tapped.
-function MinigameUI.playRing(challenge: any): number?
+-- Style A. Returns the server time of the player's tap, or nil if they never
+-- tapped, and whether the minigame was cancelled.
+function MinigameUI.playRing(challenge: any): (number?, boolean)
+	local token = cancelToken
 	local overlay, panel, tapCatcher = makeOverlay("Tap when the ring hits gold!")
 	-- UIStroke draws outward from the frame edge, so start the frame at the inner
 	-- edge of the hit band and let the stroke cover the band's full width.
 	local bandWidth = PANEL * challenge.window / 2
-	local band = circle(panel, PANEL * (challenge.target - challenge.window / 2), SUN, math.max(4, bandWidth), false)
+	local band =
+		circle(panel, PANEL * (challenge.target - challenge.window / 2), SUN, math.max(4, bandWidth), false)
 	band.ZIndex = 13
 	local ring = circle(panel, PANEL, CREAM, 5, false)
 	ring.ZIndex = 14
@@ -116,29 +132,37 @@ function MinigameUI.playRing(challenge: any): number?
 	end
 	local c1 = tapCatcher.InputBegan:Connect(onInput)
 	local c2 = UserInputService.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Keyboard or input.UserInputType == Enum.UserInputType.Gamepad1 then
+		if
+			input.UserInputType == Enum.UserInputType.Keyboard
+			or input.UserInputType == Enum.UserInputType.Gamepad1
+		then
 			onInput(input)
 		end
 	end)
 
 	local timeout = challenge.startTime + challenge.period * 5
-	while tapTime == nil and Workspace:GetServerTimeNow() < timeout do
+	while tapTime == nil and Workspace:GetServerTimeNow() < timeout and token == cancelToken do
 		local elapsed = Workspace:GetServerTimeNow() - challenge.startTime
 		local scale = CatchMath.ringScale(elapsed, challenge.period)
 		ring.Size = UDim2.fromOffset(PANEL * scale, PANEL * scale)
 		RunService.RenderStepped:Wait()
 	end
-	-- freeze the ring where the player tapped, briefly, for feedback
-	task.wait(0.15)
+	local cancelled = token ~= cancelToken
+	if not cancelled then
+		-- freeze the ring where the player tapped, briefly, for feedback
+		task.wait(0.15)
+	end
 	c1:Disconnect()
 	c2:Disconnect()
 	overlay:Destroy()
 	tapCatcher:Destroy()
-	return tapTime
+	return if cancelled then nil else tapTime, cancelled
 end
 
--- Style B. Returns the reticle samples (elapsed seconds, normalised x/y).
-function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
+-- Style B. Returns the reticle samples (elapsed seconds, normalised x/y) and
+-- whether the minigame was cancelled.
+function MinigameUI.playTrack(challenge: any): ({ CatchMath.Sample }, boolean)
+	local token = cancelToken
 	local overlay, panel, tapCatcher = makeOverlay("Drag the net onto the cloud!")
 	tapCatcher.Active = false -- let drags reach the panel logic below
 	local params = CatchMath.trackParams(challenge.seed, challenge.trackDifficulty)
@@ -183,31 +207,51 @@ function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
 		rx = math.clamp((pos.X - abs.X) / size.X, 0, 1)
 		ry = math.clamp((pos.Y - abs.Y) / size.Y, 0, 1)
 	end
-	local dragging = false
+	-- Only a press that starts on (or near) the panel grabs the net, and only that
+	-- same touch moves it. Other touches, such as the movement thumbstick or a
+	-- camera drag, are ignored instead of teleporting the net to the panel edge.
+	local grab: InputObject? = nil
+	local function nearPanel(pos: Vector3): boolean
+		local abs = panel.AbsolutePosition
+		local size = panel.AbsoluteSize
+		local margin = size.X * CatchConfig.Track.grabMargin
+		return pos.X >= abs.X - margin
+			and pos.X <= abs.X + size.X + margin
+			and pos.Y >= abs.Y - margin
+			and pos.Y <= abs.Y + size.Y + margin
+	end
 	local conns = {
 		UserInputService.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
 			if
-				input.UserInputType == Enum.UserInputType.Touch
-				or input.UserInputType == Enum.UserInputType.MouseButton1
+				grab == nil
+				and (kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1)
+				and nearPanel(input.Position)
 			then
-				dragging = true
+				grab = input
 				setFromScreen(input.Position)
 			end
 		end),
 		UserInputService.InputChanged:Connect(function(input)
-			if
-				input.UserInputType == Enum.UserInputType.Touch
-				or (dragging and input.UserInputType == Enum.UserInputType.MouseMovement)
-			then
+			local current = grab
+			if not current then
+				return
+			end
+			local mouseDrag = current.UserInputType == Enum.UserInputType.MouseButton1
+				and input.UserInputType == Enum.UserInputType.MouseMovement
+			if input == current or mouseDrag then
 				setFromScreen(input.Position)
 			end
 		end),
 		UserInputService.InputEnded:Connect(function(input)
-			if
-				input.UserInputType == Enum.UserInputType.Touch
-				or input.UserInputType == Enum.UserInputType.MouseButton1
-			then
-				dragging = false
+			local current = grab
+			if not current then
+				return
+			end
+			local mouseUp = current.UserInputType == Enum.UserInputType.MouseButton1
+				and input.UserInputType == Enum.UserInputType.MouseButton1
+			if input == current or mouseUp then
+				grab = nil
 			end
 		end),
 	}
@@ -218,7 +262,7 @@ function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
 	local duration = challenge.trackDuration
 	while true do
 		local elapsed = Workspace:GetServerTimeNow() - challenge.startTime
-		if elapsed > duration then
+		if elapsed > duration or token ~= cancelToken then
 			break
 		end
 		local tx, ty = CatchMath.trackTarget(params, math.max(elapsed, 0))
@@ -230,7 +274,8 @@ function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
 				hits += 1
 			end
 			nextSample = elapsed + challenge.sampleInterval
-			meter.Size = UDim2.fromScale(math.min(1, hits / math.max(1, duration / challenge.sampleInterval * 0.6)), 1)
+			meter.Size =
+				UDim2.fromScale(math.min(1, hits / math.max(1, duration / challenge.sampleInterval * 0.6)), 1)
 		end
 		RunService.RenderStepped:Wait()
 	end
@@ -239,7 +284,7 @@ function MinigameUI.playTrack(challenge: any): { CatchMath.Sample }
 	end
 	overlay:Destroy()
 	tapCatcher:Destroy()
-	return samples
+	return samples, token ~= cancelToken
 end
 
 return MinigameUI

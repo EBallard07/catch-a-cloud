@@ -1,0 +1,217 @@
+--!nocheck
+-- What the scripts rely on in the hand-placed world and the template shelf
+-- (D12, D18), and the one check both the game (Assets.check at server start)
+-- and the Lune test (tests/Assets.spec) run. Uses only instance and CFrame
+-- calls that Lune's roblox library also has, so the same rules run in both.
+-- (nocheck: Lune's instances and Roblox's are different types to the checker.)
+
+local AssetContracts = {}
+
+-- pivot rules, relative to the model's PrimaryPart:
+--   centre = the PrimaryPart's centre, top = its top-surface centre,
+--   bottom = its bottom-surface centre
+AssetContracts.shared = { names = { "Spawn" }, pivot = "centre" }
+AssetContracts.home = {
+	names = {
+		"SpawnPad",
+		"Plots/Plot_1",
+		"Plots/Plot_2",
+		"Plots/Plot_3",
+		"Plots/Plot_4",
+		"Plots/Plot_5",
+		"Plots/Plot_6",
+	},
+	pivot = "top",
+	inside = {
+		"SpawnPad",
+		"Plots/Plot_1",
+		"Plots/Plot_2",
+		"Plots/Plot_3",
+		"Plots/Plot_4",
+		"Plots/Plot_5",
+		"Plots/Plot_6",
+	},
+}
+AssetContracts.templates = {
+	["Clouds/Sunny"] = "centre",
+	["Clouds/Rainy"] = "centre",
+	["Clouds/Windy"] = "centre",
+	["Plants/SunMelon"] = "bottom",
+	["Plants/RainLily"] = "bottom",
+	["Plants/BreezeBerry"] = "bottom",
+}
+AssetContracts.ownerLabel = "OwnerLabel"
+AssetContracts.fallReset = "FallReset"
+
+local TOLERANCE = 0.5 -- studs
+
+function AssetContracts.find(root, path: string)
+	local node = root
+	for name in string.gmatch(path, "[^/]+") do
+		node = node and node:FindFirstChild(name)
+	end
+	return node
+end
+
+-- half the part's extent along a world direction
+local function halfExtent(part, dir: Vector3): number
+	local cf = part.CFrame
+	local s = part.Size
+	return (
+		math.abs(cf.RightVector:Dot(dir)) * s.X
+		+ math.abs(cf.UpVector:Dot(dir)) * s.Y
+		+ math.abs(cf.LookVector:Dot(dir)) * s.Z
+	) / 2
+end
+
+local function pivotOf(model)
+	local pp = model.PrimaryPart
+	return pp.CFrame * pp.PivotOffset
+end
+
+-- Problems with one model: its class, PrimaryPart, pivot rule and names.
+local function checkModel(problems: { string }, label: string, model, pivotRule: string, names: { string }?)
+	if not model then
+		table.insert(problems, "missing " .. label)
+		return
+	end
+	if model.ClassName ~= "Model" then
+		table.insert(problems, label .. " is a " .. model.ClassName .. ", not a Model")
+		return
+	end
+	local pp = model.PrimaryPart
+	if not pp then
+		table.insert(problems, label .. " has no PrimaryPart")
+		return
+	end
+	local pivot = pivotOf(model)
+	local up = pivot.UpVector
+	local offset = ({ centre = 0, top = 1, bottom = -1 })[pivotRule] * halfExtent(pp, up)
+	local expected = pp.CFrame.Position + up * offset
+	local miss = (pivot.Position - expected).Magnitude
+	if miss > TOLERANCE then
+		table.insert(
+			problems,
+			string.format("%s pivot is %.2f studs off its PrimaryPart's %s", label, miss, pivotRule)
+		)
+	end
+	for _, name in names or {} do
+		if not AssetContracts.find(model, name) then
+			table.insert(problems, label .. " is missing " .. name)
+		end
+	end
+end
+
+-- Every broken rule in the placed world, one line each.
+function AssetContracts.checkWorld(world, homeCount: number): { string }
+	local problems = {}
+	if not world then
+		return { "missing Workspace/World" }
+	end
+	checkModel(
+		problems,
+		"World/Shared",
+		world:FindFirstChild("Shared"),
+		"centre",
+		AssetContracts.shared.names
+	)
+	local shared = world:FindFirstChild("Shared")
+	local spawn = shared and shared:FindFirstChild("Spawn")
+	if spawn and spawn.ClassName ~= "SpawnLocation" then
+		table.insert(problems, "World/Shared/Spawn is a " .. spawn.ClassName .. ", not a SpawnLocation")
+	end
+
+	local fall = world:FindFirstChild(AssetContracts.fallReset)
+	if not (fall and fall:IsA("BasePart")) then
+		table.insert(problems, "World/" .. AssetContracts.fallReset .. " is missing or not a part")
+	end
+
+	local homes = world:FindFirstChild("Homes")
+	if not homes then
+		table.insert(problems, "missing World/Homes")
+		return problems
+	end
+	local seen = {}
+	for _, child in homes:GetChildren() do
+		local index = tonumber(string.match(child.Name, "^Home_(%d+)$"))
+		if not index then
+			table.insert(problems, "World/Homes/" .. child.Name .. " is not named Home_<number>")
+		elseif seen[index] then
+			table.insert(problems, "two homes are named Home_" .. index)
+		else
+			seen[index] = true
+		end
+	end
+	for i = 1, homeCount do
+		local label = "World/Homes/Home_" .. i
+		local home = homes:FindFirstChild("Home_" .. i)
+		checkModel(problems, label, home, "top", AssetContracts.home.names)
+		if home and home.PrimaryPart then
+			local label2 = home:FindFirstChild(AssetContracts.ownerLabel, true)
+			if not (label2 and label2:IsA("TextLabel")) then
+				table.insert(problems, label .. " is missing a TextLabel named " .. AssetContracts.ownerLabel)
+			end
+			-- spawn pad and plots must sit on the island's top part
+			local pivot = pivotOf(home)
+			local pp = home.PrimaryPart
+			local rx = halfExtent(pp, pivot.RightVector) + TOLERANCE
+			local rz = halfExtent(pp, pivot.LookVector) + TOLERANCE
+			for _, name in AssetContracts.home.inside do
+				local part = AssetContracts.find(home, name)
+				if part and part:IsA("BasePart") then
+					local p = pivot:Inverse() * part.CFrame
+					if math.abs(p.Position.X) > rx or math.abs(p.Position.Z) > rz then
+						table.insert(problems, label .. "/" .. name .. " is off the island")
+					end
+				elseif part then
+					table.insert(problems, label .. "/" .. name .. " is not a part")
+				end
+			end
+		end
+	end
+	for index in seen do
+		if index > homeCount then
+			table.insert(
+				problems,
+				string.format("Home_%d exists but GardenConfig.HomeCount is %d", index, homeCount)
+			)
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+-- Every broken rule on the template shelf (Clouds and Plants folders).
+function AssetContracts.checkTemplates(templates): { string }
+	local problems = {}
+	if not templates then
+		return { "missing Templates" }
+	end
+	for path, pivotRule in AssetContracts.templates do
+		checkModel(problems, "Templates/" .. path, AssetContracts.find(templates, path), pivotRule)
+	end
+	table.sort(problems)
+	return problems
+end
+
+-- Every enabled SpawnLocation under `root` (Workspace) other than
+-- World/Shared/Spawn. Roblox picks randomly among enabled spawns, so a stray
+-- one (like Studio's default plate) sends players to the wrong place.
+function AssetContracts.checkSpawns(root): { string }
+	local problems = {}
+	local world = root and root:FindFirstChild("World")
+	local shared = world and world:FindFirstChild("Shared")
+	local allowed = shared and shared:FindFirstChild("Spawn")
+	for _, d in root:GetDescendants() do
+		if d.ClassName == "SpawnLocation" and d ~= allowed and d.Enabled then
+			table.insert(
+				problems,
+				d:GetFullName() .. " is an extra enabled SpawnLocation (only World/Shared/Spawn)"
+			)
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+return AssetContracts

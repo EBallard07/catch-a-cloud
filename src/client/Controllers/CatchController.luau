@@ -17,6 +17,7 @@ local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
 local CloudVisualController = require(Controllers:WaitForChild("CloudVisualController"))
 local MinigameUI = require(Controllers:WaitForChild("MinigameUI"))
+local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 
 local CatchController = {}
 
@@ -29,6 +30,7 @@ local SOFT = Color3.fromRGB(220, 230, 255)
 
 local REASON_TEXT = {
 	out_of_range = "Get a little closer!",
+	not_ready = "Loading your save, one moment...",
 	recently_caught = "You just caught that one!",
 	cooldown = "One moment...",
 	no_cloud = "That cloud drifted away.",
@@ -92,9 +94,13 @@ local function attempt(cloudId: string)
 	end
 
 	local result
+	local cancelled = false
 	if challenge.style == "Ring" then
-		local tapTime = MinigameUI.playRing(challenge)
-		if tapTime then
+		local tapTime
+		tapTime, cancelled = MinigameUI.playRing(challenge)
+		if cancelled then
+			result = nil
+		elseif tapTime then
 			local submit = Remotes.get("SubmitRing") :: RemoteFunction
 			local okSubmit, res = pcall(function()
 				return submit:InvokeServer(challenge.id, tapTime)
@@ -104,22 +110,52 @@ local function attempt(cloudId: string)
 			result = { success = false, reason = "timeout" }
 		end
 	else
-		local samples = MinigameUI.playTrack(challenge)
-		local submit = Remotes.get("SubmitTrack") :: RemoteFunction
-		local okSubmit, res = pcall(function()
-			return submit:InvokeServer(challenge.id, samples)
-		end)
-		result = if okSubmit then res else nil
+		local samples
+		samples, cancelled = MinigameUI.playTrack(challenge)
+		if not cancelled then
+			local submit = Remotes.get("SubmitTrack") :: RemoteFunction
+			local okSubmit, res = pcall(function()
+				return submit:InvokeServer(challenge.id, samples)
+			end)
+			result = if okSubmit then res else nil
+		end
+	end
+
+	-- the player fell off an island mid-minigame: the server already dropped the
+	-- challenge, so there is nothing to submit and nothing to say
+	if cancelled then
+		busy = false
+		HudController.setBusy(false)
+		return
 	end
 
 	if type(result) == "table" and result.success then
+		EffectsController.celebrateOwn(cloudId, result.fluff) -- before the cloud hides (D22)
 		CloudVisualController.onCaught(cloudId, CatchConfig.RecatchCooldown)
-		local text = "You caught a " .. cloudName(cloudId) .. "!"
+		local variant = if type(result.variant) == "string" then result.variant .. " " else ""
+		local text = "You caught a " .. variant .. cloudName(cloudId) .. "!"
+		local fluff = result.fluff
+		if type(fluff) == "number" and fluff > 0 then
+			text ..= string.format(" +%d fluff", fluff)
+		end
 		if not caughtOnce then
 			caughtOnce = true
 			text ..= " It will follow you home."
 		end
 		HudController.showFeedback(text, GOOD, 2.5)
+		-- Cloud Book (D23): a new entry gets its own line once the catch line has been read
+		local bonus = result.bookBonus
+		if result.newEntry == true then
+			local line = if result.bookComplete == true
+				then "Cloud Book complete!"
+				else "New in your Cloud Book!"
+			if type(bonus) == "number" and bonus > 0 then
+				line ..= string.format(" +%d Sunbeams", bonus)
+			end
+			task.delay(2.6, function()
+				HudController.showFeedback(line, Color3.fromRGB(255, 200, 235), 3)
+			end)
+		end
 	else
 		local why = if type(result) == "table" then result.reason else nil
 		HudController.showFeedback(REASON_TEXT[why or ""] or "So close! Try again.", SOFT)
@@ -133,7 +169,7 @@ local function onCatchPressed()
 	if id and dist <= CatchConfig.CatchRange then
 		attempt(id)
 	elseif id then
-		HudController.showFeedback("Walk closer to a cloud!", SOFT)
+		HudController.showFeedback("Walk closer!", SOFT)
 	end
 end
 
@@ -142,7 +178,10 @@ local function onWorldTap(input: InputObject, processed: boolean)
 	if processed or busy then
 		return
 	end
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+	if
+		input.UserInputType ~= Enum.UserInputType.MouseButton1
+		and input.UserInputType ~= Enum.UserInputType.Touch
+	then
 		return
 	end
 	local camera = Workspace.CurrentCamera
@@ -164,7 +203,7 @@ local function onWorldTap(input: InputObject, processed: boolean)
 	if pos and cloudPos and (cloudPos - pos).Magnitude <= CatchConfig.CatchRange then
 		attempt(id)
 	else
-		HudController.showFeedback("Walk closer to that cloud!", SOFT)
+		HudController.showFeedback("Walk closer!", SOFT)
 	end
 end
 
@@ -176,10 +215,11 @@ function CatchController.start()
 	while true do
 		if not busy then
 			local id, dist = nearestCloud()
+			-- few, short words for young readers (D21)
 			if id and dist <= CatchConfig.CatchRange then
-				HudController.setHint("Tap a cloud or press CATCH")
+				HudController.setHint("Tap the cloud!")
 			elseif not caughtOnce then
-				HudController.setHint("Look for a smiling cloud nearby")
+				HudController.setHint("Follow the light to a cloud!")
 			else
 				HudController.setHint(nil)
 			end

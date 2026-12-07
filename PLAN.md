@@ -1,0 +1,658 @@
+# Phase 2 Plan: Core Loop
+
+Status: **draft.** Phase 2 is approved to start ("Start Phase 2"). Under Emile's working rules,
+no Phase 2 code is written until he OKs this plan, and nothing that depends on D9, D16 or D17 is
+built until he chooses them.
+Branch: `phase2` (based on `phase1-cleanup`, PR #1).
+Reviewed by Codex (adversarial, read-only) on 2026-12-07; valid findings are folded in below.
+
+## 1. Goal and approved basis
+
+Make the loop playable end to end: **catch a cloud, bring it home, its weather grows plants,
+harvest for currency, spend on upgrades, and keep everything after leaving.**
+
+| Basis | Status |
+| --- | --- |
+| Phase 2 started | Approved ("Start Phase 2") |
+| D2 audience: all ages, core 9 to 14 | Approved |
+| D4 currencies: one soft currency + cloud fluff, no premium currency | Approved |
+| D5 saving: ProfileStore, session locking, versioned data, 2 h offline cap | Approved |
+| D13 dependencies: ProfileStore, Rojo, Lune harness, no third-party services | Approved |
+
+Gate to pass (from the brief): the loop is playable end to end; data survives a rejoin, a server
+hop, a forced shutdown and a schema migration.
+
+## 2. Decisions this plan still needs (blocking)
+
+These are major decisions under the approval rule. The parts of the build that depend on them
+wait until Emile chooses.
+
+| ID | Decision | Blocks |
+| --- | --- | --- |
+| D9 | Where each player's garden lives when several players share a server | World layout, plots, saving layout |
+| D16 | Garden loop: how cloud weather turns into growth and rewards | GardenService, plant data, economy numbers |
+| D17 | Progression: what upgrades exist and what gates what | UpgradeService, economy numbers |
+
+Options and recommendations are in the War Room message, not repeated here. This plan assumes
+the recommendations (D9 A: a small personal home island per player around a shared cloud sky;
+D16 A: weather-matched plots; D17 A: a short upgrade list, no levels) and marks what changes if
+Emile picks differently.
+
+## 3. Separate approvals needed (not covered by plan approval)
+
+1. **Download ProfileStore 1.0.3** (`ProfileStore.luau`, 64,654 bytes, Apache-2.0) from
+   github.com/MadStudioRoblox/ProfileStore into `src/server/Packages/`, with its LICENSE.
+   Pinned by file hash in this plan's commit.
+2. **Studio API access** (Game Settings > Security > "Enable Studio Access to API Services").
+   Needed to test real saving in Studio. Without it, ProfileStore runs in mock mode and nothing
+   persists between play sessions. With it, Studio writes to the game's real DataStore keys.
+   Recommendation: develop in mock mode; turn API access on only for the gate tests.
+3. **Server hop test** needs two live servers, which means a published private test place.
+   Publishing is D14 and needs its own yes at gate time.
+
+## 4. Player loop (assuming D9 A, D16 A, D17 A)
+
+1. Spawn on your own home island. One easy starter cloud waits nearby (Phase 1 behavior kept).
+2. Catch clouds in the shared sky around the islands. Sunny clouds drift close; Rainy further
+   out; Windy furthest and fastest. All three are catchable from the start; better nets make the
+   harder ones easier, never possible-only-if-upgraded (no hard walls).
+3. A caught cloud joins your collection (saved). Each catch also gives a little cloud fluff
+   (more for harder types). Anti-farm rules: the starter cloud gives fluff only on the first
+   catch; the same cloud pays fluff at most once per `FluffRecatchSeconds` (for example 120 s);
+   the intended rate is set in config (target to confirm in playtests, for example about 60
+   fluff per hour of active play). If the collection is full (cap 200), the catch is converted
+   to bonus fluff and nothing already owned is ever removed.
+4. At home, plant a seed in a plot and assign a cloud to it. A plot grows only while it has a
+   cloud of the weather its plant needs (Sunny, Rainy or Windy).
+5. Growth runs on real time, including while you are away, capped at 2 hours offline (D5).
+6. Harvest a grown plant for soft currency (working name: Sunbeams). Seeds cost a little
+   currency; the first seeds are free so a new player can't get stuck.
+7. Spend Sunbeams and fluff on upgrades: unlock more plots (start 3, up to 6), better net,
+   faster growth. Every upgrade is reachable by playing.
+
+Names, prices and timings below are placeholders in config, tuned during playtests.
+
+## 5. Data model (schema version 1)
+
+Profile key: `Player_<UserId>`. Stored with ProfileStore; template reconciled on load.
+
+```
+{
+  version = 1,
+  currency = 0,              -- Sunbeams, integer >= 0
+  fluff = 0,                 -- cloud fluff, integer >= 0
+  clouds = { [uid] = { type = "Sunny", caughtAt = os.time() } },
+  nextCloudUid = 1,
+  plots = { [1..6] = { unlocked, seed?, plantedAt?, growth (0..1), cloudUid? } },
+  upgrades = { net = 0, plots = 0, growth = 0 },
+  lastSeen = os.time(),      -- for capped offline growth
+  stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
+  purchases = {},            -- reserved for Phase 6 receipt records (PurchaseId history)
+}
+```
+
+- `version` + an ordered list of migration functions in `DataSchema`. Each migration is pure
+  and unit tested. Unknown future versions are not downgraded: the player is kicked with a
+  friendly message rather than risk losing data.
+- **Migrations run on a deep copy.** The copy is migrated, then fully validated, and only then
+  assigned to `Profile.Data` and reconciled. If a migration errors or validation fails, the
+  original `Profile.Data` is never touched, the player is kicked with a friendly message, and the
+  failure is logged. Every failure path has a test.
+- Collection cap of 200 clouds bounds profile size. At the cap a catch becomes bonus fluff;
+  owned clouds are never auto-removed, so plot assignments can't be invalidated.
+
+### Save lifecycle (single owner)
+
+`DataService` is the only code that touches a profile. Other services change data only through
+`DataService.update(player, fn)`, which runs `fn` only if the session is active and returns
+false otherwise. That keeps writes from racing a session end.
+
+| Moment | What happens |
+| --- | --- |
+| Join | `StartSessionAsync` with `Cancel` (player left). Nil means kick; never play on a blank profile |
+| Load | Migrate a copy, validate, assign, reconcile, then apply offline growth from `lastSeen` |
+| While playing | `lastSeen` stamped in `Profile.OnSave`, right before every save (auto-save every 300 s and the final save), so it always matches what was actually saved; a crash loses at most one auto-save period of offline time |
+| Leave | `lastSeen = os.time()`, then `EndSession()`; ProfileStore saves |
+| `OnSessionEnd` while still in server | Mark inactive (all writes refused), then kick |
+| Server close | `BindToClose` ends every session and waits (bounded) until each `OnSessionEnd` fires |
+| DataStore trouble (`IsCriticalState`) | Play continues; changes stay in the active session and ProfileStore keeps retrying; a gentle notice shows. If the session itself ends, writes stop and the player is kicked |
+
+`lastSeen` is only ever written by the server. On load it is validated: missing, malformed or
+in the future means no offline growth; the gap is clamped to 0..2 h. Exact API names are checked
+against the vendored ProfileStore 1.0.3 source before coding.
+
+## 6. Files
+
+New, pure (no Roblox globals, Lune tested):
+
+| File | Purpose |
+| --- | --- |
+| `src/shared/Garden.luau` | Growth math: growth rate by weather match and upgrades, offline growth with the 2 h cap, clamps |
+| `src/shared/DataSchema.luau` | Template, validation, migrations |
+| `src/shared/RateLimiter.luau` | Token bucket per player and remote, clock passed in |
+| `src/shared/Economy.luau` | Price and reward lookups, upgrade cost curve, safe integer math |
+| `src/shared/Config/PlantTypes.luau` | Plants: needed weather, grow time, harvest reward |
+| `src/shared/Config/EconomyConfig.luau` | All prices, rewards, caps |
+| `src/shared/Config/UpgradeConfig.luau` | Upgrade tiers and effects |
+
+New, Roblox side:
+
+| File | Purpose |
+| --- | --- |
+| `src/server/Packages/ProfileStore.luau` | Vendored dependency (approval 3.1) |
+| `src/server/Services/DataService.luau` | Session start/end, kick on failure or session loss, mock in Studio, change notifications to client |
+| `src/server/Services/GardenService.luau` | Plant, assign cloud, harvest; growth ticks |
+| `src/server/Services/EconomyService.luau` | The only code that changes currency and fluff |
+| `src/server/Services/UpgradeService.luau` | Buy upgrades |
+| `src/client/Controllers/GardenController.luau` | Plot prompts and garden UI |
+| `src/client/Controllers/UpgradeUI.luau` | Upgrade panel (opened by the player, never auto-opened) |
+
+Changed:
+
+| File | Change |
+| --- | --- |
+| `InventoryService` | Becomes a thin view over the saved profile |
+| `CatchService` | Grants into the profile, gives fluff, net upgrade affects windows |
+| `CloudService` | Spawns all three types at their distances |
+| `CloudTypes` | Rainy and Windy enabled |
+| `WorldService` | Builds home islands per D9 and assigns one per player |
+| `Remotes` | New intent remotes (section 7) |
+| `HudController` | Currency and fluff display |
+| `Telemetry` | Economy events (AnalyticsService economy events, verify API first), save failures |
+| `default.project.json` | Packages folder |
+| `tests/` | New specs for the pure modules |
+
+## 7. Remotes (intent only, all validated and rate limited)
+
+| Remote | Args | Server checks |
+| --- | --- | --- |
+| `PlantSeed` | plotIndex, plantId | profile active, plot owned and unlocked and empty, plant exists, can afford |
+| `AssignCloud` | plotIndex, cloudUid or nil | cloud owned, not assigned elsewhere, player near own island |
+| `Harvest` | plotIndex | growth >= 1, then reward, clear plot |
+| `BuyUpgrade` | upgradeId | exists, next tier exists, can afford |
+| `DataChanged` | (server to client) | sends a trimmed view of the profile, never trusted back |
+
+Existing catch remotes keep their Phase 1 checks. A shared `RateLimiter` applies per player per
+remote (for example 5 calls per second, burst 10); excess calls are dropped and counted in
+Telemetry.
+
+## 8. Data flow
+
+```
+Player joins
+  -> DataService:StartSessionAsync("Player_<id>", Cancel = player left)
+  -> nil? kick with "Couldn't load your data, please rejoin"
+  -> migrate + reconcile -> apply capped offline growth (now - lastSeen, max 2 h)
+  -> WorldService assigns home island -> client gets DataChanged
+Catch success (CatchService) -> EconomyService.addCloud + addFluff -> DataChanged
+Plant / Assign / Harvest / Upgrade remote -> RateLimiter -> service validates -> EconomyService -> DataChanged
+Growth tick (server, every few seconds) -> Garden math on each active plot
+Player leaves / server closes -> lastSeen = os.time() -> EndSession (ProfileStore saves)
+Session lost elsewhere (OnSessionEnd while player present) -> kick
+```
+
+## 9. Edge cases
+
+- Profile fails to load, or another server holds the lock: kick with a friendly message; never
+  play on an unsaved blank profile.
+- Session ends while the player is still in the server (stolen or lost): stop all writes, kick.
+- Writes after `IsActive()` is false: every service checks before changing data.
+- Clock: only server `os.time()`; a negative or huge offline gap counts as 0 or the 2 h cap.
+- Leaving mid-catch or mid-harvest: challenge dropped; harvest is atomic on the server.
+- Same cloud assigned to two plots, deleted cloud still assigned: validated on assign and on load.
+- NaN, negative or non-integer currency: Economy rejects and logs; values clamped on load.
+- Remote spam: rate limited; repeated abuse logged, not kicked (cozy game, keep it simple).
+- Server shutdown with many players: BindToClose lets ProfileStore finish saving.
+- DataStore outage (`ProfileStore.IsCriticalState`): show a gentle "saving is slow" notice; play
+  continues, ProfileStore retries.
+- Studio: mock mode unless API access is on; a clear Output line says which mode is active.
+
+## 10. How to test
+
+Automated (Lune, every change): growth math and offline cap, migrations (v0 to v1, unknown future
+version), rate limiter, economy math and validation, plus all Phase 1 tests.
+Checks every change: `lune run tests/run`, `lune run tests/syntax`, `stylua --check src tests`,
+`selene src`, `rojo build`, then a Studio playtest via MCP.
+
+Gate tests run against a **separate test DataStore name** (for example `PlayerData_Test`)
+selected automatically in Studio, so tests can never overwrite real player saves.
+
+| Gate item | How |
+| --- | --- |
+| Loop end to end | Studio playtest: catch all three types, plant, assign, grow, harvest, upgrade |
+| Rejoin | Studio with API access on (approval 3.2): play, stop, play again, data intact |
+| Graceful shutdown | Studio stop and `game:Shutdown()` mid-session, then rejoin: nothing lost |
+| Abrupt termination | Can't be faked in Studio. Covered by ProfileStore's periodic auto-save and lock expiry; tested in the private place by shutting servers down from the Creator Dashboard; the documented worst case is losing changes since the last auto-save |
+| Schema migration | Unit tests for every path including failures, plus: save a real v1 profile to the test store, add a test v2 migration, rejoin, verify, rejoin again |
+| Session lock and server hop | Two live servers in a private published place (approval 3.3, D14): join A, hop to B, verify B waits for A's lock and gets the latest data |
+| Farming limits | Repeated starter and same-cloud catches pay fluff only within the limits |
+| Collection cap | Catch at 200 clouds: converts to fluff, no owned cloud or plot assignment changes |
+
+## 11. Milestones (each ends with checks, a Studio playtest and a commit)
+
+1. **Data foundation:** ProfileStore, DataService, DataSchema, migrations, RateLimiter, tests.
+2. **Three cloud types:** Rainy and Windy enabled, distances, catch tuning, fluff.
+3. **Home and garden:** home islands (D9), plots, plant, assign, growth, harvest (D16).
+4. **Economy and upgrades:** currency UI, upgrades (D17), economy telemetry.
+5. **Gate pass:** gate tests, tuning, playtest guide update, PR for review.
+
+## 12. Out of scope for Phase 2
+
+Storm event and rewards (Phase 3), decorating, final art, sound, tutorial (Phase 4), any Robux
+products or shop (Phase 6), trading, gifting, friend visits, leaderboards, daily quests.
+
+## 13. D12 asset conversion (approved by Emile 2026-12-07, snapshot option A)
+
+Emile's direction: clouds, islands and every other visible element are real models, built in
+Roblox Studio ("make sure to build using actual models in roblox studio"), with Blender pieces
+added later. Scripts clone and place models; they no longer build parts.
+
+**Where the models live.** `ServerStorage/Assets` in the place, in folders `Islands`, `Clouds`,
+`Plants`. This folder is deliberately *not* in `default.project.json`, so `rojo serve` never
+overwrites or deletes work done in Studio.
+
+**How they are built.** Ciel builds the first kit in Studio through the Studio MCP: real Model
+instances made of parts, which Emile can open, move, recolor and replace by hand. Blender meshes
+replace parts piece by piece later; installing Blender and each asset upload need their own yes.
+
+**Repo copy (Studio to repo, one way).** A second project file, `assets.project.json`, maps only
+`ServerStorage/Assets` to `assets/`. A snapshot is: the place saved to a local file in a
+gitignored `build/` folder, then `rojo syncback --input build/place.rbxl assets.project.json`,
+then commit. Open question for Emile, how the local file is made:
+- A: Emile uses File > Save to File As into `build/` before each snapshot (place stays cloud-saved).
+- B: Studio works from that local file, so Ciel's saves write it and snapshots need no clicks
+  (cloud saves then happen only when Emile chooses).
+- C: no repo copy; Roblox place version history is the only backup.
+
+**Template contracts** (the names scripts rely on; checked at server start):
+
+| Template | Must contain |
+| --- | --- |
+| `Islands/Shared` | PrimaryPart at the top-surface centre, a `SpawnLocation` named `Spawn`, Attachment `StarterCloud` |
+| `Islands/Home` | PrimaryPart `Top` at the top-surface centre, facing -Z toward the shared island; Part `SpawnPad`; `Sign` with a TextLabel named `OwnerLabel`; Folder `Plots` with BaseParts `Plot_1` to `Plot_6`; Attachment `StarterCloud` |
+| `Clouds/Sunny`, `Rainy`, `Windy` | PrimaryPart; any parts and lights (CloudVisualController only needs a Model of BaseParts) |
+| `Plants/SunMelon`, `RainLily`, `BreezeBerry` | PrimaryPart at the base; scaled by growth with `Model:ScaleTo` |
+
+The invisible fall reset plane stays in code (gameplay safety, not art). Lighting stays in the
+Rojo project.
+
+**Code changes.** New `src/server/Assets.luau`: `get(path)` returns a clone or warns with the
+exact missing name; `check()` runs every contract once at start and prints one line per problem.
+WorldService, CloudService and GardenService clone templates and keep only placement,
+attributes, streaming settings and labels. The part-building code is removed.
+
+**Edge cases.** A missing or renamed template: islands are required (server logs the broken
+contract and stops building the world, so the problem is obvious); a missing cloud or plant
+template skips that element with a warning. Streaming settings (Atomic, PersistentPerPlayer)
+are set by code on each clone. `Model:ScaleTo` and syncback output are checked against the
+docs and a dry run before use.
+
+**How to test.** Existing Lune tests stay green. After the first snapshot, a Lune test reads
+`assets/` with `@lune/roblox` and checks every contract. Studio playtest: screenshots before
+and after, catch all three types, plant, grow and harvest on a cloned home island.
+
+**Order.** 1) Build the kit in Studio, matching today's layout. 2) Switch the scripts to
+templates. 3) First snapshot and contract test. 4) Blender pieces later, each with its own yes.
+
+**Codex review (2026-12-07), folded in:**
+- Contracts match the code exactly: `Spawn` stays a real `SpawnLocation` (inside the shared island
+  clone, which sits in Workspace); `Plot_1` to `Plot_6` stay BaseParts because prompts and
+  visuals attach to them; the sign's label is found by the name `OwnerLabel`.
+- Streaming: cloud clones are set to `Atomic`; CloudVisualController is checked for clouds that
+  stream out and back in. Home discovery already retries as homes stream in (milestone 3).
+- Asset safety: before every syncback, save a versioned copy of the place; the asset tree is
+  never in the served project; the first syncback is a `--dry-run` and its files are checked.
+- Plants: pivot at the base, scale set absolutely from growth each redraw (never incremental).
+
+## 14. D18 edit-mode world (approved by Emile 2026-12-07, plan awaiting OK)
+
+Emile's direction: "I want everything to be in edit mode so I can specifically edit things myself
+if needed". What you see in Edit mode is what plays. Code stops placing islands and only finds,
+checks and assigns them.
+
+**Place layout (Edit mode).**
+
+```
+Workspace
+  World (Folder)
+    Shared      Model, the shared island, pivot at the top-surface centre
+    Homes (Folder)
+      Home_1 .. Home_8   Models, one per player slot
+    FallReset   Part, transparent, CanCollide off, Anchored (now visible in Explorer and resizable)
+  Templates (Folder)    a display shelf about 160 studs past the home ring
+    Clouds/Sunny, Rainy, Windy
+    Plants/SunMelon, RainLily, BreezeBerry
+ServerStorage
+  (Assets folder removed once empty: every model in it is moved, none deleted)
+```
+
+`default.project.json` has no Workspace node, so `rojo serve` never touches any of this.
+
+**Building it (one time, Ciel through the Studio MCP, Edit mode, one undo waypoint).**
+1. Move `ServerStorage/Assets/Islands/Shared` to `World/Shared` at today's spot (0, 50, 0).
+2. Move `Islands/Home` to `World/Homes/Home_1` at ring slot 1, then copy it to Home_2 to Home_8
+   with today's ring math (radius 84, 2.05 above the shared surface, -Z toward the centre).
+3. Make `World/FallReset` with today's size and position.
+4. Move the cloud and plant models onto the `Templates` shelf in a labelled row.
+5. Check: every placed CFrame matches what the runtime build produced (compared numerically),
+   and an Edit-mode screenshot shows the full world.
+
+**Code changes.**
+- `AssetContracts.luau`: two lists. `world` (Shared needs `Spawn`; each home needs `SpawnPad`,
+  `Plots/Plot_1` to `Plot_6`, a TextLabel `OwnerLabel`, a PrimaryPart; `FallReset` is a BasePart)
+  and `templates` (the 3 clouds and 3 plants).
+- `Assets.luau`: `init()` is called by `src/server/init.server.luau` before any service `init()`, and moves `Workspace/Templates` into
+  ServerStorage before any player joins; `clone(path)` reads from there (paths stay
+  `Clouds/Sunny` etc., so CloudService and GardenService do not change). `check()` covers the
+  placed world and the templates.
+- `WorldService.luau`: no cloning. It reads `World/Shared` (IslandCenter is its pivot, so moving
+  the island moves the cloud zone with it) and every `World/Homes/Home_N` in index order. For
+  each home: `center` = PrimaryPart top, `front` = flat direction from the home to the shared
+  island (computed, so a home Emile rotates still works), `spawn` = SpawnPad. Streaming modes,
+  attributes and the owner sign stay set by code. `FallReset` is used from the place; if it is
+  missing, code makes the old one and warns (fall safety never depends on art).
+- Client code is unchanged: it already looks for `World/Homes` and `Clouds`.
+- `GardenConfig.HomeCount` becomes the expected count: a mismatch with the placed homes warns, and
+  the game uses the homes that are really there.
+
+**Home_1 copy helper.** `tools/CopyHome.luau`, a snippet for Studio's command bar (no plugin
+install). It copies Home_1 onto Home_2 to Home_N, keeping each target's pivot and name, inside one
+ChangeHistoryService waypoint so Ctrl+Z undoes it. It replaces the target homes, so Ciel runs it
+only when Emile asks.
+
+**Repo snapshot.** `assets.project.json` maps `Workspace/World` to `assets/World` and
+`Workspace/Templates` to `assets/Templates`; the old `assets/Islands`, `Clouds`, `Plants` files
+are replaced. Same snapshot route as before (Download a Copy, or the Luau export), with a
+`--dry-run` first to confirm syncback ignores the rest of Workspace.
+
+**Tests.** `tests/Assets.spec.luau` reads the new snapshot: each contract holds, there are
+`HomeCount` homes, and each model's pivot sits where scripts expect it relative to the model
+(islands at the top-surface centre, clouds at the body centre, plants at the base), since
+templates on the shelf are no longer at the origin. These rules are checked against the current
+models before the test is committed.
+
+**Edge cases.**
+- A deleted or broken home: startup check names it, that home is skipped, players still get
+  the others.
+- Templates replicating: the shelf moves out of Workspace in the first line of server start,
+  before players can join. Tested by joining a playtest and checking the client has no
+  `Templates` folder.
+- Emile edits Home_1 only: homes differ until he runs the copy helper; not an error.
+- Unsaved Studio work: the placed world lives only in the place. It is lost if Studio closes
+  without saving, so Ciel asks Emile to save (or for a yes to save it) once it is built.
+
+**How to test.** Lune tests, syntax, StyLua, Selene, `rojo build`, then a Studio playtest: Edit
+mode shows the full world; Play gives 8 homes, the player owns Home_1, catch all three types,
+plant, grow, harvest; client has no `Templates`; fall reset respawns. Then move one home in Edit
+mode and confirm the game follows it, and undo.
+
+**Size.** About 34 files change in one commit, most of them the snapshot (10 new world files, 6
+moved templates, 8 old snapshot files removed) plus about 6 code and 4 doc and test files. This
+passes the 20-file line, so it needs Emile's yes along with this plan.
+
+**Not covered:** deleting the stray "Hello world" scripts or the default SpawnLocation, saving
+the place to Roblox, and any plugin install. Each needs its own yes.
+
+**Codex review (2026-12-07), folded in:**
+- Startup order: `Assets` is a module, not a service, so the bootstrap calls `Assets.init()`
+  explicitly before the service loop. Without that, WorldService could look for templates before
+  they move.
+- Template replication: with StreamingEnabled on, a client could receive the shelf before the
+  move. Accepted: the templates are the same cloud and plant models every client already
+  receives in play, so nothing is exposed; the move happens before any service starts, and the
+  playtest checks the client has no `Templates`. If a template ever holds something private, it
+  goes back to ServerStorage.
+- Geometry contracts, not only names: the startup check and the Lune test also check that the
+  Shared island's and each home's pivot sit on its PrimaryPart's top-surface centre (within 0.5
+  studs), and that each home's SpawnPad and plots sit inside that home's bounding box. The Studio
+  test moves *and rotates* a home and confirms spawn, plots and the starter cloud follow.
+- Placed homes are saved with `ModelStreamingMode = Atomic` in the place, so they stream in whole
+  even before code runs. The client already finds a home that streams in later
+  (`GardenController` watches `ChildAdded` and `OwnerUserId` changes); Codex's concern there does
+  not apply.
+- More tests: `FallReset` exists and is a BasePart; homes are exactly `Home_1` to `Home_N` with
+  no gaps or duplicates and N = `HomeCount`. The syncback dry run must list only files under
+  `assets/World` and `assets/Templates`; if it would touch anything else in Workspace (Terrain,
+  SpawnLocation, stray scripts), stop and report.
+- Not taken: keeping templates in ServerStorage and only displaying copies. It goes against
+  Emile's direction to edit everything in place.
+
+## 15. D20 Sunny in Blender (approved by Emile 2026-12-07 as D20; this plan needs its own OK)
+
+**Goal.** Swap Sunny's visible parts for one Blender mesh without changing a line of the
+cloud contract, as a one evening pipeline test. Each step is written into the reusable guide as
+it happens. If the evening runs out, stop: Phase 1 playtests run on the Part version.
+
+**What Sunny is today (read from `assets/Templates/Clouds/Sunny.rbxm`).** 11 anchored Ball
+parts, none collide. `Body` (6 stud ball, cream, SmoothPlastic) is the PrimaryPart and pivot, and
+holds a PointLight. Five puffs (3.6 to 4.4 studs), two dark eyes and two blush dots (Transparency
+0.3) facing -Z, and a 2.4 stud Neon `Sun` up and to the right. About 11 by 8 by 7 studs overall.
+
+**What the code needs (checked).** `CloudVisualController` moves the whole model with `PivotTo`,
+hides it with `LocalTransparencyModifier` on every BasePart, and shrinks the follower copy with
+`Model:ScaleTo(0.5)`. `CatchController` raycasts into `Workspace/Clouds` and walks up to the Model
+for `CloudId`. Nothing reads child parts by name.
+
+**New template layout (same contract: Model `Sunny`, PrimaryPart `Body`, centre pivot).**
+- `Body` stays the PrimaryPart, set to Transparency 1. It keeps the PointLight and stays
+  raycastable, so it doubles as a generous tap target. Pivot and the Rojo PrimaryPart reference
+  do not move.
+- `PartArt` (Folder): today's puffs, eyes, blush and Sun, unchanged.
+- `MeshArt` (Folder): one MeshPart `CloudMesh` (body, puffs, eyes and blush in one mesh, vertex
+  colors) plus the Neon `Sun` kept as a Part, since one MeshPart has one material and Neon is
+  the glow. All anchored, CanCollide and CanTouch off, CollisionFidelity Box.
+- A small config value, `CloudArt = "Mesh"` or `"Parts"`, picks which folder each cloned cloud
+  keeps; the other folder is removed on clone. That is the switch back and the hook for an A/B
+  test later. A missing folder falls back to the other with one warning.
+- Rainy and Windy are untouched (no `PartArt`/`MeshArt` folders means keep everything).
+
+**Blender build (through the blender-lab connector, all reproducible).**
+- `art/blender/build_sunny.py`: builds the body from the same puff layout (spheres merged with
+  a voxel remesh, then decimated to a chunky low poly look, target under 3,000 triangles), adds
+  eyes and blush, paints vertex colors with today's Color3 values, origin at the Body centre,
+  transforms applied. 1 Blender unit = 1 stud.
+- Viewport screenshot checks against the Part version side by side.
+- Emile does the shape pass (appeal is where scripted models are weakest).
+- Export `art/export/Sunny.fbx`: forward -Z, up Y, selected objects only, no lights or cameras.
+- Saved as `art/blender/Sunny.blend`.
+
+**Into Roblox (Route A). Gate: needs Emile's separate yes, and the upload owner decided.**
+Importing with Studio's 3D Importer uploads the mesh to Roblox as an asset owned by whoever
+imports it, even into a scratch place. So before step 1 Emile picks the owner (his account or a
+group) and says yes to that one upload.
+1. Emile imports `Sunny.fbx` into a scratch place, scale unit Stud.
+2. Check and write down: size next to a default character, upright, facing -Z, vertex colors
+   intact, triangle count, where the importer put the mesh origin (it may recentre on the
+   bounding box; if so, record the offset).
+3. Into the game place: the MeshPart goes into `Templates/Clouds/Sunny/MeshArt` at the recorded
+   offset from `Body`; the other parts move into `PartArt`; `Body` goes invisible.
+4. The asset ID goes in `art/ASSETS.md` (asset, ID, owner, date, source file).
+
+**Code changes (small).** `Assets.get` (or `CloudService` on clone) keeps one art folder by
+`CloudArt`. A test checks the choice and the fallback. No contract changes.
+
+**Edge cases.**
+- Moderation not finished, or the mesh fails to load: set `CloudArt = "Parts"`.
+- Importer origin offset: measured in step 2 and fixed in the template, not in code.
+- ScaleTo on a MeshPart: covered by the follower check in the playtest.
+
+**How to test.**
+- `lune run tests/run`, `tests/syntax`, `stylua --check`, `selene src`, `rojo build`.
+- Studio playtest: catch Sunny by tap and by button; it hides, then reappears; the follower is
+  half size and follows; Rainy and Windy are unchanged; `CloudArt = "Parts"` brings the old look
+  back.
+- Device emulator on a phone profile, to check frame time.
+- A real low end phone in the Phase 1 playtests.
+- Snapshot after (Download a Copy into `build/`, syncback), so the repo matches the place.
+
+**Files.** About 8: PLAN.md, DECISIONS.md, `art/blender/build_sunny.py`, `art/blender/Sunny.blend`,
+`art/export/Sunny.fbx`, `art/ASSETS.md`, the config and the clone code, one test, plus the Sunny
+snapshot. The guide lives outside the repo, in `~/CIEL/Claude/Resources/blender-to-roblox/`.
+
+**Not covered:** the upload itself and choosing its owner (asked at the gate), Open Cloud keys,
+saving the place to Roblox, pushing `phase2`, and any second model.
+
+## 16. D21 young-audience slice 1 (approved by Emile 2026-12-07 as D21; this plan needs its own OK)
+
+**Goal.** A fresh player on a phone catches their first cloud within 10 s of spawning, and
+nothing in the first minute is harsh or confusing. No new assets, no uploads. Emile's own step,
+outside this plan: the Content Ratings Questionnaire.
+
+**Checked in the code before planning.**
+- Telemetry already starts the first-catch clock at the player's first character spawn
+  (`CharacterAdded:Once` in `Telemetry.start`), not at join as Ciel said in the War Room. So
+  "spawn to first catch" is already measured and logged (`FirstCatchSeconds`). D21 item 6
+  needs no code: the plan only adds a line to the playtest guide that the number is from spawn.
+- Each home has its own starter cloud (Sunny, `IsStarter` attribute, 16 studs in front of the
+  pad, facing the shared island). The player spawns on the shared island, then `sendHome`
+  pivots them to their pad.
+- The home tree is small (leaves 3 to 4.4 studs) and 11 studs to the side of the pad; nothing
+  sits behind the pad where the camera is. The canopy seen at spawn is probably the shared
+  island tree (leaves 7.2 studs, 21 studs behind the shared spawn) in the first frames, or the
+  camera keeping its old angle after the teleport home. Not yet proven; step F starts by
+  reproducing it.
+- The Ring/Track choice only picks which minigame the client asks for; the server accepts only
+  the two valid styles. Hiding the switch is a UI change.
+
+**Open question for Emile (affects D15).** The Phase 1 playtest is meant to compare Ring and
+Track, but with the switch hidden, testers can't choose. Options:
+- A (recommended): each new player gets a style by join order (odd Ring, even Track), logged by
+  Telemetry as today. Fair split, nothing for kids to fiddle with.
+- B: everyone plays Ring; Emile switches a tester's device to Track by hand (owner account only).
+
+**Changes, in build order.**
+1. **A. Hide the switch.** New `src/shared/DevAccess.luau`: `canUseDevTools(isStudio, userId,
+   creatorType, creatorId)`, true in Studio or for the place owner. `HudController` builds the
+   StyleBar only when it is true. The style comes from the answer to the open question.
+2. **F. Spawn camera.** First reproduce it: playtest in the phone emulator with a fresh
+   character and capture the first 3 s. Then fix the cause found. Most likely fix: a client
+   step in a new `SpawnCamera` part of `CatchController` that, once the character lands on the
+   home pad, sets the camera once behind the player facing the starter cloud (`home.front`),
+   12 studs back and 5 up. If the shared tree is the cause, move that tree in Studio (an edit to
+   the placed world, then snapshot `assets/World`). Check on the phone emulator.
+3. **D. Guide to the starter cloud.** New `src/client/Controllers/GuideController.luau`: after
+   spawn and until the first catch, a soft Beam (no texture, sun colour, gentle curve, faces
+   the camera) from the player's root to the nearest `IsStarter` cloud's `Body`, plus the hint
+   "Tap the smiling cloud!". Both go away on the first catch, and the beam hides when the
+   player is already in range. The pure pick (nearest starter to a position) lives in
+   `src/shared/Guide.luau` so Lune can test it.
+4. **B. Simple fall reset.** `WorldService`: the FallReset plane no longer kills. Touching it,
+   or the root dropping below the plane height plus 5 (checked every 0.25 s, in case a fast fall
+   skips `Touched`), calls `WorldService.returnHome(player)`: zero the velocity, pivot to the
+   home pad (or the shared spawn if there is no home), at most once a second per player. The
+   client owns its character's physics, so the server also fires a new `FellHome` RemoteEvent;
+   the client fades to white over 0.25 s, pivots its own character to the same spot, resets the
+   camera as in step 2, and fades back in. `CatchService.cancel(player)` drops any open
+   challenge (Telemetry reason `fell`), and `MinigameUI.cancel()` closes the minigame. Fallback
+   if this slips: `Players.RespawnTime = 0.5` and keep the old kill.
+5. **Bigger CATCH and prompt text.** CATCH button 120 to 140 px, text 28 to 34; hint line 30
+   to 40 px high with shorter words ("Tap the cloud!", "Walk closer!"). Check in the phone
+   emulator that the button clears the jump button, thumbstick and notch.
+6. **Spawn timer.** No code (see above); one line in the playtest guide.
+7. **Gate tests** (Lune, pure modules): `DevAccess` (Studio yes, owner yes, others no, group
+   places), `Guide.pickStarter` (nearest, none, ignores non-starters), and the fall check
+   (`FallCheck.isBelow` and the once-a-second limit). Physics and UI are proven by the Studio
+   playtest below, since Lune can't run them.
+
+**Files.** New: `src/shared/DevAccess.luau`, `src/shared/Guide.luau`,
+`src/shared/FallCheck.luau`, `src/client/Controllers/GuideController.luau`, three spec files.
+Changed: `HudController`, `CatchController`, `MinigameUI`, `WorldService`, `CatchService`,
+`Remotes` (adds `FellHome`), `src/client/init.client.luau` (adds GuideController),
+`tests/run.luau`, maybe `assets/World` (only if the shared tree moves). About 15 files.
+
+**Edge cases.** Falling during a minigame (challenge cancelled, UI closed, no reward). Falling
+from the shared island (goes home, not back to the shared island). No free home (goes to the
+shared spawn). Two FallReset touches in one fall (once a second). Falling right after the first
+catch (beam stays gone). Starter cloud caught by someone else (catches are per player, so the
+beam stays until this player catches). Reset from the Roblox menu still kills and respawns
+normally. The respawn-under-the-island bug: its exact repro is rerun.
+
+**How to test.**
+1. `lune run tests/run`, `lune run tests/syntax`, `stylua --check src tests tools`, `selene src`,
+   `rojo build`.
+2. Studio playtest through the MCP, phone emulator: fresh player; screenshot of the first frame
+   (no leaves, starter cloud and beam visible); catch it; `FirstCatchSeconds` under 10 in the
+   output; the beam and hint gone after.
+3. Walk off the home island and off the shared island: no death, fade, back on the pad, camera
+   behind the player. Fall during a Ring minigame: it closes and nothing is granted.
+4. Non-owner view (Studio test server with two players): no Ring/Track switch.
+5. 8 respawns from the menu reset: all on the home pad (the earlier bug stays fixed).
+
+**Not covered by this plan (each needs its own yes).** Saving the place to Roblox, pushing,
+any audio or image upload, the questionnaire.
+
+## 17. D22 make the world more interesting (Emile 2026-12-07: "do not wait for me to answer each decision I will approve the final product or make changes then")
+
+**What was wrong (looked in Studio first).** The shared island is one flat green disc with a
+few trees and flower dots. Below and around the islands is plain grey haze, so the "sky world"
+reads as a grey void. Lighting is near default (grey ambient, no colour grading). Clouds glide
+but don't bob, sparkle or react, and a catch has no burst, only a text line.
+
+**Ciel's calls (presentation only; no rule, reward, price or save changes).**
+1. **Sky and light** (`default.project.json`, Rojo keeps it in the repo): warmer afternoon,
+   soft pastel ambient, pink and blue haze instead of grey, gentle colour grading, softer bloom.
+2. **Cloud sea and far islands** (new client `AmbienceController`): a ring of big soft cloud
+   puffs below the islands (players fall through it before the fade home), a few small floating
+   islands far out that bob slowly, built-in Terrain clouds overhead, and slow drifting sparkles
+   over the shared island. All client-side, non-colliding, not clickable, no physics.
+3. **Living clouds** (`CloudVisualController`): catchable clouds bob gently and give off a few
+   sparkles in their accent colour.
+4. **Catch celebration** (new client `EffectsController`, from the existing `CatchFeed`): a
+   burst of confetti in the cloud's colours where it was caught (smaller for other players'
+   catches), and for your own catch a "+N fluff" that floats up and fades.
+5. **Island decoration** (new Edit-mode tool `tools/DecorateIsland.luau`, layout from the pure
+   module `src/shared/SkyLayout.luau`): bushes, rocks, mushrooms, flower patches, lighter and
+   darker meadow patches and a small pond, kept away from the spawn, the beacon, the trees and
+   the walk toward each home. Seeded, so rerunning gives the same island; it replaces only its
+   own folder `World/Shared/Decor/Extra`.
+
+**Limits.** Built-in textures only (no uploads). Kids audience: no flashing, slow motion only.
+Phones: about 250 new decor parts, about 150 sea and far-island parts on the client, particle
+rates kept low.
+
+**Tests.** Lune: `SkyLayout` is deterministic, stays on the island, keeps clear of the spawn,
+beacon, paths and trees, and places rings inside their band. Studio: phone-emulator playtest
+with screenshots of the spawn view, the island, a catch burst and a fall through the cloud sea;
+the console must stay clean.
+
+**Needs Emile's yes at the end:** saving the place (the decoration lives in the place),
+pushing. Sound stays deferred (D21).
+
+## 18. D23 features from top "catch a", "steal a" and rising games (Emile 2026-12-07)
+
+**What the top games share (research, fan guides and trackers; numbers approximate).**
+- Rare versions of the thing you collect ("mutations": Golden, Rainbow) that pay more: Steal a
+  Brainrot, Steal An Egg, Grow a Garden, Fish It!, Catch and Tame.
+- A rare spawn everyone rushes for (the item on the belt in Steal a Brainrot, server-wide weather
+  in Grow a Garden).
+- A collection book ("Index") with rewards for filling it: Catch a Monster, Fish It!.
+- Also common but not taken: stealing from other players, rebirth resets, zones locked behind a
+  stat, paid luck boosts.
+
+**Ciel's calls.**
+1. **Golden and Rainbow clouds.** About every 35 s (randomised) a roaming cloud turns Golden for
+   60 s (at most 2 at once); about every 4 min one turns Rainbow for 45 s (at most 1). Starter
+   clouds never change. Catching one pays 3x (Golden) or 5x (Rainbow) the cloud's fluff, still
+   under the recatch rule. The variant is locked when the catch starts, so it can't expire
+   mid-minigame. Shown with a Highlight (gold, or cycling rainbow), extra sparkles, and for
+   Rainbow a tall soft light pillar so it can be found from anywhere.
+2. **Rainbow call-out.** When a Rainbow cloud appears, every player sees "A Rainbow Cloud
+   appeared! Look for the light!". Everyone can catch it (catches stay non-exclusive, D9).
+3. **Cloud Book.** 9 entries: Sunny, Rainy and Windy, each Normal, Golden and Rainbow. Caught
+   entries show a count, the rest show "?". The first catch of each entry gives Sunbeams once
+   (Normal 5, Golden 15, Rainbow 40) and filling the book gives 100 once. Saved in a new `book`
+   field (`{ ["Sunny:Golden"] = count }`), added to old saves by reconcile, so no version bump.
+   Collection entries also remember their variant.
+4. **Feedback.** "You caught a Golden Sunny Cloud!", "New in your Cloud Book! +15 Sunbeams", and
+   bigger confetti for Golden and Rainbow catches.
+
+**Files.** New: `src/shared/Variants.luau` (pure: timing, picking, rewards, book keys),
+`src/shared/Config/VariantConfig.luau`, `src/client/Controllers/BookUI.luau`,
+`tests/Variants.spec.luau`. Changed: `DataSchema` (+ its spec), `tests/run.luau`,
+`CloudService` (variant loop), `CatchService`, `EconomyService`, `CloudVisualController`,
+`EffectsController`, `CatchController`, `src/client/init.client.luau`.
+
+**Tests.** Lune: variant timing and picking (never starters, caps respected), fluff multiplier,
+book keys and one-time bonuses (first entry pays, repeats don't, completion pays once), old saves
+gain an empty book, bad book data is rejected. Studio: force a Golden and a Rainbow cloud, catch
+one, check the fluff, the book entry and bonus, the call-out, and the console.

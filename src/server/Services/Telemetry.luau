@@ -31,6 +31,34 @@ local function logCustom(player: Player, name: string, value: number?)
 	end)
 end
 
+-- Economy event (AnalyticsService:LogEconomyEvent). `amount` is positive;
+-- `flow` is "Source" (earned) or "Sink" (spent). Signature checked against
+-- the Creator Hub reference on 2026-12-07.
+function Telemetry.economy(
+	player: Player,
+	flow: "Source" | "Sink",
+	currency: string,
+	amount: number,
+	endingBalance: number,
+	transactionType: string,
+	itemSku: string
+)
+	if amount <= 0 then
+		return
+	end
+	pcall(function()
+		AnalyticsService:LogEconomyEvent(
+			player,
+			Enum.AnalyticsEconomyFlowType[flow],
+			currency,
+			amount,
+			endingBalance,
+			transactionType,
+			itemSku
+		)
+	end)
+end
+
 function Telemetry.catchStarted(player: Player, style: string)
 	stats(style).started += 1
 	logCustom(player, "CatchStarted_" .. style)
@@ -41,6 +69,9 @@ function Telemetry.catchResult(player: Player, style: string, success: boolean, 
 	if success then
 		s.success += 1
 		logCustom(player, "CatchSuccess_" .. style)
+		if type(extra.variant) == "string" then
+			logCustom(player, "CatchVariant_" .. extra.variant) -- D23 Golden and Rainbow catches
+		end
 		local joined = joinTime[player]
 		if joined then
 			local seconds = os.clock() - joined
@@ -85,7 +116,11 @@ function Telemetry.summary(): string
 		end
 		table.insert(
 			lines,
-			string.format("  first catch: %d players, average %.1f s", #firstCatchSeconds, sum / #firstCatchSeconds)
+			string.format(
+				"  first catch: %d players, average %.1f s",
+				#firstCatchSeconds,
+				sum / #firstCatchSeconds
+			)
 		)
 	end
 	return table.concat(lines, "\n")

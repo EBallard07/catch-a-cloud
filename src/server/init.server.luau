@@ -1,15 +1,23 @@
 --!strict
 -- Server bootstrap. Each service exposes init() (set up state) and start()
--- (connect events). Order matters: world before clouds before catching.
+-- (connect events). Order matters: saving first, then world, clouds, catching, garden.
 
 local Services = script:WaitForChild("Services")
 
+-- the template shelf leaves Workspace before anything else runs (D18)
+local Assets = require(script:WaitForChild("Assets")) :: any
+Assets.init()
+
 local order = {
 	"Telemetry",
+	"DataService",
 	"WorldService",
 	"InventoryService",
+	"EconomyService",
 	"CloudService",
 	"CatchService",
+	"GardenService",
+	"UpgradeService",
 }
 
 local loaded = {}
@@ -27,4 +35,4 @@ for _, name in order do
 	end
 end
 
-print("[CatchTheCloud] server started (Phase 1 catch prototype)")
+print("[CatchTheCloud] server started (Phase 2 in progress)")
