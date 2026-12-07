@@ -155,7 +155,7 @@ function HudController.init()
 
 	feedback = label("Feedback", gui)
 	feedback.AnchorPoint = Vector2.new(0.5, 0)
-	feedback.Position = UDim2.new(0.5, 0, 0.16, 0)
+	feedback.Position = UDim2.fromScale(0.5, 0.16)
 	feedback.Size = UDim2.new(0.7, 0, 0, 44)
 	feedback.Visible = false
 

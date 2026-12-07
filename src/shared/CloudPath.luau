@@ -40,7 +40,9 @@ end
 
 -- Position offset from home at time `t` (seconds since the cloud spawned).
 function CloudPath.offset(p: PathParams, t: number): (number, number, number)
-	return p.ax * math.sin(p.wx * t + p.px), p.ay * math.sin(p.wy * t + p.py), p.az * math.sin(p.wz * t + p.pz)
+	return p.ax * math.sin(p.wx * t + p.px),
+		p.ay * math.sin(p.wy * t + p.py),
+		p.az * math.sin(p.wz * t + p.pz)
 end
 
 -- Absolute position at time `t`.

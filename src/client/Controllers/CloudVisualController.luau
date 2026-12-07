@@ -138,7 +138,9 @@ function CloudVisualController.start()
 			end
 			local pos = CloudVisualController.positionOf(id)
 			if pos then
-				t.model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0))
+				t.model:PivotTo(
+					CFrame.new(pos) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0)
+				)
 			end
 		end
 		-- follower floats behind and above the character

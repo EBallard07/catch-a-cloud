@@ -85,7 +85,11 @@ function Telemetry.summary(): string
 		end
 		table.insert(
 			lines,
-			string.format("  first catch: %d players, average %.1f s", #firstCatchSeconds, sum / #firstCatchSeconds)
+			string.format(
+				"  first catch: %d players, average %.1f s",
+				#firstCatchSeconds,
+				sum / #firstCatchSeconds
+			)
 		)
 	end
 	return table.concat(lines, "\n")

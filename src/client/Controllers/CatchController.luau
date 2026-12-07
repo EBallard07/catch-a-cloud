@@ -142,7 +142,10 @@ local function onWorldTap(input: InputObject, processed: boolean)
 	if processed or busy then
 		return
 	end
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+	if
+		input.UserInputType ~= Enum.UserInputType.MouseButton1
+		and input.UserInputType ~= Enum.UserInputType.Touch
+	then
 		return
 	end
 	local camera = Workspace.CurrentCamera

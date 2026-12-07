@@ -151,7 +151,8 @@ function CloudService.start()
 	for i = 1, CatchConfig.CloudCount do
 		local angle = (i / CatchConfig.CloudCount) * math.pi * 2
 		local dist = radius * rng:NextNumber(0.55, 1.05)
-		local home = center + Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
+		local home = center
+			+ Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
 		spawnCloud(enabled[(i - 1) % #enabled + 1], home, false)
 	end
 end
