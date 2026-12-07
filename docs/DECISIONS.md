@@ -110,6 +110,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | D19 steps 1 and 2 done: blender_mcp v1.0.3 cloned to ~/CIEL/Claude/Repos/blender_mcp (`2cea8d5`, code reviewed: localhost only, no outbound network), add-on built (`mcp-1.0.3.zip`, 17,975 bytes) and installed and enabled in Blender 5.3. A community add-on (`mcp-for-blender` v2.2, used by ashen-grimoire) already listens on 9876, so with Emile's yes ("Yes, use 9877") the official add-on moved to port 9877. Registration as `blender-lab` is Emile's step. |
 | 2026-12-07 | Emile approved D19 install steps 1 and 2 ("Approve steps 1 and 2"): clone projects.blender.org/lab/blender_mcp at v1.0.3 into ~/CIEL/Claude/Repos/blender_mcp (read before use) and install its add-on into Blender 5.3. Registering the server in Claude settings is Emile's own step. |
 | 2026-12-07 | Emile chose D19 Option B ("B: MCP connector") for Blender 5.3. Install steps go to him one by one. |
 | 2026-12-07 | With Emile's yes ("Yes, save it"), Ciel saved the Studio place to Roblox (place version 26, a save, not a publish) so the hand-placed D18 world is kept. |
