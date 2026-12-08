@@ -16,6 +16,7 @@ export type QuestDef = {
 local ActivityConfig = {
 	Quests = {
 		ActiveCount = 3, -- quests on screen at once
+		PenMinutes = 2, -- D31 S7: a quest pays at least this many minutes of pen income
 		Pool = {
 			{ id = "catchAny", event = "catch", goal = 6, reward = 25, text = "Catch %d clouds" },
 			{

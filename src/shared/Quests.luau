@@ -18,7 +18,7 @@ export type Def = {
 	reward: number,
 	text: string,
 }
-export type Config = { ActiveCount: number, Pool: { Def } }
+export type Config = { ActiveCount: number, Pool: { Def }, PenMinutes: number? }
 export type Entry = { id: string, progress: number }
 export type Info = { cloudType: string?, variant: string? }
 export type Done = { id: string, reward: number }
@@ -120,6 +120,14 @@ function Quests.apply(cfg: Config, active: { Entry }, event: string, info: Info?
 		end
 	end
 	return done
+end
+
+-- What a finished quest pays (D31 S7): its listed reward, or PenMinutes of
+-- the player's pen income if that is more, so quests stay worth doing as
+-- pens grow. A bad rate reads as no pens.
+function Quests.payout(cfg: Config, reward: number, penRate: any): number
+	local rate = if type(penRate) == "number" and penRate == penRate and penRate > 0 then penRate else 0
+	return math.max(reward, math.floor(rate * (cfg.PenMinutes or 0) * 60))
 end
 
 return Quests

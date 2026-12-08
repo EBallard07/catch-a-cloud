@@ -164,4 +164,31 @@ tests["Pens: a cloud in a pen can't be traded and isn't offered"] = function()
 	assert(loaded.pens["1"].uid == a, "pens survive a load")
 end
 
+-- D31 S7: quests and decor keep their worth as pens grow.
+tests["Pens: quests pay at least a few minutes of pen income"] = function()
+	local Quests = require("../src/shared/Quests")
+	local ActivityConfig = require("../src/shared/Config/ActivityConfig")
+	local qcfg: any = ActivityConfig.Quests
+	assert(Quests.payout(qcfg, 25, 0) == 25, "no pens: the listed reward")
+	assert(Quests.payout(qcfg, 25, 10) == 10 * qcfg.PenMinutes * 60, "pens: minutes of income")
+	assert(
+		Quests.payout(qcfg, 25, 0 / 0) == 25 and Quests.payout(qcfg, 25, "x") == 25,
+		"a bad rate is no pens"
+	)
+end
+
+tests["Pens: decor costs a few minutes of income where players buy it"] = function()
+	local DecorConfig = require("../src/shared/Config/DecorConfig")
+	local low, high = math.huge, 0
+	for _, item in (DecorConfig :: any).Items do
+		low, high = math.min(low, item.price), math.max(high, item.price)
+	end
+	local T = 2 -- typical tier multiplier
+	local start = Pens.count(PenConfig, 1) * PenConfig.BaseRate.Meadow * T
+	local mid = Pens.count(PenConfig, 5) * PenConfig.BaseRate.CandySky * T
+	assert(low / start <= 60, "the first decor is within a minute at the start")
+	local minutes = high / mid / 60
+	assert(minutes >= 3 and minutes <= 15, string.format("the top decor takes %.1f min mid-game", minutes))
+end
+
 return tests
