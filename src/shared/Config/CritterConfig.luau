@@ -1,5 +1,5 @@
 --!strict
--- The critter hunt (D25 slice B, PLAN.md section 20): six small sky friends
+-- The critter hunt (D25 slice B, PLAN.md section 20): small sky friends
 -- hidden on each island. Built from parts by tools/BuildCritters.luau, which
 -- reads the looks below. All placeholders, tuned in playtests.
 
@@ -27,7 +27,7 @@ local CritterConfig = {
 	TouchRange = 7, -- studs: walking this close finds it (client)
 	FindRange = 12, -- studs: the most the server allows, a little more for lag
 	FirstFindReward = 10, -- Sunbeams, once per critter
-	IslandReward = 50, -- Sunbeams, once, for finding all six on an island
+	IslandReward = 50, -- Sunbeams, once, for finding every critter on an island
 	MaxParts = 15, -- per critter, a phone budget (Codex review item 8)
 	List = {
 		-- Cloud Meadow
@@ -161,6 +161,27 @@ local CritterConfig = {
 			extra = "horn",
 			scale = 1.1,
 		},
+		{
+			id = "Lamb",
+			world = "CandySky",
+			displayName = "Lamb",
+			emoji = "🐑",
+			color = rgb(255, 250, 244),
+			accent = rgb(255, 200, 220),
+			ears = "round",
+			extra = "tail",
+			scale = 0.95,
+		},
+		{
+			id = "Panda",
+			world = "CandySky",
+			displayName = "Panda",
+			emoji = "🐼",
+			color = rgb(250, 250, 252),
+			accent = rgb(60, 62, 76),
+			ears = "round",
+			scale = 1.05,
+		},
 		-- Starry Night
 		{
 			id = "Owl",
@@ -225,6 +246,27 @@ local CritterConfig = {
 			color = rgb(176, 180, 196),
 			accent = rgb(240, 240, 248),
 			ears = "round",
+			scale = 1,
+		},
+		{
+			id = "Bat",
+			world = "StarryNight",
+			displayName = "Bat",
+			emoji = "🦇",
+			color = rgb(150, 120, 200),
+			accent = rgb(230, 210, 255),
+			ears = "point",
+			extra = "wings",
+			scale = 0.85,
+		},
+		{
+			id = "Sloth",
+			world = "StarryNight",
+			displayName = "Sloth",
+			emoji = "🦥",
+			color = rgb(170, 140, 110),
+			accent = rgb(236, 220, 196),
+			ears = "none",
 			scale = 1,
 		},
 	} :: { Critter },

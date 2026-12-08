@@ -24,6 +24,7 @@ local SQUISH = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.O
 local player = Players.LocalPlayer
 local lastBounce = -math.huge
 local watched: { [BasePart]: RBXScriptConnection } = {}
+local squishing: { [BasePart]: boolean } = {}
 
 local function bounce(pad: BasePart, hit: BasePart)
 	local character = player.Character
@@ -35,9 +36,16 @@ local function bounce(pad: BasePart, hit: BasePart)
 	if not (root and root:IsA("BasePart") and humanoid and humanoid.Health > 0) then
 		return
 	end
-	-- only from on top, so brushing the side of a pad does nothing
-	local top = pad.Position.Y + pad.Size.Y / 2
-	if root.Position.Y < top then
+	-- only from on top, so brushing the side of a pad does nothing; the half
+	-- height is measured in world space (a pad is often a cylinder on its side,
+	-- whose Size.Y is its diameter)
+	local cf, s = pad.CFrame, pad.Size
+	local halfHeight = (
+		math.abs(cf.RightVector.Y) * s.X
+		+ math.abs(cf.UpVector.Y) * s.Y
+		+ math.abs(cf.LookVector.Y) * s.Z
+	) / 2
+	if root.Position.Y < pad.Position.Y + halfHeight then
 		return
 	end
 	local now = os.clock()
@@ -51,10 +59,17 @@ local function bounce(pad: BasePart, hit: BasePart)
 	-- straight up, keeping only a little of the run so the jump stays on the world
 	root.AssemblyLinearVelocity = Vector3.new(v.X * 0.5, up, v.Z * 0.5)
 	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
-	-- a quick squish, seen only by this player
-	local size = pad.Size
-	TweenService:Create(pad, SQUISH, { Size = Vector3.new(size.X * 1.08, size.Y * 0.7, size.Z * 1.08) })
-		:Play()
+	-- a quick dip along the pad, seen only by this player (it springs back)
+	if not squishing[pad] then
+		squishing[pad] = true
+		local base = pad.CFrame
+		local tween = TweenService:Create(pad, SQUISH, { CFrame = base - Vector3.new(0, 0.4, 0) })
+		tween.Completed:Once(function()
+			pad.CFrame = base
+			squishing[pad] = nil
+		end)
+		tween:Play()
+	end
 end
 
 local function watch(instance: Instance)

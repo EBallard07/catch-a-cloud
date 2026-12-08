@@ -24,8 +24,15 @@ local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local WorldConfig = require(ReplicatedStorage.Shared.Config.WorldConfig)
-local Worlds = require(ReplicatedStorage.Shared.Worlds)
+-- Studio caches require() in Edit mode, so read a fresh copy of each module
+-- (Rojo may have changed it since the last run)
+local function fresh(module)
+	return require(module:Clone())
+end
+
+local WorldConfig = fresh(ReplicatedStorage.Shared.Config.WorldConfig)
+local Worlds = fresh(ReplicatedStorage.Shared.Worlds)
+local CloudTypes = fresh(ReplicatedStorage.Shared.Config.CloudTypes)
 
 local World = Workspace:FindFirstChild("World")
 local Templates = Workspace:FindFirstChild("Templates")
@@ -859,12 +866,10 @@ for _, id in WorldConfig.Order do
 		if not portals:FindFirstChild(id) then
 			hubPortal(portals, id, def.accent or rgb(255, 255, 255))
 		end
-		for cloudId, look in CLOUD_LOOKS do
-			if look and ReplicatedStorage.Shared.Config:FindFirstChild("CloudTypes") then
-				local types = require(ReplicatedStorage.Shared.Config.CloudTypes)
-				if types[cloudId] and types[cloudId].world == id then
-					table.insert(cloudIds, cloudId)
-				end
+		for cloudId, cdef in CloudTypes do
+			if cdef.world == id and cdef.enabled then
+				assert(CLOUD_LOOKS[cloudId], "no template look for cloud type " .. cloudId)
+				table.insert(cloudIds, cloudId)
 			end
 		end
 		table.insert(report, string.format("%s %d parts", id, count(built)))

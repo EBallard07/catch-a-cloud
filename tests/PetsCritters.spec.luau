@@ -72,7 +72,7 @@ tests["Pets: old saves load with no pet and an empty sticker page"] = function()
 	assert(data.pet == nil and next(data.critters) == nil, "defaults")
 end
 
-tests["Critters: six on each island, ids unique, small enough for phones"] = function()
+tests["Critters: six in the Meadow, eight in each Sky World, ids unique, phone sized (D26)"] = function()
 	local seen = {}
 	for _, def in ccfg.List do
 		assert(not seen[def.id], "unique id " .. def.id)
@@ -81,7 +81,9 @@ tests["Critters: six on each island, ids unique, small enough for phones"] = fun
 		assert(#def.id <= 32, def.id .. " fits the save")
 	end
 	for _, worldId in WorldConfig.Order do
-		assert(#Critters.inWorld(ccfg, worldId) == 6, worldId .. " has six")
+		local want = if worldId == WorldConfig.Hub then 6 else 8
+		local n = #Critters.inWorld(ccfg, worldId)
+		assert(n == want, worldId .. " has " .. n .. ", wants " .. want)
 	end
 	assert(ccfg.MaxParts <= 15, "phone budget")
 end
@@ -96,7 +98,7 @@ tests["Critters: each pays once, and the last on an island pays the island bonus
 		assert(islandDone == (i == #ids), "island done only on the last")
 		total += reward
 	end
-	assert(total == 6 * ccfg.FirstFindReward + ccfg.IslandReward, "six finds plus the island")
+	assert(total == #ids * ccfg.FirstFindReward + ccfg.IslandReward, "every find plus the island")
 	local ok, why, reward = Critters.find(ccfg, data, ids[1])
 	assert(not ok and why == "already" and reward == 0, "never pays twice")
 	ok, why = Critters.find(ccfg, data, "Dragon")

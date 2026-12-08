@@ -13,8 +13,14 @@
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local CritterConfig = require(ReplicatedStorage.Shared.Config.CritterConfig)
-local WorldConfig = require(ReplicatedStorage.Shared.Config.WorldConfig)
+-- Studio caches require() in Edit mode, so read a fresh copy of each module
+-- (Rojo may have changed it since the last run)
+local function fresh(module)
+	return require(module:Clone())
+end
+
+local CritterConfig = fresh(ReplicatedStorage.Shared.Config.CritterConfig)
+local WorldConfig = fresh(ReplicatedStorage.Shared.Config.WorldConfig)
 
 -- Set ONLY to a list of world ids to rebuild just those worlds' critters and
 -- keep the rest where they are (D26: the Meadow's six stay put); nil

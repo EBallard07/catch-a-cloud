@@ -8,6 +8,7 @@ local GardenConfig = require("../src/shared/Config/GardenConfig")
 local CritterConfig = require("../src/shared/Config/CritterConfig")
 local CloudTypes = require("../src/shared/Config/CloudTypes")
 local WorldConfig = require("../src/shared/Config/WorldConfig")
+local Worlds = require("../src/shared/Worlds")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 
@@ -116,6 +117,50 @@ tests["Assets: a Sky World without a Spawn or portal is reported"] = function()
 	local problems = AssetContracts.checkSkyWorlds(world, SKY_IDS)
 	expectProblem(problems, "World/Worlds/CandySky is missing Spawn")
 	expectProblem(problems, "World/Portals/StarryNight is missing")
+end
+
+-- the D26 rules (PLAN.md section 21): budget, reach and slot position
+local function worldRules(): any
+	local centers = {}
+	for id, def in WorldConfig.Worlds do
+		if def.slot then
+			local x, z = Worlds.slotCenter(WorldConfig :: any, def.slot)
+			centers[id] = Vector3.new(x, WorldConfig.GroundY, z)
+		end
+	end
+	return { maxParts = WorldConfig.MaxWorldParts, reach = WorldConfig.Reach, centers = centers }
+end
+
+tests["Assets: every Sky World fits its budget, reach and ring slot (D26)"] = function()
+	local problems = AssetContracts.checkSkyWorlds(loadWorld(), SKY_IDS, worldRules())
+	assert(#problems == 0, table.concat(problems, "\n"))
+	-- and each has three small islands, a bounce cloud tagged Bounce, and bridges
+	local world = loadWorld()
+	for _, id in SKY_IDS do
+		local model = world.Worlds[id]
+		for n = 1, 3 do
+			assert(model:FindFirstChild("Isle_" .. n), id .. " has Isle_" .. n)
+		end
+		local pad = model:FindFirstChild("BounceCloud") and model.BounceCloud:FindFirstChild("Pad")
+		assert(pad and pad:HasTag("Bounce"), id .. " has a tagged bounce pad")
+		local h = pad:GetAttribute("BounceHeight")
+		assert(type(h) == "number" and h > 0 and h <= WorldConfig.BounceMaxHeight, id .. " bounce height")
+		assert(#model.Bridges:GetChildren() == 2, id .. " has two bridges")
+	end
+end
+
+tests["Assets: a world moved off its slot, or too big, is reported (D26)"] = function()
+	local world = loadWorld()
+	local id = SKY_IDS[1]
+	local top = world.Worlds[id].PrimaryPart -- the pivot follows the PrimaryPart (no PivotTo in Lune)
+	top.CFrame = top.CFrame + Vector3.new(50, 0, 0)
+	local rules = worldRules()
+	rules.maxParts = 10
+	rules.reach = 100
+	local problems = AssetContracts.checkSkyWorlds(world, SKY_IDS, rules)
+	expectProblem(problems, "World/Worlds/" .. id .. " pivot is at")
+	expectProblem(problems, "parts (most 10)")
+	expectProblem(problems, "studs from its centre (most 100)")
 end
 
 tests["Assets: every critter is placed and meets its contract (D25)"] = function()

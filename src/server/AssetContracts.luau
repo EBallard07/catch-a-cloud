@@ -234,7 +234,7 @@ local function checkBigWorld(problems, label: string, model, id: string, rules: 
 				+ math.abs(cf.UpVector.Z) * s.Y
 				+ math.abs(cf.LookVector.Z) * s.Z
 			) / 2
-			local out = math.sqrt((d.Position.X - pivot.X) ^ 2 + (d.Position.Z - pivot.Z) ^ 2)
+			local out = math.sqrt((cf.Position.X - pivot.X) ^ 2 + (cf.Position.Z - pivot.Z) ^ 2)
 				+ math.max(hx, hz)
 			far = math.max(far, out)
 		end

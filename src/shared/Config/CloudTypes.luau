@@ -109,7 +109,7 @@ local CloudTypes: { [string]: CloudType } = {
 		ringWindow = 0.17,
 		trackDifficulty = 1.25,
 		trackHitRadius = 0.1,
-		spawnCount = 2,
+		spawnCount = 3, -- with its partner, five roaming clouds per world (D26)
 		spawnBand = { 0.4, 0.8 },
 		fluff = 4,
 	},
@@ -148,7 +148,7 @@ local CloudTypes: { [string]: CloudType } = {
 		ringWindow = 0.13,
 		trackDifficulty = 1.6,
 		trackHitRadius = 0.09,
-		spawnCount = 2,
+		spawnCount = 3, -- with its partner, five roaming clouds per world (D26)
 		spawnBand = { 0.45, 0.85 },
 		fluff = 8,
 	},
