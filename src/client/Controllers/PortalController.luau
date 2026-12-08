@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
@@ -102,18 +103,17 @@ local function addGate(gate: Instance)
 		return
 	end
 	armed[gate] = true
-	local board = Instance.new("BillboardGui")
-	board.Name = "PortalSign"
-	board.Size = UDim2.fromOffset(220, 64)
-	board.StudsOffsetWorldSpace = Vector3.new(0, gate.Size.Y / 2 + 3, 0)
-	board.MaxDistance = 160
-	board.AlwaysOnTop = false
-	board.Adornee = gate
-	local text = label(board, "", 64, CREAM)
-	text.Size = UDim2.fromScale(1, 1)
-	text.TextStrokeTransparency = 0.3
-	text.TextStrokeColor3 = INK
-	board.Parent = gate
+	-- a readable pill above the arch that walls and trees never cut (D27 S2b)
+	local board = UiKit.nameTag(gate, "", {
+		name = "PortalSign",
+		width = 300,
+		height = 80,
+		-- high above the arch, so nothing covers it even where AlwaysOnTop can't draw
+		offset = Vector3.new(0, gate.Size.Y / 2 + 9, 0),
+		maxDistance = 240,
+		color = UiKit.Colors.Lilac,
+	})
+	local text = (board:FindFirstChild("Pill") :: Frame):FindFirstChild("Text") :: TextLabel
 	labels[gate] = text
 	drawLabel(gate)
 end

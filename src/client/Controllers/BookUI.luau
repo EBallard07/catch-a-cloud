@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
@@ -23,8 +24,6 @@ local CREAM = Color3.fromRGB(255, 250, 238)
 local INK = Color3.fromRGB(60, 64, 90)
 local GREY = Color3.fromRGB(225, 222, 214)
 local MUTED = Color3.fromRGB(150, 148, 160)
-
-local SUN = Color3.fromRGB(255, 226, 120)
 
 -- one page per world (D25): its cloud types, easiest first, in every column
 local PAGE_TYPES: { [string]: { string } } = {}
@@ -108,7 +107,7 @@ local function draw()
 	for worldId, tab in tabs do
 		local done = view ~= nil and type(view.bookPages) == "table" and view.bookPages[worldId] == true
 		tab.Text = WorldConfig.Worlds[worldId].displayName .. (if done then " ✓" else "")
-		tab.BackgroundColor3 = if worldId == page then SUN else GREY
+		UiKit.tintButton(tab, if worldId == page then UiKit.Colors.Sun else UiKit.Colors.Lilac)
 	end
 end
 
@@ -174,16 +173,8 @@ local function build()
 
 	local open = Instance.new("TextButton")
 	open.Name = "BookButton"
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -38, 1, -356) -- just above the Upgrades button
-	open.Size = UDim2.fromOffset(120, 44)
-	open.BackgroundColor3 = CREAM
-	open.Font = Enum.Font.FredokaOne
-	open.TextSize = 20
-	open.TextColor3 = INK
 	open.Text = "Cloud Book"
-	open.Parent = gui
-	round(open, 14)
+	HudController.addMenuButton(open, UiKit.Icons.Book, UiKit.Colors.Pink, 2) -- D27 S2b dock
 
 	panel = Instance.new("Frame")
 	panel.Name = "BookPanel"
@@ -212,6 +203,7 @@ local function build()
 	title = label(panel, "Cloud Book", INK)
 	title.Size = UDim2.new(1, 0, 0, 32)
 	title.LayoutOrder = 1
+	UiKit.skinPanel(panel, UiKit.Colors.Pink, title, UiKit.Icons.Book)
 
 	-- one tab per world page, three to a row (D26: six worlds make two rows)
 	local count = #WorldConfig.Order
@@ -220,12 +212,12 @@ local function build()
 	local tabRow = Instance.new("Frame")
 	tabRow.Name = "PageTabs"
 	tabRow.LayoutOrder = 2
-	tabRow.Size = UDim2.new(1, 0, 0, rows * 36 + (rows - 1) * 6)
+	tabRow.Size = UDim2.new(1, 0, 0, rows * 44 + (rows - 1) * 8)
 	tabRow.BackgroundTransparency = 1
 	tabRow.Parent = panel
 	local tabLayout = Instance.new("UIGridLayout")
-	tabLayout.CellPadding = UDim2.fromOffset(6, 6)
-	tabLayout.CellSize = UDim2.new(1 / columns, -6 * (columns - 1) / columns, 0, 36)
+	tabLayout.CellPadding = UDim2.fromOffset(6, 8)
+	tabLayout.CellSize = UDim2.new(1 / columns, -6 * (columns - 1) / columns, 0, 44) -- 44-point taps (D27)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
 	for i, worldId in WorldConfig.Order do
@@ -238,7 +230,7 @@ local function build()
 		tab.TextColor3 = INK
 		tab.Text = WorldConfig.Worlds[worldId].displayName
 		tab.Parent = tabRow
-		round(tab, 10)
+		UiKit.skinButton(tab, UiKit.Colors.Lilac)
 		local tabPad = Instance.new("UIPadding")
 		tabPad.PaddingTop = UDim.new(0, 6)
 		tabPad.PaddingBottom = UDim.new(0, 6)
@@ -269,12 +261,12 @@ local function build()
 	local close = Instance.new("TextButton")
 	close.LayoutOrder = 5
 	close.Size = UDim2.new(1, 0, 0, 40)
-	close.BackgroundTransparency = 1
 	close.Font = Enum.Font.FredokaOne
 	close.TextSize = 18
 	close.TextColor3 = INK
 	close.Text = "Close"
 	close.Parent = panel
+	UiKit.skinButton(close, UiKit.Colors.Pink)
 
 	open.Activated:Connect(function()
 		local show = not panel.Visible

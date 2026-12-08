@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
@@ -145,16 +146,8 @@ local function build()
 
 	local open = Instance.new("TextButton")
 	open.Name = "UpgradesButton"
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -38, 1, -304) -- centred above the 140 px Catch button, thumb-reachable
-	open.Size = UDim2.fromOffset(120, 44)
-	open.BackgroundColor3 = CREAM
-	open.Font = Enum.Font.FredokaOne
-	open.TextSize = 20
-	open.TextColor3 = INK
 	open.Text = "Upgrades"
-	open.Parent = gui
-	round(open, 14)
+	HudController.addMenuButton(open, UiKit.Icons.Upgrades, UiKit.Colors.Mint, 1) -- D27 S2b dock
 
 	panel = Instance.new("Frame")
 	panel.Name = "UpgradePanel"
@@ -182,6 +175,7 @@ local function build()
 
 	local title = text(panel, "Upgrades", 32)
 	title.LayoutOrder = 1
+	UiKit.skinPanel(panel, UiKit.Colors.Mint, title, UiKit.Icons.Upgrades)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 
 	rows = Instance.new("Frame")
@@ -198,12 +192,12 @@ local function build()
 	local close = Instance.new("TextButton")
 	close.LayoutOrder = 3
 	close.Size = UDim2.new(1, 0, 0, 40)
-	close.BackgroundTransparency = 1
 	close.Font = Enum.Font.FredokaOne
 	close.TextSize = 18
 	close.TextColor3 = INK
 	close.Text = "Close"
 	close.Parent = panel
+	UiKit.skinButton(close, UiKit.Colors.Pink)
 
 	open.Activated:Connect(function()
 		GardenController.closePanel() -- one panel at a time

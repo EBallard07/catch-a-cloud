@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Controllers = script.Parent
@@ -51,9 +52,11 @@ local function build()
 	round(bar, 15)
 	fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = STORM
+	UiKit.skinBar(bar, fill, STORM)
 	fill.Parent = bar
 	round(fill, 15)
+	UiKit.skinBar(bar, fill, STORM) -- shiny bar with a white outline (D27 S2b)
+	UiKit.stroke(bar, UiKit.Colors.White, 3)
 	label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
@@ -152,10 +155,10 @@ local function refresh()
 	fill.Size = UDim2.fromScale(progress / goal, 1)
 	if Workspace:GetAttribute("StormCleared") == true then
 		label.Text = "Storm cleared!"
-		fill.BackgroundColor3 = SUN
+		UiKit.skinBar(bar, fill, SUN)
 	else
 		label.Text = string.format("Cloud Storm  %d/%d  ·  %d:%02d", progress, goal, left // 60, left % 60)
-		fill.BackgroundColor3 = STORM
+		UiKit.skinBar(bar, fill, STORM)
 	end
 end
 

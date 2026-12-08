@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Garden = require(Shared:WaitForChild("Garden"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
@@ -105,29 +106,28 @@ function GardenService.render(player: Player)
 			badge.Parent = visual
 		end
 
-		local billboard = Instance.new("BillboardGui")
-		billboard.Size = UDim2.fromOffset(160, 34)
-		billboard.StudsOffset = Vector3.new(0, 3.2, 0)
-		billboard.MaxDistance = 60
-		billboard.Adornee = part
-		local text = Instance.new("TextLabel")
-		text.Size = UDim2.fromScale(1, 1)
-		text.BackgroundTransparency = 1
-		text.Font = Enum.Font.FredokaOne
-		text.TextScaled = true
-		text.TextColor3 = Color3.fromRGB(255, 250, 238)
-		text.TextStrokeTransparency = 0.4
-		text.Text = plotLabel({
-			unlocked = plot.unlocked,
-			seed = plot.seed,
-			growth = plot.growth,
-			cloudUid = plot.cloudUid,
-			cloudType = cloud and DataSchema.weatherOf(cloud.type), -- weather (D25)
-		})
-		text.Parent = billboard
+		-- a readable pill that the plant and fence never hide (D27 S2b)
+		local billboard = UiKit.nameTag(
+			part,
+			plotLabel({
+				unlocked = plot.unlocked,
+				seed = plot.seed,
+				growth = plot.growth,
+				cloudUid = plot.cloudUid,
+				cloudType = cloud and DataSchema.weatherOf(cloud.type), -- weather (D25)
+			}),
+			{
+				name = "PlotTag",
+				width = 170,
+				height = 38,
+				offset = Vector3.new(0, 3.4, 0),
+				maxDistance = 60,
+				color = UiKit.Colors.Mint,
+				parent = visual,
+			}
+		)
 		-- locked plots show no label (the prompt says "Locked"), which keeps the view clear
 		billboard.Enabled = plot.unlocked
-		billboard.Parent = visual
 		visual.Parent = part
 	end
 end

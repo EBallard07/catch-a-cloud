@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
@@ -75,6 +76,7 @@ local function makeRow(order: number): Frame
 	fill.BackgroundColor3 = GREEN
 	fill.Parent = track
 	round(fill, 7)
+	UiKit.skinBar(track, fill, UiKit.Colors.Mint) -- shiny bar (D27 S2b)
 	local count = text(track, "", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), INK)
 	count.Name = "Count"
 	count.ZIndex = 2
@@ -150,7 +152,8 @@ local function build()
 
 	local header = text(panel, "Sky Quests", UDim2.new(1, 0, 0, 22), UDim2.new(), INK)
 	header.LayoutOrder = 0
-	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.Size = UDim2.new(1, 0, 0, 30)
+	UiKit.skinPanel(panel, UiKit.Colors.Sun, header, UiKit.Icons.Quest) -- D27 S2b
 	for i = 1, cfg.ActiveCount do
 		rows[i] = makeRow(i)
 		rows[i].Visible = false

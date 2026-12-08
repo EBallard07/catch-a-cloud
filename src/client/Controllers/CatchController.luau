@@ -199,7 +199,9 @@ function CatchController.start()
 		if not busy then
 			local id, dist = nearestCloud()
 			-- few, short words for young readers (D21)
-			if id and dist <= CatchConfig.CatchRange then
+			local inReach = id ~= nil and dist <= CatchConfig.CatchRange
+			HudController.setCatchReady(inReach) -- the CATCH button breathes (D27 S2b)
+			if inReach then
 				HudController.setHint("Tap the cloud!")
 			elseif
 				not caughtOnce and (player:GetAttribute("World") or WorldConfig.Hub) == WorldConfig.Hub

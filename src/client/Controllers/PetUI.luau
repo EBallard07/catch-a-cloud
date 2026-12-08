@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Pets = require(Shared:WaitForChild("Pets"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
@@ -158,16 +159,8 @@ local function build()
 
 	local open = Instance.new("TextButton")
 	open.Name = "PetButton"
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -38, 1, -408) -- just above the Cloud Book button
-	open.Size = UDim2.fromOffset(120, 44)
-	open.BackgroundColor3 = CREAM
-	open.Font = Enum.Font.FredokaOne
-	open.TextSize = 20
-	open.TextColor3 = INK
 	open.Text = "Pet"
-	open.Parent = gui
-	round(open, 14)
+	HudController.addMenuButton(open, UiKit.Icons.Pet, UiKit.Colors.Peach, 3) -- D27 S2b dock
 
 	panel = Instance.new("Frame")
 	panel.Name = "PetPanel"
@@ -196,6 +189,7 @@ local function build()
 	local title = label(panel, "Cloud Pet", INK)
 	title.Size = UDim2.new(1, 0, 0, 32)
 	title.LayoutOrder = 1
+	UiKit.skinPanel(panel, UiKit.Colors.Peach, title, UiKit.Icons.Pet)
 	local hint = label(panel, "Pick a cloud you caught to float beside you. Just for fun!", MUTED)
 	hint.Size = UDim2.new(1, 0, 0, 34)
 	hint.TextWrapped = true
@@ -240,12 +234,12 @@ local function build()
 	local close = Instance.new("TextButton")
 	close.LayoutOrder = 6
 	close.Size = UDim2.new(1, 0, 0, 36)
-	close.BackgroundTransparency = 1
 	close.Font = Enum.Font.FredokaOne
 	close.TextSize = 18
 	close.TextColor3 = INK
 	close.Text = "Close"
 	close.Parent = panel
+	UiKit.skinButton(close, UiKit.Colors.Pink)
 
 	open.Activated:Connect(function()
 		local show = not panel.Visible

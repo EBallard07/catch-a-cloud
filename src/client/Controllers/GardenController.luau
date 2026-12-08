@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Garden = require(Shared:WaitForChild("Garden"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -130,6 +131,8 @@ local function addButton(text: string, enabled: boolean, onClick: () -> ())
 	b.LayoutOrder = #buttons:GetChildren() -- keep the order buttons were added in
 	b.Parent = buttons
 	round(b, 12)
+	-- chunky buttons; a greyed one stays flat so it reads as "not yet" (D27 S2b)
+	UiKit.skinButton(b, if enabled then UiKit.Colors.Sun else Color3.fromRGB(190, 188, 200))
 	if enabled then
 		b.Activated:Connect(onClick)
 	end
@@ -295,6 +298,7 @@ local function buildPanel()
 
 	title = newLabel("Title", 30, panel)
 	title.LayoutOrder = 1
+	UiKit.skinPanel(panel, UiKit.Colors.Mint, title)
 	status = newLabel("Status", 22, panel)
 	status.LayoutOrder = 2
 	status.TextColor3 = Color3.fromRGB(110, 112, 130)
@@ -321,6 +325,7 @@ local function buildPanel()
 	close.TextColor3 = INK
 	close.Text = "Close"
 	close.Parent = panel
+	UiKit.skinButton(close, UiKit.Colors.Pink)
 	close.Activated:Connect(closePanel)
 end
 
