@@ -5,7 +5,7 @@ local VariantConfig = require("../src/shared/Config/VariantConfig")
 local DataSchema = require("../src/shared/DataSchema")
 
 local cfg = VariantConfig :: any
-local ENTRIES = Variants.bookEntries(cfg, DataSchema.CLOUD_TYPES)
+local ENTRIES = Variants.bookEntries(cfg, { "Sunny", "Rainy", "Windy" }) -- the Meadow page
 
 local tests = {}
 

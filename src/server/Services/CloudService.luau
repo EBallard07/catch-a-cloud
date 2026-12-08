@@ -13,6 +13,8 @@ local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 
@@ -27,6 +29,7 @@ export type CloudRecord = {
 	params: CloudPath.PathParams,
 	model: Model,
 	isStarter: boolean,
+	world: string, -- the island it roams around (D25); catches need the player there too
 }
 
 local clouds: { [string]: CloudRecord } = {}
@@ -34,7 +37,7 @@ local folder: Folder
 local nextId = 0
 local rng = Random.new()
 
-local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean): CloudRecord?
+local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean, world: string): CloudRecord?
 	local def = CloudTypes[cloudType]
 	-- each cloud type is a Studio-built model (D12)
 	local model = Assets.clone("Clouds/" .. cloudType)
@@ -62,6 +65,7 @@ local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean):
 	model:SetAttribute("DriftRadius", driftRadius)
 	model:SetAttribute("DriftSpeed", def.driftSpeed)
 	model:SetAttribute("IsStarter", isStarter)
+	model:SetAttribute("World", world)
 	local x, y, z = CloudPath.position(params, home.X, home.Y, home.Z, 0)
 	model:PivotTo(CFrame.new(x, y, z))
 	model.Parent = folder
@@ -75,6 +79,7 @@ local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean):
 		params = params,
 		model = model,
 		isStarter = isStarter,
+		world = world,
 	}
 	clouds[id] = record
 	return record
@@ -158,28 +163,10 @@ function CloudService.init()
 	folder.Parent = Workspace
 end
 
-function CloudService.start()
-	local center = WorldService.IslandCenter
-	local radius = WorldService.IslandRadius
-
-	-- one easy starter cloud right in front of spawn (first catch within ~10 s)
-	local o = CatchConfig.StarterCloudOffset
-	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true)
-	-- and one in front of each home island's spawn pad, facing the shared island
-	for _, home in WorldService.getHomes() do
-		spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true)
-	end
-
-	-- roaming clouds: each type in its own distance band (Sunny close, Windy
-	-- furthest), spread evenly around the island
-	local enabled = {}
-	for id, def in CloudTypes do
-		if def.enabled then
-			table.insert(enabled, id)
-		end
-	end
-	table.sort(enabled)
-	for typeIndex, id in enabled do
+-- Roaming clouds around one world's island: each type in its own distance
+-- band (easy types close, hard types furthest), spread evenly around it.
+local function spawnRoaming(world: string, center: Vector3, radius: number)
+	for typeIndex, id in Worlds.cloudTypesIn(CloudTypes :: any, world) do
 		local def = CloudTypes[id]
 		local count = def.spawnCount
 		local offset = typeIndex * 2.39996 -- golden angle, so the types don't line up
@@ -188,7 +175,27 @@ function CloudService.start()
 			local dist = radius * rng:NextNumber(def.spawnBand[1], def.spawnBand[2])
 			local home = center
 				+ Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
-			spawnCloud(id, home, false)
+			spawnCloud(id, home, false, world)
+		end
+	end
+end
+
+function CloudService.start()
+	local hub = WorldConfig.Hub
+
+	-- one easy starter cloud right in front of spawn (first catch within ~10 s)
+	local o = CatchConfig.StarterCloudOffset
+	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true, hub)
+	-- and one in front of each home island's spawn pad, facing the shared island
+	for _, home in WorldService.getHomes() do
+		spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true, hub)
+	end
+
+	-- the hub's roaming clouds, then each placed Sky World's own (D25)
+	for _, world in WorldConfig.Order do
+		local center, radius = WorldService.islandOf(world)
+		if center and radius then
+			spawnRoaming(world, center, radius)
 		end
 	end
 

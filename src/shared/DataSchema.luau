@@ -12,7 +12,17 @@ local DataSchema = {}
 DataSchema.VERSION = 1
 DataSchema.PLOT_COUNT = 6
 DataSchema.STARTING_PLOTS = 3
-DataSchema.CLOUD_TYPES = { "Sunny", "Rainy", "Windy" }
+DataSchema.CLOUD_TYPES = { "Sunny", "Rainy", "Windy", "CottonCandy", "Bubblegum", "MoonCloud", "StarPuff" }
+-- the garden weather each cloud type brings (D25); must match CloudTypes, a test checks
+DataSchema.WEATHER = {
+	Sunny = "Sunny",
+	Rainy = "Rainy",
+	Windy = "Windy",
+	CottonCandy = "Sunny",
+	Bubblegum = "Rainy",
+	MoonCloud = "Windy",
+	StarPuff = "Sunny",
+} :: { [string]: string }
 DataSchema.VARIANTS = { "Golden", "Rainbow" } -- D23; a cloud with no variant is "Normal"
 
 local CLOUD_TYPE_SET = {}
@@ -40,6 +50,7 @@ export type Data = {
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
+	worlds: { [string]: boolean }, -- D25 Sky Worlds opened with Sunbeams (the hub is never stored)
 }
 
 export type Migration = (data: any) -> any
@@ -60,11 +71,23 @@ function DataSchema.template(): Data
 		plots = plots,
 		upgrades = { net = 0, plots = 0, growth = 0 },
 		lastSeen = 0,
-		stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
+		stats = {
+			catches = {
+				Sunny = 0,
+				Rainy = 0,
+				Windy = 0,
+				CottonCandy = 0,
+				Bubblegum = 0,
+				MoonCloud = 0,
+				StarPuff = 0,
+			},
+			harvests = 0,
+		},
 		purchases = {},
 		book = {},
 		quests = {},
 		questsDone = 0,
+		worlds = {},
 	}
 end
 
@@ -240,7 +263,20 @@ function DataSchema.validate(data: any): (boolean, string?)
 			return false, "bad_quests"
 		end
 	end
+	if type(data.worlds) ~= "table" then
+		return false, "bad_worlds"
+	end
+	for key, open in data.worlds do
+		if type(key) ~= "string" or #key > 32 or open ~= true then
+			return false, "bad_worlds"
+		end
+	end
 	return true, nil
+end
+
+-- The garden weather of a cloud type, or nil for an unknown type.
+function DataSchema.weatherOf(cloudType: any): string?
+	return if type(cloudType) == "string" then DataSchema.WEATHER[cloudType] else nil
 end
 
 -- Upgrades from version n to n + 1 live at index n. Each must return the new
@@ -335,7 +371,11 @@ end
 
 -- The trimmed copy sent to the client for display. Never read back.
 function DataSchema.view(data: Data): { [string]: any }
-	local byType = { Sunny = 0, Rainy = 0, Windy = 0 }
+	local byType = {}
+	for _, id in DataSchema.CLOUD_TYPES do
+		byType[id] = 0
+	end
+	-- free clouds by garden weather (D25: a Cotton Candy cloud counts as Sunny)
 	local free = { Sunny = 0, Rainy = 0, Windy = 0 }
 	local used = {}
 	local plots = {}
@@ -349,13 +389,14 @@ function DataSchema.view(data: Data): { [string]: any }
 			unlocked = plot.unlocked,
 			seed = plot.seed,
 			growth = plot.growth,
-			cloudType = if cloud then cloud.type else nil,
+			cloudType = if cloud then DataSchema.WEATHER[cloud.type] else nil, -- the weather (D25)
 		}
 	end
 	for uid, cloud in data.clouds do
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
-		if not used[uid] then
-			free[cloud.type] = (free[cloud.type] or 0) + 1
+		local weather = DataSchema.WEATHER[cloud.type]
+		if not used[uid] and weather then
+			free[weather] = (free[weather] or 0) + 1
 		end
 	end
 	return {
@@ -369,6 +410,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		upgrades = deepCopy(data.upgrades),
 		book = deepCopy(data.book),
 		quests = deepCopy(data.quests),
+		worlds = deepCopy(data.worlds),
 	}
 end
 

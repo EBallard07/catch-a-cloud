@@ -4,7 +4,11 @@
 -- home island to each player while they are in the server. Nothing here
 -- places art; moving an island in Edit mode moves it in the game.
 -- Falling off an island sends the player home without dying (D21).
+-- Sky Worlds (D25): more islands in Workspace/World/Worlds, reached through
+-- portals and opened with Sunbeams. The server keeps which world each player
+-- is in; only a checked portal trip changes it, and catches and falls use it.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +19,11 @@ local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local FallCheck = require(Shared:WaitForChild("FallCheck"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local WorldService = {}
 
@@ -29,7 +37,23 @@ export type Home = {
 	sign: TextLabel?,
 }
 
+export type SkyWorld = {
+	id: string,
+	center: Vector3, -- top surface centre
+	radius: number,
+	spawn: Vector3, -- where a trip or a fall puts the player
+	model: Model,
+}
+
+local cfg = WorldConfig :: any
+local HUB: string = WorldConfig.Hub
+
 local homes: { Home } = {}
+local skyWorlds: { [string]: SkyWorld } = {}
+local gates: { [string]: BasePart } = {} -- hub portals by world id, and "Home:<world>" in each world
+local current: { [Player]: string } = {}
+local lastTrip: { [Player]: number } = {}
+local travelling: { [Player]: number } = {} -- os.clock until which falls are ignored
 local owners: { [Player]: Home } = {}
 local assignedListeners: { (Player, Home) -> () } = {}
 local fellListeners: { (Player) -> () } = {}
@@ -110,6 +134,44 @@ local function fallReset(world: Instance): BasePart
 	return plane
 end
 
+-- A portal's Gate part, tagged so clients can find the ones streamed in.
+local function readGate(model: Instance?, portal: string, key: string)
+	local gate = model and model:FindFirstChild("Gate")
+	if not (gate and gate:IsA("BasePart")) then
+		return
+	end
+	gate:SetAttribute("Portal", portal)
+	CollectionService:AddTag(gate, "Portal")
+	gates[key] = gate
+end
+
+-- The Sky Worlds placed in World/Worlds and their portals (D25). A world
+-- whose model is missing or broken is skipped; its portal stays shut.
+local function readSkyWorlds(world: Instance)
+	local folder = world:FindFirstChild("Worlds")
+	for _, id in WorldConfig.Order do
+		if id ~= HUB then
+			local model = folder and folder:FindFirstChild(id)
+			local spawn = model and model:FindFirstChild("Spawn")
+			if model and model:IsA("Model") and model.PrimaryPart and spawn and spawn:IsA("BasePart") then
+				model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+				skyWorlds[id] = {
+					id = id,
+					center = model:GetPivot().Position,
+					radius = halfExtent(model.PrimaryPart, Vector3.xAxis),
+					spawn = spawn.Position + Vector3.new(0, 3, 0),
+					model = model,
+				}
+				readGate(model:FindFirstChild("PortalHome"), "Home", "Home:" .. id)
+				local portals = world:FindFirstChild("Portals")
+				readGate(portals and portals:FindFirstChild(id), id, id)
+			else
+				warn("[WorldService] World/Worlds/" .. id .. " is missing or has no PrimaryPart or Spawn")
+			end
+		end
+	end
+end
+
 function WorldService.init()
 	for _, problem in Assets.check() do
 		warn("[Assets] " .. problem)
@@ -158,6 +220,8 @@ function WorldService.init()
 		end
 	end
 
+	readSkyWorlds(world_)
+
 	-- falling no longer kills (D21): the plane, and a height check in start()
 	-- for falls fast enough to skip Touched, send the player home
 	local plane = fallReset(world_)
@@ -168,6 +232,34 @@ function WorldService.init()
 			WorldService.returnHome(player)
 		end
 	end)
+end
+
+-- The world the player is in now (the hub until a portal trip).
+function WorldService.worldOf(player: Player): string
+	return current[player] or HUB
+end
+
+-- A placed Sky World, or nil (also nil for the hub).
+function WorldService.getSkyWorld(id: string): SkyWorld?
+	return skyWorlds[id]
+end
+
+-- Centre and radius of a world's island (the shared island for the hub), or
+-- nil if that world isn't placed.
+function WorldService.islandOf(id: string): (Vector3?, number?)
+	if id == HUB then
+		return WorldService.IslandCenter, WorldService.IslandRadius
+	end
+	local sky = skyWorlds[id]
+	if sky then
+		return sky.center, sky.radius
+	end
+	return nil, nil
+end
+
+local function setWorld(player: Player, id: string)
+	current[player] = id
+	player:SetAttribute("World", id)
 end
 
 -- The player's home island, if they have one this session.
@@ -192,6 +284,15 @@ end
 -- Where a player stands after spawning or falling: their home pad facing the
 -- shared island, or the shared spawn facing the island centre if they have no home.
 local function homeCFrame(player: Player): CFrame
+	-- in a Sky World, a fall lands on that world's spawn, facing its centre (D25)
+	local sky = skyWorlds[WorldService.worldOf(player)]
+	if sky then
+		local flat = (sky.center - sky.spawn) * Vector3.new(1, 0, 1)
+		return CFrame.lookAt(
+			sky.spawn,
+			sky.spawn + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis)
+		)
+	end
 	local home = owners[player]
 	if home then
 		local at = home.spawn + Vector3.new(0, 3, 0)
@@ -224,6 +325,9 @@ function WorldService.returnHome(player: Player)
 	if not (character and humanoid and humanoid.Health > 0) then
 		return
 	end
+	if (travelling[player] or 0) > os.clock() then
+		return -- mid portal trip: the move itself may pass under the plane
+	end
 	if not fallLimiter:allow(player, os.clock()) then
 		return
 	end
@@ -231,6 +335,92 @@ function WorldService.returnHome(player: Player)
 		task.spawn(listener, player)
 	end
 	sendHome(player, character, true)
+end
+
+type TripResult = { ok: boolean, reason: string?, world: string?, price: number? }
+
+-- A portal trip (D25). The player must be in the world where the portal
+-- stands, close to its Gate, and the destination must be open.
+local function onUsePortal(player: Player, portal: any): TripResult
+	if type(portal) ~= "string" or #portal > 32 then
+		return { ok = false, reason = "bad_portal" }
+	end
+	local here = WorldService.worldOf(player)
+	local destination, why = Worlds.portalTarget(cfg, portal, here)
+	if not destination then
+		return { ok = false, reason = why }
+	end
+	local gate = gates[if portal == "Home" then "Home:" .. here else portal]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (gate and character and root and root:IsA("BasePart")) then
+		return { ok = false, reason = "no_portal" }
+	end
+	if (root.Position - gate.Position).Magnitude > WorldConfig.PortalRange then
+		return { ok = false, reason = "too_far" }
+	end
+	if destination ~= HUB and not skyWorlds[destination] then
+		return { ok = false, reason = "no_portal" }
+	end
+	local data = DataService.read(player)
+	if not data then
+		return { ok = false, reason = "not_ready" }
+	end
+	if not Worlds.isOpen(cfg, data, destination) then
+		return { ok = false, reason = "locked", world = destination, price = cfg.Worlds[destination].price }
+	end
+	local t = os.clock()
+	if t - (lastTrip[player] or -math.huge) < WorldConfig.TravelCooldown then
+		return { ok = false, reason = "cooldown" }
+	end
+	lastTrip[player] = t
+	travelling[player] = t + 3
+
+	setWorld(player, destination)
+	local target = homeCFrame(player)
+	-- load the far island around the arrival point before moving there
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		return { ok = false, reason = "respawned" }
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true) -- fade and cancel any open catch
+	Telemetry.event(player, "WorldTrip_" .. destination)
+	return { ok = true, world = destination }
+end
+
+-- Opens a Sky World for Sunbeams (D25), all in one save update.
+local function onUnlockWorld(player: Player, worldId: any): TripResult
+	if not DataService.isLoaded(player) then
+		return { ok = false, reason = "not_ready" }
+	end
+	local opened, reason, price = false, nil, nil
+	local written = DataService.update(player, function(data)
+		opened, reason, price = Worlds.unlock(cfg, data, worldId)
+	end)
+	if not written then
+		return { ok = false, reason = "not_ready" }
+	end
+	if not opened then
+		return { ok = false, reason = reason, price = price }
+	end
+	local data = DataService.read(player)
+	if data then
+		Telemetry.economy(
+			player,
+			"Sink",
+			"Sunbeams",
+			price or 0,
+			data.currency,
+			"Shop",
+			"World_" .. tostring(worldId)
+		)
+	end
+	return { ok = true, world = worldId }
 end
 
 local function assign(player: Player)
@@ -275,7 +465,9 @@ end
 function WorldService.start()
 	local function added(player: Player)
 		assign(player)
+		setWorld(player, HUB)
 		player.CharacterAdded:Connect(function(character)
+			setWorld(player, HUB) -- a new character always starts at home
 			sendHome(player, character, false)
 		end)
 		if player.Character then
@@ -289,7 +481,43 @@ function WorldService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		release(player)
 		fallLimiter:forget(player)
+		current[player] = nil
+		lastTrip[player] = nil
+		travelling[player] = nil
 	end)
+
+	-- Sky Worlds (D25): portal trips, unlocking, and saves cleaned of unknown worlds
+	local usePortal = Remotes.get("UsePortal") :: RemoteFunction
+	usePortal.OnServerInvoke = onUsePortal
+	local unlockWorld = Remotes.get("UnlockWorld") :: RemoteFunction
+	unlockWorld.OnServerInvoke = onUnlockWorld
+	local function cleanWorlds(player: Player)
+		DataService.update(player, function(data)
+			data.worlds = Worlds.clean(cfg, data.worlds)
+		end)
+	end
+	DataService.onLoaded(cleanWorlds)
+	-- Studio only: setting Workspace.TestSunbeams to a number gives every
+	-- loaded player that many Sunbeams once, to test world unlocks
+	if RunService:IsStudio() then
+		Workspace:GetAttributeChangedSignal("TestSunbeams"):Connect(function()
+			local amount = Workspace:GetAttribute("TestSunbeams")
+			if type(amount) ~= "number" or amount <= 0 then
+				return
+			end
+			Workspace:SetAttribute("TestSunbeams", nil)
+			for _, player in Players:GetPlayers() do
+				DataService.update(player, function(data)
+					data.currency += math.floor(amount)
+				end)
+			end
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		if DataService.isLoaded(player) then
+			cleanWorlds(player) -- loaded before this service started
+		end
+	end
 
 	-- height check: catches a fall fast enough to pass the plane between frames
 	local sinceCheck = 0

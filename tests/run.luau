@@ -18,6 +18,7 @@ local specs = {
 	require("./Variants.spec"),
 	require("./Quests.spec"),
 	require("./Activities.spec"),
+	require("./Worlds.spec"),
 }
 
 local passed, failed = 0, 0

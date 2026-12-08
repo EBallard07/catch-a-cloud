@@ -31,7 +31,9 @@ export type CatchReward = {
 	bookComplete: boolean,
 }
 
-local BOOK_ENTRIES = Variants.bookEntries(VariantConfig :: any, DataSchema.CLOUD_TYPES)
+-- the Meadow page only until the book gets one page per world (D25 slice A2)
+local MEADOW_TYPES = { "Sunny", "Rainy", "Windy" }
+local BOOK_ENTRIES = Variants.bookEntries(VariantConfig :: any, MEADOW_TYPES)
 
 -- When each cloud last paid each player fluff (os.clock time), this session only.
 local lastFluffAt: { [Player]: { [string]: number } } = {}
