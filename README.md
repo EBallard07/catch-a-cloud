@@ -1,4 +1,4 @@
-# Catch the Cloud
+# catch-a-cloud
 
 A cozy Roblox game where players catch friendly clouds with a net, bring them home,
 and let their weather grow a sky garden.
