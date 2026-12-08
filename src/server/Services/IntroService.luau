@@ -1,6 +1,6 @@
 --!strict
 -- The guided opening (D27 S4b, PLAN.md section 22). A new player gets a few
--- steps (catch, plant, catch two more, harvest), each paying a few Sunbeams;
+-- steps (catch, put it in a pen, catch two more, collect), each paying a few Sunbeams;
 -- Sky Quests wait until the intro is done. Pure rules in Intro.luau.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,7 +22,7 @@ function IntroService.active(player: Player): boolean
 	return data ~= nil and not Intro.isDone(data.intro)
 end
 
--- Something happened that an intro step may count: "catch", "plant" or "harvest".
+-- Something happened that an intro step may count: "catch", "pen", "collect" or "island".
 function IntroService.record(player: Player, event: string, amount: number?)
 	if not IntroService.active(player) then
 		return

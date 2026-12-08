@@ -35,7 +35,7 @@ local function eligibleFor(data: any): Quests.Eligible
 end
 
 -- Something happened that quests may count: "catch" (info has cloudType and
--- variant), "harvest", "plant" or "drop". Callers leave starter clouds out.
+-- variant), "collect" (Sunbeams from pens), "pen" or "drop". Callers leave starter clouds out.
 function QuestService.record(player: Player, event: string, info: Quests.Info?, amount: number?)
 	if not DataService.isLoaded(player) then
 		return

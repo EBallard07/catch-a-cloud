@@ -25,6 +25,8 @@ local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local IntroService = require(script.Parent:WaitForChild("IntroService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets")) :: any
 
 local PenService = {}
@@ -268,6 +270,8 @@ local function onCollect(player: Player, slot: any): Result
 	if paid > 0 then
 		local data = DataService.read(player)
 		Telemetry.economy(player, "Source", "Sunbeams", paid, data and data.currency or 0, "Gameplay", "Pen")
+		IntroService.record(player, "collect", 1) -- the guided opening (D31)
+		QuestService.record(player, "collect", nil, paid) -- "Collect %d Sunbeams from pens"
 		PenService.build(player)
 	end
 	return { ok = true, paid = paid }
@@ -302,6 +306,8 @@ local function onPlace(player: Player, slot: any, stack: any): Result
 	if ok then
 		PenService.build(player)
 		Telemetry.event(player, "PenPlaced")
+		IntroService.record(player, "pen", 1)
+		QuestService.record(player, "pen", nil, 1)
 	end
 	return { ok = ok, reason = reason, paid = paid }
 end

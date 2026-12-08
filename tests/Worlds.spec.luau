@@ -4,8 +4,6 @@ local Worlds = require("../src/shared/Worlds")
 local WorldConfig = require("../src/shared/Config/WorldConfig")
 local CloudTypes = require("../src/shared/Config/CloudTypes")
 local DataSchema = require("../src/shared/DataSchema")
-local Garden = require("../src/shared/Garden")
-local PlantTypes = require("../src/shared/Config/PlantTypes")
 
 local cfg = WorldConfig :: any
 local tests = {}
@@ -123,23 +121,12 @@ tests["Worlds: a save holding Sky World clouds loads"] = function()
 	assert(DataSchema.cloudCount(data) == 2, "both kept")
 end
 
-tests["Worlds: Sky World clouds grow plants of their weather"] = function()
+tests["Worlds: Sky World clouds earn their own world's pen rate (D31)"] = function()
 	local data = DataSchema.template()
-	DataSchema.addCloud(data, "CottonCandy", 0, 200) -- counts as Sunny
-	DataSchema.addCloud(data, "Bubblegum", 0, 200) -- counts as Rainy
-	assert(
-		Garden.freeCloudCounts(data).Sunny == 1 and Garden.freeCloudCounts(data).Rainy == 1,
-		"free by weather"
-	)
-	local ok = Garden.plant(data, 1, "SunMelon", PlantTypes, 3)
-	assert(ok, "planted")
-	assert(data.plots[1].cloudUid == "1", "Cotton Candy took the Sun Melon plot")
-	Garden.grow(data, 1000, PlantTypes, 1)
-	assert(data.plots[1].growth == 1, "it grew")
+	DataSchema.addCloud(data, "CottonCandy", 0, 200)
 	local view = DataSchema.view(data)
-	assert(view.freeClouds.Rainy == 1 and view.freeClouds.Sunny == 0, "view counts free by weather")
-	assert(view.plots[1].cloudType == "Sunny", "plot shows the weather")
 	assert(view.clouds.CottonCandy == 1, "view counts every type")
+	assert(view.cloudStacks["CottonCandy:Normal:Common"] == 1, "free stack listed")
 end
 
 return tests

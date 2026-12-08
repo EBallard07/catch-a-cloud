@@ -179,7 +179,7 @@ function AssetContracts.checkWorld(world, homeCount: number): { string }
 		if index > homeCount then
 			table.insert(
 				problems,
-				string.format("Home_%d exists but GardenConfig.HomeCount is %d", index, homeCount)
+				string.format("Home_%d exists but IslandConfig.HomeCount is %d", index, homeCount)
 			)
 		end
 	end
