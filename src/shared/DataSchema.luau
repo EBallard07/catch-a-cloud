@@ -207,7 +207,9 @@ DataSchema.deepCopy = deepCopy
 -- change the refund. Pure; returns Sunbeams, fluff.
 local FROZEN_PLOTS = { { 30, 10 }, { 90, 30 }, { 220, 70 } }
 local FROZEN_GROWTH = { { 40, 10 }, { 120, 35 }, { 300, 80 } }
-local FROZEN_SEED = 25 -- Sunbeams per plant still in the ground
+-- each plant still in the ground, at its old seed price (Codex review)
+local FROZEN_SEED: { [string]: number } = { SunMelon = 5, RainLily = 15, BreezeBerry = 30 }
+local FROZEN_SEED_OTHER = 25 -- a seed name this build no longer knows
 function DataSchema.gardenRefund(data: any): (number, number)
 	local sunbeams, fluff = 0, 0
 	local function tiers(list: { { number } }, level: any)
@@ -223,7 +225,7 @@ function DataSchema.gardenRefund(data: any): (number, number)
 	tiers(FROZEN_GROWTH, data.upgrades.growth)
 	for _, plot in data.plots do
 		if type(plot) == "table" and type(plot.seed) == "string" then
-			sunbeams += FROZEN_SEED
+			sunbeams += FROZEN_SEED[plot.seed] or FROZEN_SEED_OTHER
 		end
 	end
 	return sunbeams, fluff

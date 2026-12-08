@@ -17,6 +17,7 @@ local DEFINITIONS = {
 	Snatch = "RemoteFunction", -- client -> server: ("tow" | "pen", ownerUserId, towIndex | penSlot) -> { ok, reason? } (D31 S5)
 	TakeBack = "RemoteFunction", -- client -> server: (borrowerUserId) -> { ok, reason? } the owner grabs a borrowed cloud back
 	LockPens = "RemoteFunction", -- client -> server: () -> { ok, reason?, untilT?, readyAt? }
+	SnatchHold = "RemoteEvent", -- client -> server: ("tow" | "pen", ownerUserId, towIndex | penSlot) began holding a Snatch prompt; the server times the hold
 	SetSnatch = "RemoteFunction", -- client -> server: (on: boolean) -> { ok, on } the "Let others snatch" setting
 	SnatchFeed = "RemoteEvent", -- server -> one client: (kind, ...) loan news for the owner and the borrower
 	FuseClouds = "RemoteFunction", -- client -> server: ("Type:Variant:Tier") -> { ok, reason?, type?, variant?, tier? } three into the next tier (D31 S6)

@@ -22,12 +22,14 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local PenService = require(script.Parent:WaitForChild("PenService"))
 local TowService = require(script.Parent:WaitForChild("TowService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 
 local SnatchService = {}
 
 local cfg: any = SnatchConfig
 local st = Snatch.new()
 local limiter = RateLimiter.new(2, 4)
+local holds: { [Player]: Snatch.Hold } = {} -- when each player began holding a Snatch prompt
 
 type Result = { ok: boolean, reason: string?, untilT: number?, readyAt: number?, on: boolean? }
 
@@ -79,6 +81,10 @@ local function finish(ownerId: number, reason: string, leaving: Player?)
 	local owner = Players:GetPlayerByUserId(loan.owner)
 	local borrower = Players:GetPlayerByUserId(loan.borrower)
 	local entry = loan.entry
+	local ownerData = owner and DataService.read(owner)
+	if ownerData then
+		Loaned.clear(ownerData, loan.uid) -- home again: it can be placed or traded
+	end
 	local fromName = if owner then owner.DisplayName else "someone"
 	if borrower then
 		local earned = Snatch.earned(cfg, loan, PenService.rate(entry), t)
@@ -87,8 +93,8 @@ local function finish(ownerId: number, reason: string, leaving: Player?)
 			DataService.update(borrower, function(data)
 				local balance = Economy.addToBalance(data.currency, earned, EconomyConfig.MaxBalance)
 				if balance then
+					paid = balance - data.currency -- the balance clamps at the cap
 					data.currency = balance
-					paid = earned
 				end
 			end)
 		end
@@ -128,6 +134,11 @@ local function onSnatch(player: Player, kind: any, ownerId: any, key: any): Resu
 	end
 	if not limiter:allow(player, os.clock()) then
 		return { ok = false, reason = "cooldown" }
+	end
+	local hold = holds[player]
+	holds[player] = nil -- one hold, one try
+	if not Snatch.heldLongEnough(cfg, hold, kind, ownerId, key, os.clock()) then
+		return { ok = false, reason = "hold" } -- the prompt wasn't really held (Codex review)
 	end
 	local owner = if type(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
 	local ownerData = owner and DataService.read(owner)
@@ -172,6 +183,7 @@ local function onSnatch(player: Player, kind: any, ownerId: any, key: any): Resu
 		return { ok = false, reason = why }
 	end
 	local loan = Snatch.start(cfg, st, attempt, slot, entry, t)
+	Loaned.mark(ownerData, uid) -- still in the owner's save, but not theirs to move until home
 	if slot then
 		PenService.pause(owner, slot, {
 			by = player.DisplayName,
@@ -275,10 +287,9 @@ local function onSetSnatch(player: Player, on: any): Result
 	end
 	publish(player)
 	if not on then
-		-- opting out ends a loan at once, from either side (Codex review)
-		local loan = Snatch.loanOf(st, player.UserId)
-		if loan then
-			finish(loan.owner, "opt_out")
+		-- opting out ends every loan at once, from either side (Codex review)
+		for _, ownerId in Snatch.ownersOf(st, player.UserId) do
+			finish(ownerId, "opt_out")
 		end
 	end
 	return { ok = true, on = on }
@@ -294,7 +305,12 @@ function SnatchService.start()
 	(Remotes.get("Snatch") :: RemoteFunction).OnServerInvoke = onSnatch;
 	(Remotes.get("TakeBack") :: RemoteFunction).OnServerInvoke = onTakeBack;
 	(Remotes.get("LockPens") :: RemoteFunction).OnServerInvoke = onLock;
-	(Remotes.get("SetSnatch") :: RemoteFunction).OnServerInvoke = onSetSnatch
+	(Remotes.get("SetSnatch") :: RemoteFunction).OnServerInvoke = onSetSnatch;
+	(Remotes.get("SnatchHold") :: RemoteEvent).OnServerEvent:Connect(function(player, kind, ownerId, key)
+		if (kind == "tow" or kind == "pen") and type(ownerId) == "number" and type(key) == "number" then
+			holds[player] = { kind = kind, owner = ownerId, key = tostring(key), at = os.clock() }
+		end
+	end)
 	TowService.onBorrowedHome(onBorrowedHome)
 
 	DataService.onLoaded(function(player)
@@ -302,13 +318,13 @@ function SnatchService.start()
 	end)
 	-- a loan ends before either save closes, so nothing is paid twice or lost
 	DataService.onLeaving(function(player)
-		local loan = Snatch.loanOf(st, player.UserId)
-		if loan then
-			finish(loan.owner, "left", player)
+		for _, ownerId in Snatch.ownersOf(st, player.UserId) do
+			finish(ownerId, "left", player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
+		holds[player] = nil
 		st.locks[player.UserId] = nil
 	end)
 

@@ -41,6 +41,7 @@ local REASON_TEXT = {
 	given = "You already gave this island a Heart today!",
 	ready = "It's ready to pick! Only its owner can pick it.",
 	empty = "That pen is empty.",
+	borrowed = "That cloud is out on loan. Cheer it when it's home!",
 	self = "That's your own island!",
 	not_ready = "Loading your save, one moment...",
 }

@@ -91,7 +91,12 @@ end
 -- "too_many", "no_cloud", "on_plot", "in_pen", "pet" (the last cloud of the kind set as
 -- pet), "no_decor" (not enough unplaced), "no_item", "robux" (Robux items
 -- never move) or "outbox_full".
-function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, string?)
+function Transfer.checkOffer(
+	data: any,
+	offer: any,
+	cfg: Config,
+	away: { [string]: boolean }?
+): (boolean, string?)
 	if type(offer) ~= "table" or type(offer.clouds) ~= "table" then
 		return false, "bad_offer"
 	end
@@ -138,6 +143,9 @@ function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, stri
 		if inPen[uid] then
 			return false, "in_pen"
 		end
+		if away and away[uid] then
+			return false, "borrowed" -- out on loan (D31 S5): it can't leave until it's home
+		end
 		if data.pet and cloud.type .. ":" .. (cloud.variant or "Normal") == data.pet then
 			petLeft -= 1
 			if petLeft < 1 then
@@ -174,7 +182,7 @@ end
 -- Clients never see cloud uids, so they offer clouds by kind
 -- ("Sunny:Golden"). Turns kinds into uids of clouds not on a plot, lowest uid
 -- first. Returns nil and "no_cloud" if the save doesn't have enough.
-function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
+function Transfer.pickClouds(data: any, kinds: any, away: { [string]: boolean }?): ({ string }?, string?)
 	if type(kinds) ~= "table" or #kinds > Transfer.MAX_CLOUDS then
 		return nil, "too_many"
 	end
@@ -208,6 +216,7 @@ function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
 				not used[uid]
 				and not onPlot[uid]
 				and not inPen[uid]
+				and not (away and away[uid])
 				and Transfer.stackKey(c) == asStack(kind)
 			then
 				found = uid

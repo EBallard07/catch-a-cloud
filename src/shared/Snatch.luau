@@ -18,7 +18,13 @@ export type Config = {
 	LockSeconds: number,
 	LockCooldown: number,
 	SafeLevel: number,
+	TowHold: number,
+	PenHold: number,
+	HoldGrace: number,
 }
+
+-- When the client said it began holding a Snatch prompt (server clock).
+export type Hold = { kind: string, owner: number, key: string, at: number }
 
 export type Loan = {
 	owner: number,
@@ -132,6 +138,38 @@ function Snatch.start(cfg: Config, st: State, a: Attempt, slot: string?, entry: 
 end
 
 -- The loan a player is in, as owner or borrower, and which side they are.
+-- Did this player really hold the prompt for this cloud long enough? The
+-- prompt lives on the client, so the server times it from the client's
+-- "began holding" note to the Snatch call (Codex review).
+function Snatch.heldLongEnough(
+	cfg: Config,
+	hold: Hold?,
+	kind: any,
+	owner: any,
+	key: any,
+	clock: number
+): boolean
+	if not hold or hold.kind ~= kind or hold.owner ~= owner or hold.key ~= tostring(key) then
+		return false
+	end
+	local need = if kind == "tow" then cfg.TowHold else cfg.PenHold
+	return clock - hold.at >= need - cfg.HoldGrace
+end
+
+-- Every loan this player is part of, as owner ids (Snatch.finish keys): a
+-- player can lend one cloud and borrow another at once (Codex review).
+function Snatch.ownersOf(st: State, userId: number): { number }
+	local out = {}
+	if st.loans[userId] then
+		table.insert(out, userId)
+	end
+	local owner = st.byBorrower[userId]
+	if owner and st.loans[owner] then
+		table.insert(out, owner)
+	end
+	return out
+end
+
 function Snatch.loanOf(st: State, userId: number): (Loan?, string?)
 	local own = st.loans[userId]
 	if own then

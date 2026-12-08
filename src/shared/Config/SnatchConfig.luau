@@ -7,6 +7,7 @@
 local SnatchConfig = {
 	TowHold = 1.5, -- seconds to hold the Snatch prompt on a towed cloud
 	PenHold = 3, -- and on a cloud in a pen
+	HoldGrace = 0.3, -- seconds of network jitter the server forgives on a hold (Codex review)
 	TakeBackHold = 0.5, -- the owner taking a borrowed cloud back while it is towed
 	Range = 16, -- studs from the cloud (or its pad) a snatch or take back is accepted
 

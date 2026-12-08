@@ -29,6 +29,7 @@ local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets")) :: any
+local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 
 local PenService = {}
 
@@ -331,8 +332,12 @@ local function pay(data: any, amount: number): number
 	if balance == nil then
 		return 0
 	end
+	local paid = balance - data.currency -- what really fit: the balance clamps at the cap (Codex)
+	if paid <= 0 then
+		return 0 -- already at (or past) the cap: never lower a balance
+	end
 	data.currency = balance
-	return amount
+	return paid
 end
 
 local function guard(player: Player, slot: any): string?
@@ -361,16 +366,13 @@ local function onCollect(player: Player, slot: any): Result
 		if not pen then
 			return
 		end
+		local t = now() -- one clock read, so the pause and the collect agree (Codex)
 		if paused[player] and paused[player][key] then
-			pen.since = now() -- away: it earns nothing until it's back
+			pen.since = t -- away: it earns nothing until it's back
 		end
-		local before = pen.pending
-		local beforeSince = pen.since
-		local amount = Pens.collect(ctx, data, slot, now())
+		local amount = Pens.collect(ctx, data, slot, t)
 		paid = pay(data, amount)
-		if paid == 0 and amount > 0 then
-			pen.pending, pen.since = before, beforeSince
-		end
+		pen.pending += amount - paid -- whatever didn't fit stays in the pen
 	end)
 	if not written then
 		return { ok = false, reason = "not_ready" }
@@ -400,7 +402,7 @@ local function onPlace(player: Player, slot: any, stack: any): Result
 	end
 	local ok, reason, paid = false, nil :: string?, 0
 	local written = DataService.update(player, function(data)
-		local picked = Transfer.pickClouds(data, { stack })
+		local picked = Transfer.pickClouds(data, { stack }, Loaned.of(data))
 		if not picked then
 			reason = "no_cloud"
 			return

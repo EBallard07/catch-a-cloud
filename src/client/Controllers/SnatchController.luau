@@ -47,6 +47,7 @@ local REASONS = {
 	gone = "That cloud isn't there any more.",
 	visiting = "It's in their visitor pen. It'll float home soon!",
 	cooldown = "One moment...",
+	hold = "Keep holding to snatch it!",
 	always_safe = "New islands are always safe. No lock needed!",
 	not_ready = "Loading your save, one moment...",
 }
@@ -155,6 +156,13 @@ local function primaryOf(model: Instance): BasePart?
 	return nil
 end
 
+-- The server times every Snatch hold from this note (Codex review).
+local function holdBegan(kind: string, ownerId: number, key: any)
+	if type(key) == "number" then
+		(Remotes.get("SnatchHold") :: RemoteEvent):FireServer(kind, ownerId, key)
+	end
+end
+
 -- A cloud someone tows: Snatch it (theirs) or Take it back (yours, borrowed).
 local function trackTow(model: Instance)
 	if tracked[model] or not model:IsA("Model") then
@@ -182,6 +190,9 @@ local function trackTow(model: Instance)
 		end
 		local index = tonumber(string.match(model.Name, "_(%d+)$"))
 		local prompt = makePrompt(part, "Snatch", owner.DisplayName .. "'s cloud", SnatchConfig.TowHold)
+		prompt.PromptButtonHoldBegan:Connect(function()
+			holdBegan("tow", owner.UserId, index)
+		end)
 		prompt.Triggered:Connect(function()
 			local answer = invoke("Snatch", "tow", owner.UserId, index)
 			if answer and answer.ok then
@@ -204,6 +215,9 @@ local function trackPad(pad: BasePart)
 	local slot = pad:GetAttribute("Slot")
 	local prompt = makePrompt(pad, "Snatch", owner.DisplayName .. "'s pen", SnatchConfig.PenHold)
 	prompt.Enabled = false
+	prompt.PromptButtonHoldBegan:Connect(function()
+		holdBegan("pen", owner.UserId, slot)
+	end)
 	prompt.Triggered:Connect(function()
 		local answer = invoke("Snatch", "pen", owner.UserId, slot)
 		if answer and answer.ok then

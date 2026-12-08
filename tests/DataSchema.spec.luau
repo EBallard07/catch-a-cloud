@@ -174,11 +174,13 @@ tests["DataSchema: the garden refund pays once at frozen prices and keeps plots 
 	raw.fluff = 5
 	raw.upgrades.plots = 2 -- 30 + 90 Sunbeams, 10 + 30 fluff
 	raw.upgrades.growth = 1 -- 40 Sunbeams, 10 fluff
-	raw.plots[1].seed = "SunMelon" -- 25 Sunbeams
+	raw.plots[1].seed = "SunMelon" -- 5 Sunbeams, its old price
 	raw.plots[1].growth = 0.5
+	raw.plots[2].seed = "BreezeBerry" -- 30
+	raw.plots[3].seed = "Moonbloom" -- unknown: 25
 	raw.gardenRetired = nil :: any -- an old save without the flag
 	local data = assert(DataSchema.load(raw))
-	assert(data.currency == 100 + 30 + 90 + 40 + 25, "refund Sunbeams " .. data.currency)
+	assert(data.currency == 100 + 30 + 90 + 40 + 5 + 30 + 25, "refund Sunbeams " .. data.currency)
 	assert(data.fluff == 5 + 10 + 30 + 10, "refund fluff " .. data.fluff)
 	assert(data.gardenRetired == true and data.plots[1].seed == nil, "garden cleared")
 	assert(#data.plots == DataSchema.PLOT_COUNT, "plots stay saved for older builds")

@@ -203,6 +203,18 @@ tests["Transfer: receiving never loses a cloud to a full collection"] = function
 	assert(DataSchema.cloudCount(d) == CAP + 1, "received cloud was dropped")
 end
 
+tests["Transfer: a cloud out on loan can't be picked, offered or gifted (Codex review)"] = function()
+	local d = save()
+	local golden = uidOf(d, "Sunny", "Golden")
+	local away = { [golden] = true }
+	local ok, why = Transfer.checkOffer(d, offer(d), cfg, away)
+	assert(not ok and why == "borrowed", "offered a loaned cloud: " .. tostring(why))
+	assert(Transfer.checkOffer(d, offer(d), cfg, {}), "an empty set changes nothing")
+	local none, pickWhy = Transfer.pickClouds(d, { "Sunny:Golden" }, away)
+	assert(none == nil and pickWhy == "no_cloud", "picked a loaned cloud")
+	assert(Transfer.pickClouds(d, { "Sunny:Golden" }), "home again, it can be picked")
+end
+
 tests["Transfer: clouds offered by kind skip planted ones"] = function()
 	local d = save()
 	DataSchema.addCloud(d, "Sunny", NOW, CAP, nil)

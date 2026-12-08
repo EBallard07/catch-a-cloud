@@ -22,7 +22,7 @@ local ProfileStore =
 
 local DataService = {}
 
-type Session = { profile: any, active: boolean }
+type Session = { profile: any, active: boolean, left: boolean? }
 
 local sessions: { [Player]: Session } = {}
 local loadedListeners: { (Player, number) -> () } = {}
@@ -49,6 +49,20 @@ local function sendView(player: Player)
 	local session = activeSession(player)
 	if session then
 		dataChanged:FireClient(player, DataSchema.view(session.profile.Data))
+	end
+end
+
+-- Runs the onLeaving listeners once per session, whichever way it ends.
+local function runLeaving(player: Player, session: Session)
+	if session.left then
+		return
+	end
+	session.left = true
+	for _, listener in leavingListeners do
+		local ok, err = pcall(listener, player)
+		if not ok then
+			warn("[DataService] onLeaving listener failed: " .. tostring(err))
+		end
 	end
 end
 
@@ -95,6 +109,9 @@ local function onPlayerAdded(player: Player)
 		end
 	end)
 	profile.OnSessionEnd:Connect(function()
+		-- an outside end (another server took the save) skips PlayerRemoving's
+		-- settle, so settle here; a no-op if PlayerRemoving already did (Codex)
+		runLeaving(player, session)
 		session.active = false
 		if sessions[player] == session then
 			sessions[player] = nil
@@ -233,12 +250,7 @@ function DataService.start()
 		local session = sessions[player]
 		if session then
 			-- settle in-memory state (snatch loans, D31 S5) while the save is still writable
-			for _, listener in leavingListeners do
-				local ok, err = pcall(listener, player)
-				if not ok then
-					warn("[DataService] onLeaving listener failed: " .. tostring(err))
-				end
-			end
+			runLeaving(player, session)
 			session.profile:EndSession() -- OnSave stamps lastSeen, then ProfileStore saves
 		end
 	end)

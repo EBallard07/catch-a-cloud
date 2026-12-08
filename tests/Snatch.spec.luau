@@ -130,4 +130,29 @@ tests["Snatch: the opt-out setting saves and loads"] = function()
 	assert(DataSchema.view(loaded).settings.noSnatch == true, "the client sees it")
 end
 
+tests["Snatch: the server times the hold from the client's note (Codex review)"] = function()
+	local hold: any = { kind = "pen", owner = OWNER, key = "2", at = 100 }
+	assert(not Snatch.heldLongEnough(cfg, nil, "pen", OWNER, 2, 200), "no note, no snatch")
+	assert(not Snatch.heldLongEnough(cfg, hold, "pen", OWNER, 2, 100.5), "a tap is not a hold")
+	assert(
+		Snatch.heldLongEnough(cfg, hold, "pen", OWNER, 2, 100 + cfg.PenHold - cfg.HoldGrace),
+		"jitter forgiven"
+	)
+	assert(not Snatch.heldLongEnough(cfg, hold, "pen", OWNER, 3, 110), "another pen")
+	assert(not Snatch.heldLongEnough(cfg, hold, "tow", OWNER, 2, 110), "another kind")
+	assert(not Snatch.heldLongEnough(cfg, hold, "pen", ALEX, 2, 110), "another owner")
+	local tow: any = { kind = "tow", owner = OWNER, key = "1", at = 0 }
+	assert(Snatch.heldLongEnough(cfg, tow, "tow", OWNER, 1, cfg.TowHold), "a tow needs the shorter hold")
+end
+
+tests["Snatch: owners of every loan a player is in, both sides (Codex review)"] = function()
+	local st = Snatch.new()
+	Snatch.start(cfg, st, attempt({ owner = OWNER, borrower = SAM, uid = "7" }), nil, {}, T0)
+	Snatch.start(cfg, st, attempt({ owner = SAM, borrower = ALEX, uid = "9" }), nil, {}, T0)
+	local owners = Snatch.ownersOf(st, SAM)
+	table.sort(owners)
+	assert(#owners == 2 and owners[1] == OWNER and owners[2] == SAM, "both of Sam's loans")
+	assert(#Snatch.ownersOf(st, ALEX) == 1 and #Snatch.ownersOf(st, 99) == 0)
+end
+
 return tests

@@ -99,6 +99,9 @@ local function onWater(player: Player, ownerId: any, plotIndex: any): Result
 	if not owner then
 		return { ok = false, reason = why }
 	end
+	if PenService.isPaused(owner, tostring(plotIndex)) then
+		return { ok = false, reason = "borrowed" } -- away on loan: nothing to cheer (Codex)
+	end
 	local day = today()
 	local allowed, notWhy = Social.canWater(mine.social, day, player.UserId, ownerId, plotIndex, cfg)
 	if not allowed then
