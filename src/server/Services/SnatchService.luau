@@ -284,6 +284,12 @@ local function onSetSnatch(player: Player, on: any): Result
 	return { ok = true, on = on }
 end
 
+-- The player's cloud that is out on loan, if any (fusing skips it, D31 S6).
+function SnatchService.awayUid(player: Player): string?
+	local loan = st.loans[player.UserId]
+	return loan and loan.uid
+end
+
 function SnatchService.start()
 	(Remotes.get("Snatch") :: RemoteFunction).OnServerInvoke = onSnatch;
 	(Remotes.get("TakeBack") :: RemoteFunction).OnServerInvoke = onTakeBack;

@@ -19,6 +19,7 @@ local DEFINITIONS = {
 	LockPens = "RemoteFunction", -- client -> server: () -> { ok, reason?, untilT?, readyAt? }
 	SetSnatch = "RemoteFunction", -- client -> server: (on: boolean) -> { ok, on } the "Let others snatch" setting
 	SnatchFeed = "RemoteEvent", -- server -> one client: (kind, ...) loan news for the owner and the borrower
+	FuseClouds = "RemoteFunction", -- client -> server: ("Type:Variant:Tier") -> { ok, reason?, type?, variant?, tier? } three into the next tier (D31 S6)
 	ClearPen = "RemoteFunction", -- client -> server: (slot) -> { ok, reason, paid } (D31)
 	CollectPen = "RemoteFunction", -- client -> server: (slot) -> { ok, reason, paid } (D31)
 	AssignCloud = "RemoteFunction", -- client -> server: (plotIndex, assign: boolean) -> { ok, reason? }

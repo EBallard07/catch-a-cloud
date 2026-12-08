@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pens = require(Shared:WaitForChild("Pens"))
+local Fuse = require(Shared:WaitForChild("Fuse"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
@@ -23,6 +24,7 @@ local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
+local RevealUI = require(Controllers:WaitForChild("RevealUI"))
 
 local PenController = {}
 
@@ -46,6 +48,9 @@ local REASONS = {
 	cooldown = "One moment...",
 	not_ready = "Loading your save, one moment...",
 	borrowed = "That cloud is borrowed. It'll float home soon!",
+	not_enough = "You need 3 free clouds of the same kind to fuse.",
+	top = "Secret is the rarest tier. It can't fuse any higher!",
+	bad_stack = "That didn't work. Try again.",
 }
 
 local function clock(seconds: number): string
@@ -154,6 +159,31 @@ local function drawList()
 		b.Parent = list
 		local tierDef = (RarityConfig :: any).Tiers[row.tier]
 		UiKit.skinButton(b, (tierDef and tierDef.color) or C.Sky)
+		local nextTier = Rarity.next(RarityConfig :: any, row.tier)
+		if row.n >= Fuse.COUNT and nextTier then
+			-- three the same fuse into the next tier (D31 S6)
+			local pad = Instance.new("UIPadding")
+			pad.PaddingRight = UDim.new(0, 104)
+			pad.Parent = b
+			local fuse = Instance.new("TextButton")
+			fuse.Name = "Fuse"
+			fuse.AnchorPoint = Vector2.new(1, 0.5)
+			fuse.Position = UDim2.new(1, 100, 0.5, 0) -- in the padding on the right
+			fuse.Size = UDim2.fromOffset(92, 36)
+			fuse.Text = "Fuse 3"
+			fuse.Parent = b
+			UiKit.skinButton(fuse, C.Lilac)
+			fuse.Activated:Connect(function()
+				local answer = invoke("FuseClouds", row.stack)
+				if answer and answer.ok then
+					local name = describe(
+						string.format("%s:%s:%s", answer.type, answer.variant or "Normal", answer.tier)
+					)
+					closePanel()
+					RevealUI.show(name, answer.tier)
+				end
+			end)
+		end
 		b.Activated:Connect(function()
 			local answer = invoke("PlacePen", panelSlot, row.stack)
 			if answer and answer.ok then
