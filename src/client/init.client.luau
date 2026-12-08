@@ -34,6 +34,7 @@ local order = {
 	"DevUI",
 	"CodesUI",
 	"ShopUI",
+	"TradeUI",
 	"GlideController",
 }
 local loaded = {}

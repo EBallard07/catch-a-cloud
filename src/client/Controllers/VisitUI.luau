@@ -84,7 +84,7 @@ local function rowFor(other: Player, order: number)
 	local name = Instance.new("TextLabel")
 	name.BackgroundTransparency = 1
 	name.Position = UDim2.fromOffset(62, 6)
-	name.Size = UDim2.new(1, -170, 0, 26)
+	name.Size = UDim2.new(1, -300, 0, 26)
 	name.TextScaled = true
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.Text = other.DisplayName
@@ -93,7 +93,7 @@ local function rowFor(other: Player, order: number)
 	local info = Instance.new("TextLabel")
 	info.BackgroundTransparency = 1
 	info.Position = UDim2.fromOffset(62, 34)
-	info.Size = UDim2.new(1, -170, 0, 18)
+	info.Size = UDim2.new(1, -300, 0, 18)
 	info.TextScaled = true
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	info.Text = string.format(
@@ -107,11 +107,32 @@ local function rowFor(other: Player, order: number)
 	go.Name = "Visit"
 	go.AnchorPoint = Vector2.new(1, 0.5)
 	go.Position = UDim2.new(1, -6, 0.5, 0)
-	go.Size = UDim2.fromOffset(96, 44)
-	go.TextSize = 20
+	go.Size = UDim2.fromOffset(80, 44)
+	go.TextSize = 18
 	go.Text = "Visit"
 	go.Parent = row
 	UiKit.skinButton(go, C.Mint)
+	-- D28d: give a gift anywhere; trade in the plaza Trade Circle
+	for i, info in { { "Gift", C.Peach }, { "Trade", C.Sun } } do
+		local b = Instance.new("TextButton")
+		b.Name = info[1]
+		b.AnchorPoint = Vector2.new(1, 0.5)
+		b.Position = UDim2.new(1, -6 - 86 - (i - 1) * 76, 0.5, 0)
+		b.Size = UDim2.fromOffset(70, 44)
+		b.TextSize = 18
+		b.Text = info[1]
+		b.Parent = row
+		UiKit.skinButton(b, info[2] :: Color3)
+		b.Activated:Connect(function()
+			local TradeUI = require(Controllers:WaitForChild("TradeUI")) :: any
+			panel.Visible = false
+			if i == 1 then
+				TradeUI.openGift(other)
+			else
+				TradeUI.request(other)
+			end
+		end)
+	end
 	go.Activated:Connect(function()
 		if ask("VisitIsland", other.UserId) then
 			panel.Visible = false

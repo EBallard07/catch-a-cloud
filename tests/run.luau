@@ -33,6 +33,7 @@ local specs = {
 	require("./DevTools.spec"),
 	require("./Codes.spec"),
 	require("./Collectables.spec"),
+	require("./Transfer.spec"),
 }
 
 local passed, failed = 0, 0

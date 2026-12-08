@@ -41,6 +41,10 @@ local DEFINITIONS = {
 	RedeemCode = "RemoteFunction", -- client -> server: (typed) -> { ok, reason?, reward? } limited-time codes (D28b)
 	BuyItem = "RemoteFunction", -- client -> server: (itemId) -> { ok, reason? } shop collectables for Sunbeams (D28c)
 	EquipItem = "RemoteFunction", -- client -> server: (itemId | { unequip = slot }) -> { ok, reason? } (D28c)
+	GiftSend = "RemoteFunction", -- client -> server: (targetUserId, offer) -> { ok, reason? } (D28d)
+	GiftAnswer = "RemoteFunction", -- client -> server: (giftId, accept) -> { ok, reason? } (D28d)
+	TradeAction = "RemoteFunction", -- client -> server: (action, arg) -> { ok, reason? } plaza trades (D28d)
+	TradeEvent = "RemoteEvent", -- server -> client: (kind, payload) gift offers, trade state, arrivals (D28d)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 

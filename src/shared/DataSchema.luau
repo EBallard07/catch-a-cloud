@@ -11,6 +11,7 @@ local Intro = if script then require(script.Parent.Intro) else require("./Intro"
 local Social = if script then require(script.Parent.Social) else require("./Social")
 local Codes = if script then require(script.Parent.Codes) else require("./Codes")
 local Collectables = if script then require(script.Parent.Collectables) else require("./Collectables")
+local Transfer = if script then require(script.Parent.Transfer) else require("./Transfer")
 local Island = if script then require(script.Parent.Island) else require("./Island")
 local IslandConfig = if script
 	then require(script.Parent.Config.IslandConfig)
@@ -21,6 +22,7 @@ local DecorConfig = if script
 local CollectableConfig = if script
 	then require(script.Parent.Config.CollectableConfig)
 	else require("./Config/CollectableConfig")
+local DataConfig = if script then require(script.Parent.Config.DataConfig) else require("./Config/DataConfig")
 
 local DataSchema = {}
 
@@ -112,6 +114,8 @@ export type Data = {
 	social: Social.State, -- D27 S6 today's waters and Hearts given to other islands
 	codes: { [string]: boolean }, -- D28b limited-time codes already redeemed (normalized)
 	shop: Collectables.Shop, -- D28c owned and worn collectables, granted Robux receipts
+	outbox: { [string]: Transfer.Entry }, -- D28d gifts and trades on their way out (see Transfer.luau)
+	received: { string }, -- D28d transfer ids already received, newest 200
 }
 
 export type Migration = (data: any) -> any
@@ -164,6 +168,8 @@ function DataSchema.template(): Data
 		social = Social.template(),
 		codes = {},
 		shop = Collectables.template(),
+		outbox = {},
+		received = {},
 	}
 end
 
@@ -302,6 +308,20 @@ local function repair(data: any)
 	data.social = Social.clean(data.social) -- D27 S6
 	data.codes = Codes.clean(data.codes) -- D28b
 	data.shop = Collectables.clean(data.shop, CollectableConfig) -- D28c
+	-- D28d: a broken outbox entry gives its items back, never drops them
+	local outbox, orphans = Transfer.cleanOutbox(data.outbox, DataSchema.transferConfig())
+	data.outbox = outbox
+	data.received = Transfer.cleanReceived(data.received)
+	for _, bundle in orphans do
+		Transfer.add(
+			data,
+			bundle,
+			DataSchema.transferConfig(),
+			DataSchema.addCloud,
+			os.time(),
+			DataConfig.CollectionCap
+		)
+	end
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -477,6 +497,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 	then
 		return false, "bad_shop"
 	end
+	if type(data.outbox) ~= "table" or type(data.received) ~= "table" then
+		return false, "bad_transfer"
+	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
 			return false, "bad_tips"
@@ -601,6 +624,22 @@ function DataSchema.addCloud(
 	data.nextCloudUid += 1
 	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant }
 	return uid
+end
+
+-- What Transfer.luau needs from config (D28d).
+local transferCfg: any = nil
+function DataSchema.transferConfig(): Transfer.Config
+	if not transferCfg then
+		transferCfg = {
+			decorItems = DecorConfig.Items,
+			decorMax = DecorConfig.MaxOwned,
+			items = (CollectableConfig :: any).Items,
+			itemMax = CollectableConfig.MaxOwned,
+			cloudTypes = CLOUD_TYPE_SET,
+			variants = VARIANT_SET,
+		}
+	end
+	return transferCfg
 end
 
 -- The trimmed copy sent to the client for display. Never read back.
