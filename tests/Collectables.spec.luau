@@ -32,7 +32,13 @@ tests["Shop: every item is well formed and its effects stay a small edge"] = fun
 	for id, item in cfg.Items do
 		assert(item.id == id, id .. " id mismatch")
 		assert(table.find(cfg.Kinds, item.kind), id .. " bad kind")
-		assert(item.sunbeams or item.robuxProduct, id .. " has no price")
+		assert(item.sunbeams or item.robuxProduct or item.stormOnly, id .. " has no price")
+		if item.stormOnly then
+			assert(
+				not item.sunbeams and not item.robuxProduct and not item.effect,
+				id .. ": storm prizes are free looks"
+			)
+		end
 		assert(not (item.sunbeams and item.robuxProduct), id .. " sold both ways")
 		if item.robuxProduct then
 			assert(item.kind == "Cosmetic" and not item.effect, id .. ": Robux items are looks only")
@@ -66,6 +72,8 @@ tests["Shop: buying pays the price once and refuses when short"] = function()
 	assert(not ok and why == "fluff")
 	ok, why = buy(rich(), "SunCrown")
 	assert(not ok and why == "robux", "a Robux item was sold for Sunbeams")
+	ok, why = buy(rich(), "StormAura")
+	assert(not ok and why == "not_sold", "a storm prize was sold")
 	ok, why = Collectables.canBuy(rich(), { id = "JumpCoil" }, cfg, 0, CAP)
 	assert(not ok and why == "unknown", "a fake item table was accepted")
 end

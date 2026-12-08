@@ -7,15 +7,15 @@ local Activities = {}
 export type StormConfig = {
 	EverySeconds: number,
 	Jitter: number,
-	GoalBase: number,
-	GoalPerPlayer: number,
-	GoalMax: number,
+	HPPerPlayer: number,
+	HPMin: number,
+	HPMax: number,
 }
 
--- Team catches needed to clear a storm with `players` in the server.
-function Activities.stormGoal(cfg: StormConfig, players: number): number
+-- The Storm King's HP: HPPerPlayer per player, clamped to HPMin..HPMax (D28e).
+function Activities.stormHP(cfg: any, players: number): number
 	local n = math.max(1, math.floor(players))
-	return math.min(cfg.GoalMax, cfg.GoalBase + cfg.GoalPerPlayer * n)
+	return math.clamp(cfg.HPPerPlayer * n, cfg.HPMin, cfg.HPMax)
 end
 
 -- Seconds until the next storm. `roll` is a random number in [0, 1).

@@ -144,7 +144,7 @@ local function choices(): { { key: string, label: string, have: number, group: s
 	end
 	for id, n in view.owned or {} do
 		local item = (CollectableConfig :: any).Items[id]
-		if item and item.sunbeams and item.kind ~= "Pet" then
+		if item and not item.robuxProduct and item.kind ~= "Pet" then
 			table.insert(list, { key = id, label = item.displayName, have = n, group = "items" })
 		end
 	end

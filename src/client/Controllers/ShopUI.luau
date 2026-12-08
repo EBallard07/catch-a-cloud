@@ -72,6 +72,9 @@ local function priceText(item: any): string
 		end
 		return t
 	end
+	if item.stormOnly then
+		return "Storm prize"
+	end
 	return if (item.robuxProduct or 0) > 0 then "Robux" else "Soon"
 end
 
@@ -107,7 +110,7 @@ local function draw()
 			local have = (owned[item.id] or 0) > 0
 			row.wear.Visible = have
 			row.wear.Text = if equipped[item.slot] == item.id then "Take off" else "Wear"
-			row.buy.Visible = not have or item.robuxProduct == nil
+			row.buy.Visible = not have or (item.robuxProduct == nil and not item.stormOnly)
 		end
 	end
 	for kind, tab in tabs do
@@ -119,6 +122,10 @@ local function draw()
 end
 
 local function buy(item: any)
+	if item.stormOnly then
+		HudController.showFeedback("Win it by driving off the Storm King at the plaza!", C.Lilac)
+		return
+	end
 	if not item.sunbeams then
 		if (item.robuxProduct or 0) > 0 then
 			MarketplaceService:PromptProductPurchase(player, item.robuxProduct)

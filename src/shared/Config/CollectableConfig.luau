@@ -24,6 +24,7 @@ export type Item = {
 	effect: Effect?,
 	cloud: { type: string, variant: string? }?, -- Pet items
 	robuxProduct: number?, -- Robux-only cosmetics
+	stormOnly: boolean?, -- won from the Storm King only, never sold (D28e)
 	color: { number }?, -- stand-in colour (0..255 RGB) until Codex's model exists
 }
 
@@ -133,6 +134,16 @@ local CollectableConfig = {
 			order = 3,
 			sunbeams = 600,
 			color = { 250, 250, 255 },
+		},
+		StormAura = {
+			id = "StormAura",
+			kind = "Cosmetic",
+			slot = "aura",
+			displayName = "Storm Aura",
+			icon = "⛈️",
+			order = 5,
+			stormOnly = true,
+			color = { 150, 170, 255 },
 		},
 		SunCrown = {
 			id = "SunCrown",

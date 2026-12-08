@@ -131,7 +131,7 @@ local function grant(
 	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
 	if not cloud.isStarter then
 		QuestService.record(player, "catch", { cloudType = cloud.cloudType, variant = challenge.variant }, 1)
-		StormService.recordCatch(cloud)
+		StormService.recordCatch(cloud, player)
 	end
 	return {
 		success = true,

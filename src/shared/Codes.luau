@@ -163,7 +163,7 @@ function Codes.audit(list: { Code }, decorItems: { [string]: any }, items: { [st
 			local item = items and items[id]
 			if not item then
 				table.insert(problems, "code " .. tostring(key) .. " gives unknown item " .. id)
-			elseif not item.sunbeams and item.kind ~= "Pet" then
+			elseif item.robuxProduct then
 				table.insert(problems, "code " .. tostring(key) .. " gives Robux item " .. id)
 			elseif count > 0 then
 				gives = true

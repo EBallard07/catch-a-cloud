@@ -30,7 +30,7 @@ function Collectables.template(): Shop
 end
 
 -- May this save buy `item` with Sunbeams now? Returns true, or false and why:
--- "unknown", "robux" (sold for Robux only), "max" (owns the most it can),
+-- "unknown", "not_sold" (a storm prize), "robux" (sold for Robux only), "max" (owns the most it can),
 -- "full" (pet, but the cloud collection is full), "sunbeams" or "fluff".
 function Collectables.canBuy(
 	data: any,
@@ -41,6 +41,9 @@ function Collectables.canBuy(
 ): (boolean, string?)
 	if type(item) ~= "table" or cfg.Items[item.id] ~= item then
 		return false, "unknown"
+	end
+	if item.stormOnly then
+		return false, "not_sold"
 	end
 	if not item.sunbeams then
 		return false, "robux"

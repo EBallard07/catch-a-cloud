@@ -51,7 +51,7 @@ end
 -- Gives a code's collectable reward (never a Robux-only one).
 local function grantItem(d: any, id: string, count: number)
 	local item = (CollectableConfig :: any).Items[id]
-	if item and (item.sunbeams or item.kind == "Pet") then
+	if item and not item.robuxProduct then
 		Collectables.grant(
 			d,
 			item,

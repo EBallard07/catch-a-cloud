@@ -34,6 +34,7 @@ export type CloudRecord = {
 	world: string, -- the island it roams around (D25); catches need the player there too
 	expiresAt: number, -- server time it drifts somewhere new (D27); math.huge for starters
 	moving: boolean, -- a move is already scheduled (after a catch or its lifetime)
+	isStorm: boolean?, -- a Storm King cloud (D28e): poofs for good, never moves elsewhere
 }
 
 local clouds: { [string]: CloudRecord } = {}
@@ -133,6 +134,9 @@ local function moveLater(record: CloudRecord, delay: number)
 		end
 		clouds[record.id] = nil
 		record.model:Destroy() -- clients see it leave and play a puff
+		if record.isStorm then
+			return -- StormService brings storm clouds back itself
+		end
 		task.wait(rng:NextNumber(roam.respawnDelay[1], roam.respawnDelay[2]))
 		local home = randomHome(record.cloudType, record.world, record.home)
 		if home then
@@ -161,6 +165,34 @@ local function runLifetimes()
 			if not record.moving and (force or t >= record.expiresAt) then
 				moveLater(record, 0)
 			end
+		end
+	end
+end
+
+-- A storm cloud circling the Storm King (D28e) at `home` in `world`, gone by
+-- server time `untilTime`. Returns nil if the cloud model is missing.
+function CloudService.spawnStorm(
+	cloudType: string,
+	home: Vector3,
+	world: string,
+	untilTime: number
+): CloudRecord?
+	local record = spawnCloud(cloudType, home, false, world)
+	if record then
+		record.isStorm = true
+		record.expiresAt = untilTime
+		record.model:SetAttribute("IsStorm", true)
+		record.model:SetAttribute("Variant", nil)
+	end
+	return record
+end
+
+-- Removes every storm cloud now (the storm is over).
+function CloudService.clearStorm()
+	for id, record in clouds do
+		if record.isStorm then
+			clouds[id] = nil
+			record.model:Destroy()
 		end
 	end
 end
@@ -207,7 +239,11 @@ local function runVariants()
 				setVariant(record, nil, 0)
 				variant = nil
 			end
-			table.insert(candidates, { id = record.id, isStarter = record.isStarter, variant = variant })
+			-- storm clouds (D28e) stay plain, like starters
+			table.insert(
+				candidates,
+				{ id = record.id, isStarter = record.isStarter or record.isStorm == true, variant = variant }
+			)
 		end
 		for _, id in order do
 			local def = VariantConfig.Variants[id]
