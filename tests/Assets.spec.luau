@@ -11,6 +11,7 @@ local WorldConfig = require("../src/shared/Config/WorldConfig")
 local Worlds = require("../src/shared/Worlds")
 local DecorConfig = require("../src/shared/Config/DecorConfig")
 local CollectableConfig = require("../src/shared/Config/CollectableConfig")
+local PlayConfig = require("../src/shared/Config/PlayConfig")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 
@@ -249,7 +250,7 @@ local OPTIONAL_IDS = (function()
 			table.insert(hats, id)
 		end
 	end
-	return { pets = CLOUD_IDS, decor = decor, hats = hats }
+	return { pets = CLOUD_IDS, decor = decor, hats = hats, play = (PlayConfig :: any).Pieces }
 end)()
 local DECOR_WIDTH = (DecorConfig :: any).MaxModelWidth
 
@@ -288,6 +289,7 @@ local function fullOptionalShelf(): any
 	dummy("Sunny", Vector3.new(2.5, 2.5, 2.5), "centre", folder("Pets", templates))
 	dummy("Lamp", Vector3.new(2, 5, 2), "bottom", folder("Decor", templates))
 	dummy("CloudHat", Vector3.new(2, 2, 2), "bottom", folder("Collectables", templates))
+	dummy("JellyCube", Vector3.new(7, 5, 7), "bottom", folder("Play", templates))
 	return templates
 end
 
@@ -342,6 +344,12 @@ tests["Assets: a broken optional model is reported (D29)"] = function()
 			t.Collectables.CloudHat.PrimaryPart.PivotOffset = CFrame.new()
 		end),
 		"Collectables/CloudHat pivot is"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Play.JellyCube.Name = "JelyCube"
+		end),
+		"Play/JelyCube is not a known id"
 	)
 	expectProblem(
 		problems(function(t)

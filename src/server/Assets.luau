@@ -21,6 +21,7 @@ local CritterConfig = require(Config:WaitForChild("CritterConfig"))
 local CloudTypes = require(Config:WaitForChild("CloudTypes"))
 local DecorConfig = require(Config:WaitForChild("DecorConfig"))
 local CollectableConfig = require(Config:WaitForChild("CollectableConfig"))
+local PlayConfig = require(Config:WaitForChild("PlayConfig"))
 local Worlds = require(Config.Parent:WaitForChild("Worlds"))
 
 local Assets = {}
@@ -62,7 +63,7 @@ function Assets.optionalIds(): AssetContracts.OptionalIds
 			table.insert(hats, id)
 		end
 	end
-	return { pets = Assets.cloudIds(), decor = decor, hats = hats }
+	return { pets = Assets.cloudIds(), decor = decor, hats = hats, play = (PlayConfig :: any).Pieces }
 end
 
 local function shelf(): Instance?

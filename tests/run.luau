@@ -6,6 +6,7 @@
 local specs = {
 	require("./Rng.spec"),
 	require("./StormFace.spec"),
+	require("./Play.spec"),
 	require("./StickerImages.spec"),
 	require("./CloudPath.spec"),
 	require("./CatchMath.spec"),

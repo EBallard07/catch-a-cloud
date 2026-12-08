@@ -45,6 +45,7 @@ local DEFINITIONS = {
 	GiftAnswer = "RemoteFunction", -- client -> server: (giftId, accept) -> { ok, reason? } (D28d)
 	TradeAction = "RemoteFunction", -- client -> server: (action, arg) -> { ok, reason? } plaza trades (D28d)
 	TradeEvent = "RemoteEvent", -- server -> client: (kind, payload) gift offers, trade state, arrivals (D28d)
+	BubbleRide = "RemoteEvent", -- client -> server: (riding) "I boarded / left the Bubble Bay bubble" (D30)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 

@@ -333,7 +333,7 @@ AssetContracts.optional = {
 }
 AssetContracts.clientKinds = { "Nimbus", "Pets" }
 
-export type OptionalIds = { pets: { string }, decor: { string }, hats: { string } }
+export type OptionalIds = { pets: { string }, decor: { string }, hats: { string }, play: { string }? }
 
 -- widest span of the model's parts along its pivot's X and Z (studs)
 local function footprint(model): number
@@ -390,6 +390,7 @@ function AssetContracts.checkOptional(templates, ids: OptionalIds, decorMaxWidth
 	end
 	checkFolder(problems, templates, "Pets", ids.pets, "centre")
 	checkFolder(problems, templates, "Decor", ids.decor, "bottom")
+	checkFolder(problems, templates, "Play", ids.play or {}, "bottom")
 	local decor = templates:FindFirstChild("Decor")
 	for _, child in if decor then decor:GetChildren() else {} do
 		if child.ClassName == "Model" and child.PrimaryPart then

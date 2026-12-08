@@ -1350,3 +1350,37 @@ Checks: `AssetContracts.checkOptional(templates)` checks each optional template 
 ### Test
 Lune tests for the client copy and optional checks; Studio playtest with a dummy template in each
 slot (made in Play only, never saved) to see it used, then without to see the stand-in.
+
+## 25. D30 Three playable islands (Codex handoff `catch-a-cloud-play-islands-2026-12-08.md`; Master 2026-12-08: "read the last handoff file from codex and start implementation")
+
+Free, repeatable play on the quieter islands: no currency, inventory or save fields.
+
+### Placement (relative to each island's pivot, the top-surface centre; walked in Studio 2026-12-08)
+Raycast scan of flat ground at least 22 studs from Spawn, PortalHome, bounce pads and critters.
+- Candy Sky: jelly staircase from (-20, 0, 20) toward -X; wafer above the far end. Spawn (67,0,22).
+- Starry Night: star pads at (-30,0,0), (0,0,-25), (30,0,0). Spawn (-67,0,22).
+- Bubble Bay: dock at (-60,0,-40); ride loop radius 22 round (-60,0,-40), 12 studs up, entirely
+  over the island top so any pop lands on solid ground; 3 lily pads under the loop. Spawn (0,0,70).
+Offsets live in `PlayConfig`, so a moved or rebuilt island keeps its activities.
+
+### How it works
+- `PlayService` (server) builds each island's props into `Workspace/PlayAreas/<WorldId>` at start
+  (Codex's `Templates/Play/<Piece>` if present, else stand-ins), and writes world-space attributes.
+- Candy Sky: jelly cubes are "Bounce" pads with `Jelly`, `Note` and `Aim`. `BounceController`
+  aims the launch at the next cube or the wafer (`Play.aim`, ballistic), squashes the cube and
+  plays its note (`SoundController.playNote`, a fixed pitch). Muted audio changes nothing else.
+- Starry Night: `StarTrailController` (client only): progress per player; a right step lights a
+  beam to the next pad, which twinkles; a wrong step keeps progress and pulses the expected pad;
+  the third step sends a cloud bunny (the Bunny sticker on a billboard) hopping across the moon,
+  then resets. `Play.starStep` is pure and tested.
+- Bubble Bay: `BubbleRideController`: prompt on the dock; the client owns its character, so it
+  drives the root along `Play.ridePoint` (Heartbeat, PlatformStand) for one loop, then lands at the
+  dock. A big Pop button (touch) plus E / Space / ButtonA pops: the rider hops to the nearest lily
+  pad (`Play.aim`). Ends on death, respawn, a portal trip (root far from the path) or leaving.
+  Server `BubbleRide` remote sets a player attribute (rate limited, near the dock only) so every
+  client draws the rider's bubble; cleared on respawn and leave.
+
+### Test
+Lune: `Play.aim` lands on its target, `starStep` order rules, ride path loops and returns, nearest
+pad. Studio: each activity started, finished and repeated twice; two clients if Studio allows;
+cloud catches, old bounce pads and return portals rechecked. Phone viewport where frames draw.
