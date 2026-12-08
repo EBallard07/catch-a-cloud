@@ -39,6 +39,11 @@ Transfer.ROOM = 40 -- receiving may go this far past the collection cap, so noth
 -- A refund gives everything back even past a cap (the sender may have filled
 -- the freed space meanwhile); saves keep up to this much past an item cap.
 Transfer.REFUND_ROOM = Transfer.MAX_OUTBOX * Transfer.MAX_EACH
+-- Clouds: catching and receiving stop at cap + ROOM, and a trade only moves
+-- clouds between the collection and the outbox (at most MAX_OUTBOX entries of
+-- MAX_CLOUDS), so collection + outbox never passes cap + REFUND_CLOUDS and a
+-- refund up to that ceiling always fits whole (Codex S9 review: no math.huge).
+Transfer.REFUND_CLOUDS = Transfer.ROOM + Transfer.MAX_OUTBOX * Transfer.MAX_CLOUDS
 
 function Transfer.emptyOffer(): Offer
 	return { clouds = {}, decor = {}, items = {} }
@@ -271,7 +276,7 @@ function Transfer.add(
 	cap: number,
 	refund: boolean?
 )
-	local cloudCap = if refund then math.huge else cap + Transfer.ROOM
+	local cloudCap = if refund then cap + Transfer.REFUND_CLOUDS else cap + Transfer.ROOM
 	local room = if refund then Transfer.REFUND_ROOM else 0
 	for _, c in b.clouds do
 		addCloud(data, c.type, now, cloudCap, c.variant)

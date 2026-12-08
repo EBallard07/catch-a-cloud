@@ -265,6 +265,21 @@ tests["Refund: an aborted trade gives everything back even if the space was fill
 		loaded.shop.owned.CloudHat == 102 and loaded.island.items.Lamp == 104,
 		"a reload trimmed the refund"
 	)
+	-- clouds have a finite ceiling that still fits every pending refund
+	assert(Transfer.REFUND_CLOUDS == Transfer.ROOM + Transfer.MAX_OUTBOX * Transfer.MAX_CLOUDS)
+	local full = save()
+	while DataSchema.addCloud(full, "Sunny", NOW, CAP + Transfer.ROOM, nil) do
+	end
+	assert(DataSchema.cloudCount(full) == CAP + Transfer.ROOM, "receiving went past cap + ROOM")
+	local back = { clouds = {}, decor = {}, items = {} }
+	for _ = 1, Transfer.MAX_OUTBOX * Transfer.MAX_CLOUDS do
+		table.insert(back.clouds, { type = "Rainy" })
+	end
+	Transfer.add(full, back :: any, cfg, DataSchema.addCloud, NOW, CAP, true)
+	assert(
+		DataSchema.cloudCount(full) == CAP + Transfer.REFUND_CLOUDS,
+		"the largest possible refund was trimmed"
+	)
 	-- and getting more never takes any away
 	assert(Transfer.capAdd(102, 1, 99) == 102, "capAdd took items away")
 	assert(Transfer.capAdd(50, 70, 99) == 99)
