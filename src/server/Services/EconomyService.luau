@@ -30,6 +30,7 @@ export type CatchReward = {
 	granted: boolean,
 	fluff: number,
 	addedToCollection: boolean,
+	uid: string?, -- the new cloud's uid, for the tow home (D31 S4)
 	bookBonus: number, -- Sunbeams from a new Cloud Book entry (D23)
 	newEntry: boolean,
 	bookComplete: boolean, -- this catch finished its world's page
@@ -101,14 +102,10 @@ function EconomyService.rewardCatch(
 		end
 
 		if not full then
-			reward.addedToCollection = DataSchema.addCloud(
-				data,
-				cloud.cloudType,
-				os.time(),
-				DataConfig.CollectionCap,
-				variant,
-				tier
-			) ~= nil
+			local uid =
+				DataSchema.addCloud(data, cloud.cloudType, os.time(), DataConfig.CollectionCap, variant, tier)
+			reward.addedToCollection = uid ~= nil
+			reward.uid = uid
 		end
 		-- Cloud Book (D23): count the catch; a new entry pays Sunbeams once
 		local key = Variants.bookKey(cloud.cloudType, variant)
@@ -140,6 +137,7 @@ function EconomyService.rewardCatch(
 	if not ok then
 		reward.fluff = 0
 		reward.addedToCollection = false
+		reward.uid = nil
 		reward.bookBonus = 0
 		reward.newEntry = false
 		reward.bookComplete = false

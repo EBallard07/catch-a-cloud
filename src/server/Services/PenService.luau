@@ -15,6 +15,7 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Tow = require(Shared:WaitForChild("Tow"))
 local Transfer = require(Shared:WaitForChild("Transfer"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
@@ -84,7 +85,10 @@ local function standInCloud(colour: Color3): Model
 	return m
 end
 
-local function cloudModel(entry: any): Model
+-- The cloud model for a save entry, `size` studs across (Codex art or a
+-- stand-in). Anchored; TowService unanchors and welds it to tow it.
+function PenService.cloudModel(entry: any, size: number?): Model
+	local want = size or CLOUD_SIZE
 	local def = (CloudTypes :: any)[entry.type]
 	local model = Assets.clone("Clouds/" .. entry.type) :: Model?
 	if model then
@@ -100,12 +104,15 @@ local function cloudModel(entry: any): Model
 		local _, size = model:GetBoundingBox()
 		local widest = math.max(size.X, size.Y, size.Z)
 		if widest > 0 then
-			model:ScaleTo(model:GetScale() * CLOUD_SIZE / widest)
+			model:ScaleTo(model:GetScale() * want / widest)
 		end
 		return model
 	end
 	local variant = entry.variant and (VariantConfig :: any).Variants[entry.variant]
-	return standInCloud((variant and variant.color) or (def and def.color) or Color3.fromRGB(250, 250, 255))
+	local m =
+		standInCloud((variant and variant.color) or (def and def.color) or Color3.fromRGB(250, 250, 255))
+	m:ScaleTo(want / CLOUD_SIZE)
+	return m
 end
 
 -- Draws pen `slot` on `home` from the save: the pad, its glow, the cloud.
@@ -171,7 +178,7 @@ local function drawPen(home: any, folder: Folder, slot: number, data: any, open:
 		pad:SetAttribute("Since", state.since)
 		pad:SetAttribute("Hold", Pens.rate(ctx, entry) * PenConfig.HoldSeconds)
 		pad:SetAttribute("Stack", Transfer.stackKey(entry))
-		local cloud = cloudModel(entry)
+		local cloud = PenService.cloudModel(entry)
 		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
 		local glow = Instance.new("Highlight")
 		glow.FillTransparency = 1
@@ -310,6 +317,30 @@ local function onPlace(player: Player, slot: any, stack: any): Result
 		QuestService.record(player, "pen", nil, 1)
 	end
 	return { ok = ok, reason = reason, paid = paid }
+end
+
+-- Docks towed clouds when their owner arrives home (TowService, D31 S4): each
+-- goes into the first empty open pen, in the order caught. Returns
+-- { uid = slot } and how many found no pen. `list` is not changed.
+function PenService.dock(player: Player, list: { string }): ({ [string]: string }, number)
+	local docked: { [string]: string }, left = {}, #list
+	local written = DataService.update(player, function(data)
+		docked, left = Tow.dock(ctx, data, table.clone(list), now())
+	end)
+	if not written then
+		return {}, #list
+	end
+	local n = 0
+	for _ in docked do
+		n += 1
+	end
+	if n > 0 then
+		PenService.build(player)
+		Telemetry.event(player, "PenDocked")
+		IntroService.record(player, "pen", n)
+		QuestService.record(player, "pen", nil, n)
+	end
+	return docked, left
 end
 
 local function onClear(player: Player, slot: any): Result

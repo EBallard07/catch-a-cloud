@@ -12,7 +12,7 @@ export type State = { step: number, progress: number }
 -- Short words for young readers. `event` is what counts toward the step.
 Intro.STEPS = {
 	{ id = "catch", event = "catch", goal = 1, reward = 10, text = "Catch a cloud!" },
-	{ id = "pen", event = "pen", goal = 1, reward = 10, text = "Put it in a pen!" },
+	{ id = "pen", event = "pen", goal = 1, reward = 10, text = "Take it home to a pen!" },
 	-- the pen earns on its own, so collecting early finishes this step too (D31)
 	{
 		id = "more",

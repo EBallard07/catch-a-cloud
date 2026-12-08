@@ -26,6 +26,7 @@ local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local StormService = require(script.Parent:WaitForChild("StormService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local TowService = require(script.Parent:WaitForChild("TowService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
 local CatchService = {}
@@ -128,6 +129,12 @@ local function grant(
 	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant, challenge.tier)
 	-- a caught roaming cloud poofs and comes back somewhere else (D27)
 	CloudService.caught(cloud)
+	-- the new cloud floats behind you until you reach your island (D31 S4)
+	TowService.begin(
+		player,
+		reward.uid,
+		{ cloudType = cloud.cloudType, variant = challenge.variant, tier = challenge.tier }
+	)
 	-- every catch, starters too, counts toward the guided opening (D27 S4b);
 	-- the garden it used to grow is retired (D31)
 	IntroService.record(player, "catch", 1)

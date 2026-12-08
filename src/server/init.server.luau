@@ -21,6 +21,7 @@ local order = {
 	"DropService",
 	"CatchService",
 	"PenService", -- D31: pens replace the garden
+	"TowService", -- D31 S4: caught clouds float home and dock in a pen
 	"UpgradeService",
 	"PetService",
 	"CritterService",

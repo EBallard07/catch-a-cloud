@@ -13,6 +13,7 @@ local DEFINITIONS = {
 	CatchFeed = "RemoteEvent", -- server -> clients: someone caught a cloud (for effects)
 	DataChanged = "RemoteEvent", -- server -> one client: trimmed view of their save, display only
 	PlacePen = "RemoteFunction", -- client -> server: (slot, "Type:Variant:Tier") -> { ok, reason, paid } (D31)
+	TowFeed = "RemoteEvent", -- server -> one client: ("start", type, variant, tier, count) | ("waiting", type, variant, tier) | ("dock", { slot }, left) | ("count", n) tow it home (D31 S4)
 	ClearPen = "RemoteFunction", -- client -> server: (slot) -> { ok, reason, paid } (D31)
 	CollectPen = "RemoteFunction", -- client -> server: (slot) -> { ok, reason, paid } (D31)
 	AssignCloud = "RemoteFunction", -- client -> server: (plotIndex, assign: boolean) -> { ok, reason? }

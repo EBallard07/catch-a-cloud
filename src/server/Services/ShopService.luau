@@ -120,6 +120,22 @@ local function lookFor(item: any, root: BasePart, head: BasePart?): Instance?
 	return nil
 end
 
+-- Towing an Epic or better cloud home slows you a little (TowService, D31 S4).
+local function towFactor(player: Player): number
+	local f = player:GetAttribute("TowSpeed")
+	return if type(f) == "number" and f > 0 and f <= 1 then f else 1
+end
+
+-- Sets only the walk speed (worn items x tow), without redrawing the looks.
+function ShopService.applySpeed(player: Player)
+	local data = DataService.read(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if data and humanoid then
+		humanoid.WalkSpeed = Collectables.effects(data, cfg).walkSpeed * towFactor(player)
+	end
+end
+
 -- Puts the save's worn items on the character: speed, jump, glide and looks.
 function ShopService.apply(player: Player)
 	local data = DataService.read(player)
@@ -131,7 +147,7 @@ function ShopService.apply(player: Player)
 	player:SetAttribute("GlideFall", fx.glideFall)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.WalkSpeed = fx.walkSpeed
+		humanoid.WalkSpeed = fx.walkSpeed * towFactor(player)
 		if humanoid.UseJumpPower then
 			-- jump height grows with the square of jump power
 			humanoid.JumpPower = StarterPlayer.CharacterJumpPower * math.sqrt(1 + fx.jumpBoost)
