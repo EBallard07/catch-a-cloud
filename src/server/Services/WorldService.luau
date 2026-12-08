@@ -383,6 +383,10 @@ local function onUsePortal(player: Player, portal: any): TripResult
 		player:RequestStreamAroundAsync(target.Position, 5)
 	end)
 	if player.Character ~= character then
+		-- respawned (or died) while the island loaded: a new character always
+		-- starts at home in the hub, so the server's world must say so too
+		setWorld(player, HUB)
+		travelling[player] = nil
 		return { ok = false, reason = "respawned" }
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
