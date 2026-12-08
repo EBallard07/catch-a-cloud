@@ -1020,6 +1020,36 @@ Starter clouds stay put. A challenge keeps a snapshot of its cloud's record, so 
 when the cloud moves still finishes against the path they saw; a cloud with a variant keeps it until
 it moves. Cloud count per world is unchanged.
 
+**S2b UI overhaul (Emile, mid-build: "improve the UI as well so it is not as plain and boring").**
+Today every panel is a flat cream box with dark text, buttons are plain rectangles, and nothing
+moves. Ciel's calls, built as one shared kit so every later slice uses it:
+- New client module `src/client/UiKit.luau`: a candy-sky palette (sky blue to lilac gradients,
+  sunshine yellow, bubblegum pink, mint), panels with a soft gradient, a thick white outline and a
+  coloured header ribbon with an icon; chunky 3D buttons (darker bottom edge, press-down squash,
+  hover grow, a tap sound once S3 lands); pill counters with an icon bubble; progress bars with a
+  shine stripe; pop-in and pop-out tweens (scale + fade, 0.18 s, no flashing).
+- Icons are emoji in round coloured bubbles (built-in text, no uploads): sun for Sunbeams, cloud
+  for fluff, book, paw for pets, sticker star, up-arrow for upgrades, house for the island, gift,
+  handshake for trades.
+- HUD redo: wallet becomes two pill counters at the top left that bounce and count up when they
+  change; Sky Quests become a compact card with icons and a ribbon; the right-hand buttons fold
+  into one round Menu button that fans out icon buttons; the CATCH button gets a cloud icon, a
+  gentle idle pulse when a cloud is in range, and a ring that fills while the catch runs; feedback
+  lines become toasts that slide in with an icon.
+- Restyle every existing window (Cloud Book, Upgrades, Pets, Stickers, world unlock card, storm
+  bar) to the kit. Phone check: every tap target at least 44 points (fixes the 27-point tabs and
+  Close buttons from the open list).
+- *Readable names (Emile: "names are also hard to read and get blocked").* Every floating label
+  (portal world names and prices, home island signs, plot labels, critter badges, float text)
+  goes through one `UiKit.nameTag`: a rounded pill with a dark translucent backing, a bold
+  outlined font, size kept readable by distance (a fixed pixel size with a max distance),
+  `AlwaysOnTop` so walls, trees and arches never cut it, and `LightInfluence = 0` so night worlds
+  don't dim it. Portal tags sit above the arch top, not inside it; tags fade out past 160 studs so
+  the sky isn't cluttered.
+- Files: UiKit (new), HudController, QuestUI, BookUI, UpgradeUI, PetUI, StickerUI, PortalController
+  (unlock card and name tags), GardenService (plot labels), CritterController (badges), EffectsController, StormController (bar), CatchController (toasts). Pure layout maths stays testable
+  in `src/shared/UiMath.luau` (+spec: count-up steps, fan-out positions, 44-point minimum).
+
 **S3 Soul, part 1: the catch and sound.** The Track panel shows the real cloud (a ViewportFrame
 clone of its model, face included) wobbling on the same CatchMath path, and the net is a drawn
 hoop. While netted the cloud squishes and its eyes widen; on success it spins into the net with a

@@ -37,6 +37,10 @@ local PILLAR_HEIGHT = 160
 local CREAM = Color3.fromRGB(255, 250, 238)
 
 local tracked: { [string]: Tracked } = {}
+-- D27: clouds move, so effects listen for a cloud leaving and arriving nearby
+local leftListeners: { (Vector3, string?) -> () } = {}
+local arrivedListeners: { (Vector3, string?) -> () } = {}
+local NEARBY = 150 -- studs; further away a removal may just be streaming, so no puff
 local follower: Model? = nil
 local player = Players.LocalPlayer
 
@@ -176,6 +180,17 @@ local function track(model: Instance)
 	local t = tracked[id]
 	addSparkles(model)
 	applyVariant(t)
+	-- a cloud that just appeared nearby (a move, D27) gets a little sparkle
+	if Workspace:GetServerTimeNow() - spawnTime < 3 then
+		local here = CloudVisualController.positionOf(id)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if here and root and root:IsA("BasePart") and (here - root.Position).Magnitude < NEARBY then
+			local cloudType = model:GetAttribute("CloudType")
+			for _, listener in arrivedListeners do
+				task.spawn(listener, here, if type(cloudType) == "string" then cloudType else nil)
+			end
+		end
+	end
 	model:GetAttributeChangedSignal("Variant"):Connect(function()
 		if tracked[id] == t then
 			applyVariant(t)
@@ -242,6 +257,17 @@ function CloudVisualController.onCaught(id: string, hideSeconds: number)
 	follower = copy
 end
 
+-- Calls `listener(position, cloudType)` when a visible cloud near the player
+-- poofs away (it moved, D27).
+function CloudVisualController.onLeft(listener: (Vector3, string?) -> ())
+	table.insert(leftListeners, listener)
+end
+
+-- Calls `listener(position, cloudType)` when a cloud appears near the player.
+function CloudVisualController.onArrived(listener: (Vector3, string?) -> ())
+	table.insert(arrivedListeners, listener)
+end
+
 function CloudVisualController.start()
 	local folder = Workspace:WaitForChild("Clouds")
 	folder.ChildAdded:Connect(track)
@@ -251,6 +277,17 @@ function CloudVisualController.start()
 	folder.ChildRemoved:Connect(function(child)
 		local id = child:GetAttribute("CloudId")
 		local t = if type(id) == "string" then tracked[id] else nil
+		-- a visible cloud leaving close by moved (D27): puff where it was
+		if t and type(id) == "string" and CloudVisualController.isVisible(id) then
+			local here = CloudVisualController.positionOf(id)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if here and root and root:IsA("BasePart") and (here - root.Position).Magnitude < NEARBY then
+				local cloudType = child:GetAttribute("CloudType")
+				for _, listener in leftListeners do
+					task.spawn(listener, here, if type(cloudType) == "string" then cloudType else nil)
+				end
+			end
+		end
 		if t and t.pillar then
 			t.pillar:Destroy()
 		end

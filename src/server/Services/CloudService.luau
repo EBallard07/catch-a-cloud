@@ -5,10 +5,12 @@
 -- streaming positions, and clients animate it locally from the same data.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
+local CloudSpots = require(Shared:WaitForChild("CloudSpots"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
@@ -30,12 +32,15 @@ export type CloudRecord = {
 	model: Model,
 	isStarter: boolean,
 	world: string, -- the island it roams around (D25); catches need the player there too
+	expiresAt: number, -- server time it drifts somewhere new (D27); math.huge for starters
+	moving: boolean, -- a move is already scheduled (after a catch or its lifetime)
 }
 
 local clouds: { [string]: CloudRecord } = {}
 local folder: Folder
-local nextId = 0
+local nextId = 0 -- ids are never reused, so a moved cloud is a new record (D27)
 local rng = Random.new()
+local roam = CatchConfig.Roaming
 
 local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean, world: string): CloudRecord?
 	local def = CloudTypes[cloudType]
@@ -80,9 +85,84 @@ local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean, 
 		model = model,
 		isStarter = isStarter,
 		world = world,
+		expiresAt = if isStarter
+			then math.huge
+			else spawnTime + CloudSpots.lifetime(roam.lifetime, rng:NextNumber()),
+		moving = false,
 	}
 	clouds[id] = record
 	return record
+end
+
+-- A random home point for a new roaming cloud of `cloudType` in `world` (D27),
+-- clear of other clouds and of spawns and portals.
+local function randomHome(cloudType: string, world: string, leaving: Vector3?): Vector3?
+	local spots = WorldService.spotsOf(world)
+	if #spots == 0 then
+		return nil
+	end
+	local taken = {}
+	for _, other in clouds do
+		if other.world == world then
+			table.insert(taken, { x = other.home.X, z = other.home.Z })
+		end
+	end
+	local avoid = WorldService.arrivalZones(world, roam.avoidRadius)
+	-- a moved cloud must land somewhere noticeably new
+	if leaving then
+		table.insert(avoid, { x = leaving.X, z = leaving.Z, r = roam.moveAtLeast })
+	end
+	local x, z, y = CloudSpots.pick(spots, CloudTypes[cloudType].spawnBand, function()
+		return rng:NextNumber()
+	end, taken, avoid, roam.minGap)
+	return Vector3.new(x, y + rng:NextNumber(9, 16), z)
+end
+
+-- Poofs a roaming cloud after `delay` seconds and brings a new one of the same
+-- type back somewhere random in the same world a few seconds later (D27).
+-- Anyone mid-catch keeps the old record in their challenge, so their catch
+-- still lands against the path they saw.
+local function moveLater(record: CloudRecord, delay: number)
+	if record.isStarter or record.moving then
+		return
+	end
+	record.moving = true
+	task.delay(delay, function()
+		if clouds[record.id] ~= record then
+			return
+		end
+		clouds[record.id] = nil
+		record.model:Destroy() -- clients see it leave and play a puff
+		task.wait(rng:NextNumber(roam.respawnDelay[1], roam.respawnDelay[2]))
+		local home = randomHome(record.cloudType, record.world, record.home)
+		if home then
+			spawnCloud(record.cloudType, home, false, record.world)
+		end
+	end)
+end
+
+-- Called after any player's successful catch of `record` (D27).
+function CloudService.caught(record: CloudRecord)
+	moveLater(record, roam.poofAfterCatch)
+end
+
+-- Moves roaming clouds whose time is up (D27). In Studio only, setting the
+-- Workspace attribute `CloudMoveNow` moves every roaming cloud at once, for tests.
+local function runLifetimes()
+	local studio = RunService:IsStudio()
+	while true do
+		task.wait(if studio then 0.1 else 1)
+		local t = Workspace:GetServerTimeNow()
+		local force = studio and Workspace:GetAttribute("CloudMoveNow") == true
+		if force then
+			Workspace:SetAttribute("CloudMoveNow", nil)
+		end
+		for _, record in clouds do
+			if not record.moving and (force or t >= record.expiresAt) then
+				moveLater(record, 0)
+			end
+		end
+	end
 end
 
 function CloudService.getCloud(id: string): CloudRecord?
@@ -163,22 +243,17 @@ function CloudService.init()
 	folder.Parent = Workspace
 end
 
--- Roaming clouds over one world's islands: each type in its own distance
--- band (easy types close, hard types furthest), spread evenly around. The
--- clouds take the world's islands in turn (D26, Codex review), so the small
--- islands get clouds too; the hub has one island, so it is as before.
-local function spawnRoaming(world: string, spots: { Worlds.Spot })
-	local index = 0
-	for typeIndex, id in Worlds.cloudTypesIn(CloudTypes :: any, world) do
-		local def = CloudTypes[id]
-		local count = def.spawnCount
-		local offset = typeIndex * 2.39996 -- golden angle, so the types don't line up
-		for i = 1, count do
-			index += 1
-			local angle = offset + (i / count) * math.pi * 2
-			local share = rng:NextNumber(def.spawnBand[1], def.spawnBand[2])
-			local x, z, y = Worlds.roamPoint(spots, index, share, angle)
-			spawnCloud(id, Vector3.new(x, y + rng:NextNumber(9, 16), z), false, world)
+-- Roaming clouds over one world's islands (D27): each type keeps its own
+-- distance band (easy types close, hard types further out), but every cloud
+-- gets a random island, angle and distance, so no two servers look alike and
+-- spots can't be learned. The count per type is unchanged.
+local function spawnRoaming(world: string)
+	for _, id in Worlds.cloudTypesIn(CloudTypes :: any, world) do
+		for _ = 1, CloudTypes[id].spawnCount do
+			local home = randomHome(id, world)
+			if home then
+				spawnCloud(id, home, false, world)
+			end
 		end
 	end
 end
@@ -196,13 +271,11 @@ function CloudService.start()
 
 	-- the hub's roaming clouds, then each placed Sky World's own (D25)
 	for _, world in WorldConfig.Order do
-		local spots = WorldService.spotsOf(world)
-		if #spots > 0 then
-			spawnRoaming(world, spots)
-		end
+		spawnRoaming(world)
 	end
 
 	task.spawn(runVariants)
+	task.spawn(runLifetimes)
 end
 
 return CloudService

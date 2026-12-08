@@ -193,6 +193,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 | 2026-12-07 | Emile approved D9 (Phase 2 part), D16, D17, PLAN.md and the ProfileStore download ("Approve all"). Phase 2 build starts with milestone 1. |
 | 2026-12-07 | Emile approved starting Phase 2 ("Start Phase 2"), ahead of the Phase 1 human playtests. Code waits on PLAN.md approval. |
 | 2026-12-07 | Emile approved D2, D4 and D5 as recommended ("Approve all three"). Phase 2 itself still needs its own approval. |
+| 2026-12-07 | D27 S2: roaming clouds start at random spots (random island by area, angle and distance in their band, 20 studs apart, clear of spawns and portals), drift somewhere new after 70 to 150 s, and poof 1.5 s after any catch, coming back 3 to 6 s later at least 45 studs away. Catches keep the cloud's record (Codex finding 1): in Studio a catch whose cloud moved mid-minigame still landed. Studio-only `CloudMoveNow` attribute for tests. |
 | 2026-12-07 | D27 S1: Track is the only catch style (D15 closed by Emile). Ring maths, remote, UI, config fields, the join-order split and the owner's switch removed. Checks pass; Studio Track catch succeeded with no switch on screen. |
 | 2026-12-07 | Phase 1 cleanup: playtested both catch styles via the Studio MCP, fixed Track off-panel touches, formatted with StyLua, opened PR #1. Rokit, the pinned tools and the Rojo plugin installed with Emile's yes. |
 | 2026-12-07 | Code pushed to EBallard07/catch-the-cloud. Emile confirmed the Studio MCP server (D13). |

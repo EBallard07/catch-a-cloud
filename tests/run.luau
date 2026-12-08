@@ -22,6 +22,7 @@ local specs = {
 	require("./WorldPages.spec"),
 	require("./PetsCritters.spec"),
 	require("./SixWorlds.spec"),
+	require("./CloudSpots.spec"),
 }
 
 local passed, failed = 0, 0

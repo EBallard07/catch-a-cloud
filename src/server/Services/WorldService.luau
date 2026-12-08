@@ -294,6 +294,23 @@ function WorldService.spotsOf(id: string): { Worlds.Spot }
 	return if sky then sky.spots else {}
 end
 
+-- Places players arrive in a world (its spawn and its portal gates), as flat
+-- circles: roaming clouds keep out of them (D27) so nobody lands in a crowd.
+function WorldService.arrivalZones(id: string, radius: number): { { x: number, z: number, r: number } }
+	local zones = {}
+	local spawn = if id == HUB then WorldService.SpawnPosition else (skyWorlds[id] and skyWorlds[id].spawn)
+	if spawn then
+		table.insert(zones, { x = spawn.X, z = spawn.Z, r = radius })
+	end
+	for key, gate in gates do
+		local isHere = if id == HUB then not string.find(key, ":", 1, true) else key == "Home:" .. id
+		if isHere then
+			table.insert(zones, { x = gate.Position.X, z = gate.Position.Z, r = radius })
+		end
+	end
+	return zones
+end
+
 local function setWorld(player: Player, id: string)
 	current[player] = id
 	player:SetAttribute("World", id)

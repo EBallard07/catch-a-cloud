@@ -30,6 +30,10 @@ local CatchService = {}
 type Challenge = {
 	id: string,
 	cloudId: string,
+	-- the cloud's record when the catch began (D27, Codex review): range checks,
+	-- the grant and the reward read this, never a fresh lookup by id, so a cloud
+	-- that moves mid-catch still lands and can't be confused with a new one
+	cloud: CloudService.CloudRecord,
 	style: string, -- always "Track" (D27); kept so Telemetry lines up with older events
 	variant: string?, -- Golden or Rainbow when the catch began (D23); kept even if it ends mid-minigame
 	startTime: number, -- server time the minigame begins
@@ -60,11 +64,10 @@ local function rootPosition(player: Player): Vector3?
 	return nil
 end
 
--- Is the cloud within catch range of the player right now?
-local function inRange(player: Player, cloudId: string, extra: number): boolean
-	local cloud = CloudService.getCloud(cloudId)
+-- Is the cloud (as recorded) within catch range of the player right now?
+local function inRange(player: Player, cloud: CloudService.CloudRecord, extra: number): boolean
 	local pos = rootPosition(player)
-	if not cloud or not pos then
+	if not pos then
 		return false
 	end
 	local cloudPos = CloudService.positionAt(cloud, now())
@@ -90,10 +93,7 @@ local function grant(
 	challenge: Challenge,
 	extra: { [string]: any }
 ): SubmitResult
-	local cloud = CloudService.getCloud(challenge.cloudId)
-	if not cloud then
-		return { success = false, reason = "no_cloud" }
-	end
+	local cloud = challenge.cloud
 	-- the player must still be in the cloud's world (D25): a portal trip mid-catch voids it
 	if cloud.world ~= WorldService.worldOf(player) then
 		Telemetry.catchResult(player, challenge.style, false, { reason = "other_world" })
@@ -110,6 +110,8 @@ local function grant(
 	Telemetry.catchResult(player, challenge.style, true, extra)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
 	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant)
+	-- a caught roaming cloud poofs and comes back somewhere else (D27)
+	CloudService.caught(cloud)
 	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
 	if not cloud.isStarter then
 		QuestService.record(player, "catch", { cloudType = cloud.cloudType, variant = challenge.variant }, 1)
@@ -156,7 +158,7 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	if CatchConfig.PerPlayerCatches and (state.recatchUntil[cloudId] or 0) > t then
 		return nil, "recently_caught"
 	end
-	if not inRange(player, cloudId, 0) then
+	if not inRange(player, cloud, 0) then
 		return nil, "out_of_range"
 	end
 
@@ -167,6 +169,7 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	local challenge: Challenge = {
 		id = HttpService:GenerateGUID(false),
 		cloudId = cloudId,
+		cloud = cloud,
 		style = STYLE,
 		variant = CloudService.variantOf(cloud),
 		startTime = t + CatchConfig.LeadIn,
@@ -234,7 +237,7 @@ local function onSubmitTrack(player: Player, challengeId: any, samples: any): Su
 		Telemetry.catchResult(player, "Track", false, { reason = "timeout" })
 		return { success = false, reason = "timeout" }
 	end
-	if not inRange(player, challenge.cloudId, 10) then
+	if not inRange(player, challenge.cloud, 10) then
 		Telemetry.catchResult(player, "Track", false, { reason = "out_of_range" })
 		return { success = false, reason = "out_of_range" }
 	end
