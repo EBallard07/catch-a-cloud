@@ -9,6 +9,7 @@
 
 local Intro = if script then require(script.Parent.Intro) else require("./Intro")
 local Social = if script then require(script.Parent.Social) else require("./Social")
+local Codes = if script then require(script.Parent.Codes) else require("./Codes")
 local Island = if script then require(script.Parent.Island) else require("./Island")
 local IslandConfig = if script
 	then require(script.Parent.Config.IslandConfig)
@@ -105,6 +106,7 @@ export type Data = {
 	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
 	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
 	social: Social.State, -- D27 S6 today's waters and Hearts given to other islands
+	codes: { [string]: boolean }, -- D28b limited-time codes already redeemed (normalized)
 }
 
 export type Migration = (data: any) -> any
@@ -155,6 +157,7 @@ function DataSchema.template(): Data
 		intro = { step = 1, progress = 0 },
 		island = Island.template(),
 		social = Social.template(),
+		codes = {},
 	}
 end
 
@@ -291,6 +294,7 @@ local function repair(data: any)
 	end
 	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any) -- D27 S5
 	data.social = Social.clean(data.social) -- D27 S6
+	data.codes = Codes.clean(data.codes) -- D28b
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -455,6 +459,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 		or type(social.hearts) ~= "table"
 	then
 		return false, "bad_social"
+	end
+	if type(data.codes) ~= "table" then
+		return false, "bad_codes"
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then

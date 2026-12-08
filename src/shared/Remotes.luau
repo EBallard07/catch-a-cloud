@@ -37,6 +37,8 @@ local DEFINITIONS = {
 	WaterFriend = "RemoteFunction", -- client -> server: (ownerUserId, plot) -> { ok, reason?, reward? } water a friend's plot (D27 S6)
 	GiveHeart = "RemoteFunction", -- client -> server: (ownerUserId) -> { ok, reason? } one Heart a day per island (D27 S6)
 	SocialFeed = "RemoteEvent", -- server -> client: (kind, fromName, detail?) someone watered or hearted your island (D27 S6)
+	DevCommand = "RemoteFunction", -- client -> server: (name, arg?) -> { ok, reason?, message? } developer tools, server-checked (D28a)
+	RedeemCode = "RemoteFunction", -- client -> server: (typed) -> { ok, reason?, reward? } limited-time codes (D28b)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 

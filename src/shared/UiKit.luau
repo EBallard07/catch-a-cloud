@@ -44,6 +44,7 @@ UiKit.Icons = {
 	Sound = "🔊",
 	Visit = "🧭",
 	Water = "💧",
+	Codes = "🎟️",
 }
 
 UiKit.Font = Enum.Font.FredokaOne

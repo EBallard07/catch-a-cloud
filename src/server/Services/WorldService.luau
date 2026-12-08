@@ -452,6 +452,35 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	return { ok = true, world = destination }
 end
 
+-- Developer teleport (D28a): straight to any world's spawn, no portal or
+-- unlock needed. DevService checks who may call it.
+function WorldService.travelTo(player: Player, destination: string): (boolean, string?)
+	if destination ~= HUB and not skyWorlds[destination] then
+		return false, "no_world"
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return false, "no_character"
+	end
+	travelling[player] = os.clock() + 3
+	setWorld(player, destination)
+	local target = homeCFrame(player)
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		setWorld(player, HUB)
+		travelling[player] = nil
+		return false, "respawned"
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true)
+	return true, nil
+end
+
 -- Takes a player to a home island's spawn pad, facing its middle (D27 S6
 -- visits; also "go home"). Works from any world: the player lands in the hub.
 -- Shares the portal trip cooldown, so visits can't be spammed.

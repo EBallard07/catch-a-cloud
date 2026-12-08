@@ -27,6 +27,8 @@ local order = {
 	"SettingsService",
 	"IslandService",
 	"SocialService",
+	"DevService",
+	"CodeService",
 }
 
 local loaded = {}

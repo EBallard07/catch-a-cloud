@@ -30,6 +30,8 @@ local specs = {
 	require("./GrowByPlaying.spec"),
 	require("./Island.spec"),
 	require("./Social.spec"),
+	require("./DevTools.spec"),
+	require("./Codes.spec"),
 }
 
 local passed, failed = 0, 0

@@ -95,6 +95,13 @@ local function runStorm()
 	Workspace:SetAttribute("StormActive", false)
 end
 
+local devForce = false
+
+-- Starts a storm at the next tick (D28a developer command).
+function StormService.forceStart()
+	devForce = true
+end
+
 function StormService.start()
 	Remotes.get("StormFeed")
 	Workspace:SetAttribute("StormActive", false)
@@ -107,6 +114,8 @@ function StormService.start()
 		if forced then
 			Workspace:SetAttribute("StormForce", nil)
 		end
+		forced = forced or devForce
+		devForce = false
 		if forced or now() >= nextAt then
 			runStorm()
 			nextAt = now() + Activities.stormWait(cfg :: any, rng:NextNumber())
