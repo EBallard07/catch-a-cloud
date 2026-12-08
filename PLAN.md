@@ -1229,3 +1229,83 @@ later step, needs an OrderedDataStore and its own check.
 ### Needs Emile's named yes at the end
 Saving the place (homes moved, new portals, decor templates), pushing the branch, opening the PR.
 Setting MaxPlayers is a place setting, included in the place save.
+
+## 23. D28 The Grand Sky Plaza, codes, developer tools, Codex builds the art (Master 2026-12-07)
+
+Master: "one huge central island where players can meet up, meet new people, buy cosmetics and
+collectables (coils, movement items, pets, etc.), trade pets and other in game collectables, and
+where players would fight the cloud storm. Nimbus the cloud should only be visible by the player it
+is talking to and should be exclusive for each player. there also should be special limited time
+codes to help players with progression and as the lead developer I should have access to developer
+commands in game that can give me infinite money/currency, teleportation between worlds, and access
+to all collectables and items. Make sure before settling on any model to defer that task to chatgpt.
+I will have codex connect to blender to create the models ... Claude Code's job is coding and
+developing aspects of the game. Codex will create the worlds and models used for the gameplay. This
+includes but is not limited to: Worlds, clouds, pets, what the UI looks like, icons, and more."
+Choices: shop "Sunbeams + Robux cosmetics"; coils "Small edge"; storm "Hub storm boss".
+
+### Who builds what
+- *Codex (via Blender) builds every model and visual design:* the plaza and all worlds, clouds,
+  pets, collectables, decor, Nimbus, the UI look and icons. Claude never settles a model; any shape
+  Claude builds in code (decor shapes, island growth blobs, Nimbus parts, the score board) is a
+  *stand-in* that the game drops as soon as Codex's template with the agreed name exists.
+- *Claude builds the code:* rules, saves, services, remotes, UI behaviour, tests, and the asset
+  contract (names, pivots, sizes, tags) Codex builds to. Handoff:
+  `~/CIEL/Claude/_handoffs/outbox/catch-a-cloud-models-to-codex-2026-12-07.md`.
+- *The contract:* models go on the `Workspace/Templates` shelf (moved to ServerStorage at start,
+  `Assets.clone`), each under `Templates/<Kind>/<Id>`; `AssetContracts` checks names and pivots.
+  The plaza replaces `Workspace/World/Shared` and marks its spots with tagged parts (below), so the
+  code never hard-codes plaza positions.
+
+### The Grand Sky Plaza (the huge central island)
+Everyone spawns here. Home islands stay around it (walkable petals, D27 S5); Sky World portals stay
+on it. Tagged anchor parts (CollectionService) the code reads: `PlazaSpawn`, `ShopStall`
+(attribute `Shop` = Coils, Pets, Cosmetics, Movement), `TradeCircle`, `StormArena`, `IslandBoard`,
+`CodeBoard`. Each shop stall gets a prompt that opens that shop tab.
+
+### Shop and collectables (`Collectables` pure + spec, `CollectableConfig`, `ShopService`, `ShopUI`)
+- Kinds: *Coils* (jump: higher jump, softer fall), *Movement* (speed shoes, glider), *Pets* (buy a
+  cloud pet kind outright, joins the PetService pets), *Cosmetics* (trails, auras, hats).
+- Prices in Sunbeams (and fluff for the best ones). Some looks-only cosmetics can also be bought for
+  Robux as developer products (direct sale, never random); product ids sit in config at 0 = off
+  until Master creates them (his named yes; nothing is created or spent by Claude). Robux items are
+  never tradeable or giftable.
+- Save: `owned { [itemId] = count }`, `equipped { coil, movement, trail, aura, hat }`; repaired,
+  never fatal. Effects (server-set, capped, "small edge"): walk speed 16 -> at most 20, jump at most
+  +35 %, glide fall speed at least -12 studs/s; none touch the catch minigame.
+
+### Trading and gifts at the plaza (was S6b and S7)
+Trades start only inside the `TradeCircle` (both players in it); clouds, pets, decor and Sunbeam
+collectables can be traded (no currency, no Robux items). Durable two-phase transfer exactly as the
+Codex review section of PLAN 22 (Transfer pure + spec, Transfers DataStore, MessageAsync, outbox,
+received). Gifts use the same transfer from the Menu anywhere.
+
+### Hub storm boss (replaces the storm and S8 Giant team clouds)
+About every 8 min (randomised) storm clouds gather over the `StormArena`: a big Storm King cloud
+with HP and smaller storm clouds orbiting. Catching an orbiting storm cloud near the arena (team
+Track, the normal minigame) deals one hit; HP = 3 per player in the plaza (min 6, max 40); 120 s.
+Driven off: everyone who hit it gets Sunbeams, fluff and a chance at a storm-only decor or
+cosmetic (not random for money, free only). Failed: "The storm drifted away. Next time!".
+Studio-only `StormForce` still starts one.
+
+### Limited-time codes (`Codes` pure + spec, `CodeService`, codes in ServerStorage)
+Code list lives in `ServerStorage` (`CodeList` ModuleScript), never replicated, so players can't
+read it. Each: code (case-insensitive), starts/ends (UTC), reward (Sunbeams, fluff, decor or
+collectable items), optional max level. Redeemed codes saved (`codes { [code] = true }`, capped
+200). Redeem box on the Menu and the plaza `CodeBoard`; rate limited (5 tries a minute).
+
+### Developer commands (`DevService`, `DevUI`)
+Only for the place's creator (`game.CreatorId`, user-owned place) and an allow list in ServerStorage
+(empty by default); in Studio, the person testing. Server-checked on every call; refused silently
+for anyone else; every use logged. Commands: Sunbeams and fluff to max, teleport to any world
+(opens it too), unlock everything (all worlds, all decor and collectables, every Cloud Book page),
+set island level, start a storm. A small Dev panel appears only for developers.
+
+### Nimbus
+Already private: each client builds its own Nimbus and speech bubble locally, so no one else sees
+it (verified 2026-12-07: the server sees no Nimbus). Codex supplies `Templates/Nimbus`.
+
+### Order
+D28a dev commands, D28b codes, D28c shop and collectables (code, stand-ins), D28d gifts and plaza
+trading (transfer), D28e hub storm boss, then the S9 phone pass and Codex review. Each slice:
+checks, Studio playtest, commit of 20 files or fewer, a DECISIONS row.
