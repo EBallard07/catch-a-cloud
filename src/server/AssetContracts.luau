@@ -36,10 +36,18 @@ AssetContracts.templates = {
 	["Clouds/Sunny"] = "centre",
 	["Clouds/Rainy"] = "centre",
 	["Clouds/Windy"] = "centre",
+	["Clouds/CottonCandy"] = "centre", -- Sky World clouds (D25)
+	["Clouds/Bubblegum"] = "centre",
+	["Clouds/MoonCloud"] = "centre",
+	["Clouds/StarPuff"] = "centre",
 	["Plants/SunMelon"] = "bottom",
 	["Plants/RainLily"] = "bottom",
 	["Plants/BreezeBerry"] = "bottom",
 }
+-- Sky Worlds (D25): World/Worlds/<id> islands, pivot at the top-surface
+-- centre, with a Spawn on the island and a portal home; World/Portals/<id>
+-- holds each hub portal. A portal's trigger is its part named Gate.
+AssetContracts.skyWorld = { names = { "Spawn", "PortalHome/Gate" }, pivot = "top" }
 AssetContracts.ownerLabel = "OwnerLabel"
 AssetContracts.fallReset = "FallReset"
 
@@ -175,6 +183,48 @@ function AssetContracts.checkWorld(world, homeCount: number): { string }
 				problems,
 				string.format("Home_%d exists but GardenConfig.HomeCount is %d", index, homeCount)
 			)
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+-- Every broken rule in the placed Sky Worlds and their hub portals (D25).
+function AssetContracts.checkSkyWorlds(world, ids: { string }): { string }
+	local problems = {}
+	if not world then
+		return { "missing Workspace/World" }
+	end
+	local worlds = world:FindFirstChild("Worlds")
+	local portals = world:FindFirstChild("Portals")
+	for _, id in ids do
+		local label = "World/Worlds/" .. id
+		local model = worlds and worlds:FindFirstChild(id)
+		checkModel(problems, label, model, AssetContracts.skyWorld.pivot, AssetContracts.skyWorld.names)
+		if model and model.ClassName == "Model" and model.PrimaryPart then
+			local spawn = model:FindFirstChild("Spawn")
+			if spawn and spawn.ClassName == "SpawnLocation" then
+				table.insert(problems, label .. "/Spawn must be a Part, not a SpawnLocation")
+			elseif spawn and spawn:IsA("BasePart") then
+				local pivot = pivotOf(model)
+				local pp = model.PrimaryPart
+				local p = pivot:Inverse() * spawn.CFrame
+				if
+					math.abs(p.Position.X) > halfExtent(pp, pivot.RightVector) + TOLERANCE
+					or math.abs(p.Position.Z) > halfExtent(pp, pivot.LookVector) + TOLERANCE
+				then
+					table.insert(problems, label .. "/Spawn is off the island")
+				end
+			end
+			local gate = AssetContracts.find(model, "PortalHome/Gate")
+			if gate and not gate:IsA("BasePart") then
+				table.insert(problems, label .. "/PortalHome/Gate is not a part")
+			end
+		end
+		local portal = portals and portals:FindFirstChild(id)
+		local gate = portal and portal:FindFirstChild("Gate")
+		if not (gate and gate:IsA("BasePart")) then
+			table.insert(problems, "World/Portals/" .. id .. " is missing or has no part named Gate")
 		end
 	end
 	table.sort(problems)

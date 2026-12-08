@@ -16,6 +16,7 @@ local ArtChoice = require(script.Parent:WaitForChild("ArtChoice"))
 local Config = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
 local ArtConfig = require(Config:WaitForChild("ArtConfig"))
 local GardenConfig = require(Config:WaitForChild("GardenConfig"))
+local WorldConfig = require(Config:WaitForChild("WorldConfig"))
 
 local Assets = {}
 
@@ -62,6 +63,15 @@ end
 -- when all is well.
 function Assets.check(): { string }
 	local problems = AssetContracts.checkWorld(Workspace:FindFirstChild("World"), GardenConfig.HomeCount)
+	local skyIds = {}
+	for _, id in WorldConfig.Order do
+		if id ~= WorldConfig.Hub then
+			table.insert(skyIds, id)
+		end
+	end
+	for _, problem in AssetContracts.checkSkyWorlds(Workspace:FindFirstChild("World"), skyIds) do
+		table.insert(problems, problem)
+	end
 	for _, problem in AssetContracts.checkTemplates(shelf()) do
 		table.insert(problems, problem)
 	end

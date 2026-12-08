@@ -30,6 +30,18 @@ local function loadWorld(): any
 	local world = folder("World")
 	load("World/Shared").Parent = world
 	load("World/FallReset").Parent = world
+	-- Sky Worlds and their hub portals (D25)
+	for _, kind in { "Worlds", "Portals" } do
+		local f = folder(kind, world)
+		if fs.isDir("assets/World/" .. kind) then
+			for _, name in fs.readDir("assets/World/" .. kind) do
+				local id = string.match(name, "^(.+)%.rbxm$")
+				if id then
+					load("World/" .. kind .. "/" .. id).Parent = f
+				end
+			end
+		end
+	end
 	local homes = folder("Homes", world)
 	for _, name in fs.readDir("assets/World/Homes") do
 		local home = string.match(name, "^(Home_%d+)%.rbxm$")
@@ -71,6 +83,22 @@ end
 tests["Assets: the template shelf meets every contract"] = function()
 	local problems = AssetContracts.checkTemplates(loadTemplates())
 	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+local SKY_IDS = { "CandySky", "StarryNight" } -- WorldConfig.Order without the hub
+
+tests["Assets: the Sky Worlds and their portals meet every contract (D25)"] = function()
+	local problems = AssetContracts.checkSkyWorlds(loadWorld(), SKY_IDS)
+	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: a Sky World without a Spawn or portal is reported"] = function()
+	local world = loadWorld()
+	world.Worlds.CandySky.Spawn:Destroy()
+	world.Portals.StarryNight.Gate:Destroy()
+	local problems = AssetContracts.checkSkyWorlds(world, SKY_IDS)
+	expectProblem(problems, "World/Worlds/CandySky is missing Spawn")
+	expectProblem(problems, "World/Portals/StarryNight is missing")
 end
 
 tests["Assets: there are exactly HomeCount homes"] = function()
