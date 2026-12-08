@@ -91,6 +91,7 @@ export type Data = {
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
 	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
+	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
 }
 
 export type Migration = (data: any) -> any
@@ -137,6 +138,7 @@ function DataSchema.template(): Data
 		bookPages = {},
 		critters = {},
 		settings = { sound = 0 },
+		tips = {},
 	}
 end
 
@@ -244,6 +246,19 @@ local function repair(data: any)
 	if sound ~= 0 and sound ~= 1 and sound ~= 2 then
 		data.settings.sound = 0
 	end
+	-- tips heard are a nicety: junk entries are dropped, never fatal (D27 S4)
+	if type(data.tips) ~= "table" then
+		data.tips = {}
+	end
+	local keptTips = {}
+	local tipCount = 0
+	for key, heard in data.tips do
+		if type(key) == "string" and #key <= 32 and heard == true and tipCount < 32 then
+			keptTips[key] = true
+			tipCount += 1
+		end
+	end
+	data.tips = keptTips
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -380,6 +395,14 @@ function DataSchema.validate(data: any): (boolean, string?)
 	local settings = data.settings
 	if type(settings) ~= "table" or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2) then
 		return false, "bad_settings"
+	end
+	if type(data.tips) ~= "table" then
+		return false, "bad_tips"
+	end
+	for key, heard in data.tips do
+		if type(key) ~= "string" or #key > 32 or heard ~= true then
+			return false, "bad_tips"
+		end
 	end
 	for key, done in data.bookPages do
 		if type(key) ~= "string" or #key > 32 or done ~= true then
@@ -552,6 +575,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		pet = data.pet,
 		critters = deepCopy(data.critters),
 		settings = deepCopy(data.settings),
+		tips = deepCopy(data.tips),
 	}
 end
 

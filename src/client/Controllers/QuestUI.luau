@@ -83,11 +83,17 @@ local function makeRow(order: number): Frame
 	return row
 end
 
+-- On phones the list folds to its first quest (D27 S4); tapping the header
+-- opens or folds it.
+local folded = false
+local lastList: { any } = {}
+
 local function draw(list: { any })
+	lastList = list
 	for i, row in rows do
 		local entry = list[i]
 		local def = entry and Quests.def(cfg, entry.id)
-		row.Visible = def ~= nil
+		row.Visible = def ~= nil and (not folded or i == 1)
 		if def then
 			local progress = math.clamp(tonumber(entry.progress) or 0, 0, def.goal)
 			local title = row:FindFirstChild("Title") :: TextLabel
@@ -158,6 +164,26 @@ local function build()
 		rows[i] = makeRow(i)
 		rows[i].Visible = false
 	end
+	-- the whole header is a button that folds the list
+	local fold = Instance.new("TextButton")
+	fold.Name = "Fold"
+	fold.BackgroundTransparency = 1
+	fold.Text = ""
+	fold.Size = UDim2.fromScale(1, 1)
+	fold.ZIndex = header.ZIndex + 2
+	fold.Parent = header
+	fold.Activated:Connect(function()
+		folded = not folded
+		draw(lastList)
+	end)
+	local camera = workspace.CurrentCamera
+	task.defer(function()
+		while camera.ViewportSize.X <= 1 do
+			task.wait()
+		end
+		folded = math.min(camera.ViewportSize.X, camera.ViewportSize.Y) < 500
+		draw(lastList)
+	end)
 	toast = text(panel, "", UDim2.new(1, 0, 0, 22), UDim2.new(), Color3.fromRGB(70, 150, 80))
 	toast.Name = "Toast"
 	toast.LayoutOrder = 99

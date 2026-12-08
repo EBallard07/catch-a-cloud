@@ -24,6 +24,7 @@ local order = {
 	"WorldAmbienceController",
 	"BounceController",
 	"PetController",
+	"NimbusController",
 	"PetUI",
 	"CritterController",
 	"StickerUI",

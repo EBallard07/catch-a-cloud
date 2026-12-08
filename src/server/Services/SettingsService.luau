@@ -1,12 +1,14 @@
 --!strict
--- Player settings (D27 S3). Today only the sound button: 0 all on, 1 effects
--- only, 2 off, saved in `settings.sound` so it follows the player to every
--- server. The client plays the sound; the server only stores the choice.
+-- Player settings (D27 S3): the sound button (0 all on, 1 effects only, 2 off,
+-- saved in `settings.sound`) and, since S4, the Nimbus tips already heard
+-- (`tips`). Both follow the player to every server. The client plays the sound
+-- and shows the tips; the server only stores the choices.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Nimbus = require(Shared:WaitForChild("Nimbus"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -37,9 +39,23 @@ local function onSetSound(player: Player, mode: any): Result
 	return { ok = true, mode = mode }
 end
 
+local function onSeenTip(player: Player, tipId: any)
+	if not DataService.isLoaded(player) or not Nimbus.isTip(tipId) then
+		return
+	end
+	if not limiter:allow(player, os.clock()) then
+		return
+	end
+	DataService.update(player, function(data)
+		data.tips[tipId] = true
+	end)
+end
+
 function SettingsService.start()
 	local setSound = Remotes.get("SetSound") :: RemoteFunction
 	setSound.OnServerInvoke = onSetSound
+	local seenTip = Remotes.get("SeenTip") :: RemoteEvent
+	seenTip.OnServerEvent:Connect(onSeenTip)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 	end)

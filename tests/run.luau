@@ -26,6 +26,7 @@ local specs = {
 	require("./UiMath.spec"),
 	require("./CloudNames.spec"),
 	require("./SoundConfig.spec"),
+	require("./Nimbus.spec"),
 }
 
 local passed, failed = 0, 0
