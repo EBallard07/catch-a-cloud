@@ -24,6 +24,8 @@ local specs = {
 	require("./SixWorlds.spec"),
 	require("./CloudSpots.spec"),
 	require("./UiMath.spec"),
+	require("./CloudNames.spec"),
+	require("./SoundConfig.spec"),
 }
 
 local passed, failed = 0, 0

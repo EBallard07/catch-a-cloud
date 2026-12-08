@@ -110,6 +110,9 @@ function UiKit.iconBubble(parent: Instance, icon: string, color: Color3, size: n
 	return b
 end
 
+-- Set by the client SoundController (D27 S3): called on every bouncy press.
+UiKit.onTap = nil :: (() -> ())?
+
 -- Squash on press, grow a little on hover, spring back on release.
 function UiKit.bouncy(button: GuiButton)
 	local scale = button:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
@@ -131,6 +134,10 @@ function UiKit.bouncy(button: GuiButton)
 	end)
 	button.Activated:Connect(function()
 		to(1, POP)
+		local tap = UiKit.onTap
+		if tap then
+			tap()
+		end
 	end)
 end
 

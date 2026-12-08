@@ -26,6 +26,7 @@ local DEFINITIONS = {
 	UnlockWorld = "RemoteFunction", -- client -> server: (worldId) -> { ok, reason?, price? } (D25)
 	SetPet = "RemoteFunction", -- client -> server: (kind "Type:Variant" | nil) -> { ok, reason? } (D25)
 	FindCritter = "RemoteFunction", -- client -> server: (critterId) -> { ok, reason?, reward?, islandDone? } (D25)
+	SetSound = "RemoteFunction", -- client -> server: (mode 0 | 1 | 2) -> { ok, reason?, mode? } (D27 S3)
 }
 
 local Remotes = {}

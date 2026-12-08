@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local CloudNames = require(Shared:WaitForChild("CloudNames"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -19,6 +20,7 @@ local HudController = require(Controllers:WaitForChild("HudController"))
 local CloudVisualController = require(Controllers:WaitForChild("CloudVisualController"))
 local MinigameUI = require(Controllers:WaitForChild("MinigameUI"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
+local SoundController = require(Controllers:WaitForChild("SoundController"))
 
 local CatchController = {}
 
@@ -66,12 +68,26 @@ local function nearestCloud(): (string?, number)
 	return bestId, bestDist
 end
 
-local function cloudName(id: string): string
+local function cloudModel(id: string): Model?
+	local model = CloudVisualController.modelOf(id)
+	if model then
+		return model
+	end
 	local folder = Workspace:FindFirstChild("Clouds")
-	local model = folder and folder:FindFirstChild("Cloud_" .. id)
+	local found = folder and folder:FindFirstChild("Cloud_" .. id)
+	return if found and found:IsA("Model") then found else nil
+end
+
+-- "Mo the Golden Moon Cloud" (D27 S3): every player sees the same name for the
+-- same cloud, because it comes from the cloud's seed.
+local function cloudName(model: Model?, variant: string?): string
 	local typeId = model and model:GetAttribute("CloudType")
 	local def = if type(typeId) == "string" then CloudTypes[typeId] else nil
-	return if def then def.displayName else "cloud"
+	local typeName = if def then def.displayName else "Cloud"
+	if variant then
+		typeName = variant .. " " .. typeName
+	end
+	return CloudNames.full(model and model:GetAttribute("Seed"), typeName)
 end
 
 local function attempt(cloudId: string)
@@ -93,8 +109,12 @@ local function attempt(cloudId: string)
 		return
 	end
 
+	-- the cloud may poof away mid-catch (D27), so its picture and name are taken now
+	local model = cloudModel(cloudId)
+	local liveVariant = model and model:GetAttribute("Variant")
+	local name = cloudName(model, if type(liveVariant) == "string" then liveVariant else nil)
 	local result
-	local samples, cancelled = MinigameUI.playTrack(challenge)
+	local samples, cancelled = MinigameUI.playTrack(challenge, model, name)
 	if not cancelled then
 		local submit = Remotes.get("SubmitTrack") :: RemoteFunction
 		local okSubmit, res = pcall(function()
@@ -114,8 +134,9 @@ local function attempt(cloudId: string)
 	if type(result) == "table" and result.success then
 		EffectsController.celebrateOwn(cloudId, result.fluff) -- before the cloud hides (D22)
 		CloudVisualController.onCaught(cloudId, CatchConfig.RecatchCooldown)
-		local variant = if type(result.variant) == "string" then result.variant .. " " else ""
-		local text = "You caught a " .. variant .. cloudName(cloudId) .. "!"
+		local caughtName = cloudName(model, if type(result.variant) == "string" then result.variant else nil)
+		MinigameUI.showResult(model, true, caughtName)
+		local text = "You caught " .. caughtName .. "!"
 		local fluff = result.fluff
 		if type(fluff) == "number" and fluff > 0 then
 			text ..= string.format(" +%d fluff", fluff)
@@ -136,11 +157,13 @@ local function attempt(cloudId: string)
 				line ..= string.format(" +%d Sunbeams", bonus)
 			end
 			task.delay(2.6, function()
+				SoundController.play(if result.bookComplete == true then "levelUp" else "star")
 				HudController.showFeedback(line, Color3.fromRGB(255, 200, 235), 3)
 			end)
 		end
 	else
 		local why = if type(result) == "table" then result.reason else nil
+		MinigameUI.showResult(model, false, name)
 		HudController.showFeedback(REASON_TEXT[why or ""] or "So close! Try again.", SOFT)
 	end
 	busy = false

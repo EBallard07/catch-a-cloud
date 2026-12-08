@@ -90,6 +90,7 @@ export type Data = {
 	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
+	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
 }
 
 export type Migration = (data: any) -> any
@@ -135,6 +136,7 @@ function DataSchema.template(): Data
 		worlds = {},
 		bookPages = {},
 		critters = {},
+		settings = { sound = 0 },
 	}
 end
 
@@ -233,6 +235,14 @@ local function repair(data: any)
 		if not owned then
 			data.pet = nil
 		end
+	end
+	-- settings are never worth losing a save over: anything odd becomes the default (D27 S3)
+	if type(data.settings) ~= "table" then
+		data.settings = { sound = 0 }
+	end
+	local sound = data.settings.sound
+	if sound ~= 0 and sound ~= 1 and sound ~= 2 then
+		data.settings.sound = 0
 	end
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
@@ -366,6 +376,10 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.bookPages) ~= "table" then
 		return false, "bad_book_pages"
+	end
+	local settings = data.settings
+	if type(settings) ~= "table" or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2) then
+		return false, "bad_settings"
 	end
 	for key, done in data.bookPages do
 		if type(key) ~= "string" or #key > 32 or done ~= true then
@@ -537,6 +551,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
 		pet = data.pet,
 		critters = deepCopy(data.critters),
+		settings = deepCopy(data.settings),
 	}
 end
 
