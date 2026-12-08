@@ -15,7 +15,7 @@
 
 local Transfer = {}
 
-export type CloudCopy = { type: string, variant: string? }
+export type CloudCopy = { type: string, variant: string?, tier: string? } -- tier: D31, nil = Common
 export type Bundle = { clouds: { CloudCopy }, decor: { [string]: number }, items: { [string]: number } }
 export type Offer = { clouds: { string }, decor: { [string]: number }, items: { [string]: number } }
 export type Entry = { to: number, kind: string, at: number, bundle: Bundle }
@@ -28,7 +28,19 @@ export type Config = {
 	itemMax: number,
 	cloudTypes: { [string]: any }, -- valid cloud type ids
 	variants: { [string]: any }, -- valid rare variants (Normal is nil)
+	tiers: { [string]: any }?, -- valid rarity tiers (D31); nil tier = the lowest
 }
+
+-- A cloud's stack key, "Sunny:Golden:Epic" (D31). Clients offer clouds by this
+-- key, so tiers of one kind never mix. A cloud with no tier is Common.
+function Transfer.stackKey(c: any): string
+	return c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common")
+end
+
+-- Older clients send "Sunny:Golden"; that means the Common one, never a rarer one.
+local function asStack(kind: string): string
+	return if string.match(kind, "^%w+:%w+$") then kind .. ":Common" else kind
+end
 
 Transfer.MAX_CLOUDS = 4 -- per side
 Transfer.MAX_KINDS = 4 -- decor kinds and collectable kinds, per side
@@ -181,7 +193,7 @@ function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
 		local found = nil
 		for _, uid in uids do
 			local c = data.clouds[uid]
-			if not used[uid] and not onPlot[uid] and c.type .. ":" .. (c.variant or "Normal") == kind then
+			if not used[uid] and not onPlot[uid] and Transfer.stackKey(c) == asStack(kind) then
 				found = uid
 				break
 			end
@@ -200,7 +212,7 @@ function Transfer.bundleOf(data: any, offer: Offer): Bundle
 	local b: Bundle = { clouds = {}, decor = table.clone(offer.decor), items = table.clone(offer.items) }
 	for _, uid in offer.clouds do
 		local c = data.clouds[uid]
-		table.insert(b.clouds, { type = c.type, variant = c.variant })
+		table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier })
 	end
 	return b
 end
@@ -271,7 +283,7 @@ function Transfer.add(
 	data: any,
 	b: Bundle,
 	cfg: Config,
-	addCloud: (any, string, number, number, string?) -> string?,
+	addCloud: (any, string, number, number, string?, string?) -> string?,
 	now: number,
 	cap: number,
 	refund: boolean?
@@ -279,7 +291,7 @@ function Transfer.add(
 	local cloudCap = if refund then cap + Transfer.REFUND_CLOUDS else cap + Transfer.ROOM
 	local room = if refund then Transfer.REFUND_ROOM else 0
 	for _, c in b.clouds do
-		addCloud(data, c.type, now, cloudCap, c.variant)
+		addCloud(data, c.type, now, cloudCap, c.variant, c.tier)
 	end
 	for id, n in b.decor do
 		data.island.items[id] = Transfer.capAdd(data.island.items[id] or 0, n, cfg.decorMax + room)
@@ -362,9 +374,10 @@ function Transfer.cleanBundle(raw: any, cfg: Config): Bundle?
 				and type(c.type) == "string"
 				and cfg.cloudTypes[c.type]
 				and (c.variant == nil or cfg.variants[c.variant])
+				and (c.tier == nil or (cfg.tiers ~= nil and cfg.tiers[c.tier] ~= nil))
 				and #b.clouds < Transfer.MAX_CLOUDS * 2
 			then
-				table.insert(b.clouds, { type = c.type, variant = c.variant })
+				table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier })
 				any = true
 			end
 		end

@@ -1506,11 +1506,12 @@ commit of 20 files or fewer. Numbers are placeholders in config, tuned from tele
   Stepping on the pad collects, with a rising "+340" and a coin sound.
 - Tests: rates, place and clear rules, the pending cap, offline cap, collect paying once.
 
-**S3 Retire the garden (save version 2).** Two commits because it passes 20 files.
+**S3 Retire the garden (no save version bump, see Codex finding 4).** Two commits because it passes 20 files.
 - Remove `GardenService`, `GardenController`, `Garden.luau`, `GardenConfig`, `PlantTypes`,
   the plant asset contracts, the garden remotes and their tests.
-- The first save migration (version 1 to 2): drop `plots`; refund planted seeds and the bought
-  plot and growth upgrades in Sunbeams and fluff; add `pens`; existing clouds read as Common.
+- Reconcile, not a migration: `plots` stays saved but unused; `gardenRetired` is set once and
+  pays back planted seeds and the bought plot and growth upgrades at frozen prices; `pens` is
+  added; existing clouds read as Common.
 - The guided opening becomes: catch, put a cloud in a pen, catch two more, collect Sunbeams.
   Quests "Harvest" and "Plant" become "Collect %d Sunbeams" and "Fill %d pens".
 - Upgrades keep the net; plots and growth go (pens come from island levels). Garden visits become
@@ -1520,9 +1521,9 @@ commit of 20 files or fewer. Numbers are placeholders in config, tuned from tele
 **S4 Tow it home.**
 - A caught cloud joins your collection at once (nothing is ever lost) and floats behind you on a
   rope until you reach your island, where it docks in the first empty pen. It earns only once
-  docked. One tow at a time: a new catch sends the last one straight home.
+  docked. Up to 3 tows; later catches wait at home, earning nothing, until put in a pen.
 - The towed model is server-made so other players see it. Epic and up tow a little slower.
-- Respawn, world travel or leaving docks it at once.
+- Respawn and portals keep the tow. Leaving puts towed clouds in the collection, not in pens.
 
 **S5 Soft stealing and the pen lock.**
 - Another player can hold a "Snatch" prompt on a cloud you are towing (1.5 s) or on an unlocked
@@ -1549,6 +1550,36 @@ effects, and more cloud kinds per world. Claude ships stand-ins first, per D29.
 snatched cloud can't be traded, fused or put in another pen until it returns. Full collection
 still converts to fluff (unchanged). Pens never pay for a cloud the player no longer owns.
 Offline pay is computed from `lastSeen` once on load.
+
+### Codex adversarial review (2026-12-08, gpt-6.1-sol) and Ciel's calls
+
+Verdict "needs-attention", five findings. All accepted; the slices above change as follows.
+
+1. **Tiers lost in trades and gifts (high).** `Transfer` copies only type and variant. S1 adds
+   `tier` to transfer bundles, their cleaning, refunds and grants, and trade offers group by type,
+   variant and tier. Tests: a trade and an aborted-trade refund keep two tiers of one kind apart.
+2. **Borrowed income counted twice (high).** One earning place per cloud: while borrowed, the
+   owner's pen pauses (in memory) and only the borrower's visitor pen earns. The cloud returns
+   before either player's final save (PenService settles on PlayerRemoving before DataService
+   saves). A server crash loses both in-memory states; the owner's offline pay can then cover at
+   most one loan (3 minutes of one cloud). That bound is accepted and written down. Tests: owner
+   leaves, borrower leaves, both rejoin, and the total paid stays within the bound.
+3. **Snatching the same cloud again and again (high).** A returned cloud is safe for 10 minutes.
+   An owner can have at most one cloud borrowed at a time, and a player can hold at most one
+   borrowed cloud. Turning "Let others snatch" off, by either player, ends a loan at once. Worst
+   case: one cloud away 3 minutes in every 13. Tests: repeat snatches across lock cycles.
+4. **Save version 2 strands players on old servers (high).** No version bump. `plots` stays in the
+   save, unused (still validated, so an older build can still load it). `pens` and a
+   `gardenRetired` flag arrive by reconcile, like `book` did. The refund pays once, when the flag
+   is first set, at prices frozen in the refund code. An older build reading a newer save keeps
+   working; it just ignores pens.
+5. **Instant docking skips the walk home (medium).** A towed cloud docks only when you arrive home.
+   Respawn and portals keep the tow (it re-attaches). You can tow up to 3; later catches wait at
+   home and earn nothing until you put them in a pen. Leaving the game puts towed clouds in your
+   collection, not in pens. Docking is checked on the server (your island's area, a free pen).
+6. **Economy first (next steps).** S2 starts with `PenConfig` pacing targets and a Lune test that
+   checks pen rates against island level costs and net prices (each level about 4 to 10 minutes of
+   active play with typical pens), before any earnings are saved.
 
 ### After Master's choices
 

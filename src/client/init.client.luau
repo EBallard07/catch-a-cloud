@@ -10,6 +10,7 @@ local order = {
 	"CloudVisualController",
 	"EffectsController",
 	"MinigameUI",
+	"RevealUI",
 	"CatchController",
 	"SpawnController",
 	"GuideController",

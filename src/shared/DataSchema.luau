@@ -23,6 +23,9 @@ local CollectableConfig = if script
 	then require(script.Parent.Config.CollectableConfig)
 	else require("./Config/CollectableConfig")
 local DataConfig = if script then require(script.Parent.Config.DataConfig) else require("./Config/DataConfig")
+local RarityConfig = if script
+	then require(script.Parent.Config.RarityConfig)
+	else require("./Config/RarityConfig")
 
 local DataSchema = {}
 
@@ -88,7 +91,7 @@ for _, id in DataSchema.VARIANTS do
 end
 
 export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
-export type CloudEntry = { type: string, caughtAt: number, variant: string? }
+export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string? } -- tier: D31, nil = Common
 export type Data = {
 	version: number,
 	currency: number,
@@ -393,6 +396,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 		if cloud.variant ~= nil and not VARIANT_SET[cloud.variant] then
 			return false, "bad_cloud_entry"
 		end
+		if cloud.tier ~= nil and not (RarityConfig :: any).Tiers[cloud.tier] then
+			return false, "bad_cloud_entry"
+		end
 	end
 	if type(data.plots) ~= "table" or #data.plots ~= DataSchema.PLOT_COUNT then
 		return false, "bad_plots"
@@ -615,12 +621,14 @@ end
 -- Adds a caught cloud. Returns its uid, or nil if the collection is full or
 -- the type is unknown. Owned clouds are never removed to make room.
 -- `variant` is "Golden" or "Rainbow" (D23), or nil for a normal cloud.
+-- `tier` is a rarity tier (D31); nil or the lowest tier is stored as nil.
 function DataSchema.addCloud(
 	data: Data,
 	cloudType: string,
 	now: number,
 	cap: number,
-	variant: string?
+	variant: string?,
+	tier: string?
 ): string?
 	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
 		return nil
@@ -628,9 +636,15 @@ function DataSchema.addCloud(
 	if variant ~= nil and not VARIANT_SET[variant] then
 		return nil
 	end
+	if tier ~= nil and not (RarityConfig :: any).Tiers[tier] then
+		return nil
+	end
+	if tier == (RarityConfig :: any).Order[1] then
+		tier = nil -- Common is the default; saves stay small
+	end
 	local uid = tostring(data.nextCloudUid)
 	data.nextCloudUid += 1
-	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant }
+	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant, tier = tier }
 	return uid
 end
 
@@ -645,6 +659,7 @@ function DataSchema.transferConfig(): Transfer.Config
 			itemMax = CollectableConfig.MaxOwned,
 			cloudTypes = CLOUD_TYPE_SET,
 			variants = VARIANT_SET,
+			tiers = (RarityConfig :: any).Tiers,
 		}
 	end
 	return transferCfg
@@ -674,10 +689,13 @@ function DataSchema.view(data: Data): { [string]: any }
 		}
 	end
 	local kinds = {}
+	local stacks = {}
 	for uid, cloud in data.clouds do
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
 		local kind = cloud.type .. ":" .. (cloud.variant or "Normal")
 		kinds[kind] = (kinds[kind] or 0) + 1
+		local stack = Transfer.stackKey(cloud)
+		stacks[stack] = (stacks[stack] or 0) + 1
 		local weather = DataSchema.WEATHER[cloud.type]
 		if not used[uid] and weather then
 			free[weather] = (free[weather] or 0) + 1
@@ -697,6 +715,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		worlds = deepCopy(data.worlds),
 		bookPages = deepCopy(data.bookPages),
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
+		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many owned
 		pet = data.pet,
 		critters = deepCopy(data.critters),
 		settings = deepCopy(data.settings),

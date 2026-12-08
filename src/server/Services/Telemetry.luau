@@ -77,6 +77,9 @@ function Telemetry.catchResult(player: Player, style: string, success: boolean, 
 		if type(extra.variant) == "string" then
 			logCustom(player, "CatchVariant_" .. extra.variant) -- D23 Golden and Rainbow catches
 		end
+		if type(extra.tier) == "string" then
+			logCustom(player, "CatchTier_" .. extra.tier) -- D31 rarity odds, checked against config
+		end
 		local joined = joinTime[player]
 		if joined then
 			local seconds = os.clock() - joined

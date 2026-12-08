@@ -178,4 +178,17 @@ tests["DataSchema: view shows plot weather and free clouds, never uids"] = funct
 	assert(view.freeClouds.Sunny == 1 and view.clouds.Sunny == 2, "free counts wrong")
 end
 
+tests["DataSchema: clouds keep a rarity tier and refuse a fake one (D31)"] = function()
+	local d = DataSchema.template()
+	local epic = assert(DataSchema.addCloud(d, "Sunny", 1, 200, nil, "Epic"))
+	local common = assert(DataSchema.addCloud(d, "Sunny", 1, 200, nil, "Common"))
+	assert(d.clouds[epic].tier == "Epic", "tier saved")
+	assert(d.clouds[common].tier == nil, "Common is stored as no tier")
+	assert(DataSchema.addCloud(d, "Sunny", 1, 200, nil, "Shiny") == nil, "fake tier refused")
+	local loaded = assert(DataSchema.load(d))
+	assert(loaded.clouds[epic].tier == "Epic", "tier survives a load")
+	d.clouds[epic].tier = "Shiny"
+	assert(DataSchema.validate(d) == false, "a fake tier fails validation")
+end
+
 return tests

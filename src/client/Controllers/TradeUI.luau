@@ -67,11 +67,13 @@ local function emptyOffer(): Offer
 	return { clouds = {}, decor = {}, items = {} }
 end
 
+-- "Sunny:Golden" or "Sunny:Golden:Epic" (D31) -> "Epic Golden Sunny Cloud"
 local function cloudName(kind: string): string
-	local t, v = string.match(kind, "^(%w+):(%w+)$")
+	local t, v, r = string.match(kind, "^(%w+):(%w+):?(%w*)$")
 	local def = t and (CloudTypes :: any)[t]
 	local base = if def then def.displayName else (t or kind)
-	return if v and v ~= "Normal" then v .. " " .. base else base
+	local name = if v and v ~= "Normal" then v .. " " .. base else base
+	return if r and r ~= "" and r ~= "Common" then r .. " " .. name else name
 end
 
 -- "Golden Sunny Cloud, 2 Sun Lamp, Cloud Hat" (or "nothing yet").
@@ -100,7 +102,7 @@ local function bundleSummary(b: any): string
 	end
 	local kinds = {}
 	for _, c in b.clouds or {} do
-		table.insert(kinds, c.type .. ":" .. (c.variant or "Normal"))
+		table.insert(kinds, c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common"))
 	end
 	return summary({ clouds = kinds, decor = b.decor, items = b.items })
 end
@@ -129,7 +131,7 @@ end
 -- What you could offer: free cloud kinds, unplaced decor, tradeable items.
 local function choices(): { { key: string, label: string, have: number, group: string } }
 	local list = {}
-	for kind, n in view.cloudKinds or {} do
+	for kind, n in view.cloudStacks or view.cloudKinds or {} do
 		table.insert(list, { key = kind, label = cloudName(kind), have = n, group = "clouds" })
 	end
 	local island = view.island or {}

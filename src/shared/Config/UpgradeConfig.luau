@@ -3,7 +3,7 @@
 -- nothing gated behind them (every cloud type and plant works without any
 -- upgrade). All numbers are placeholders, tuned in playtests.
 
-export type Tier = { sunbeams: number, fluff: number, effect: number }
+export type Tier = { sunbeams: number, fluff: number, effect: number, luck: number? } -- luck: D31 rarity odds
 export type Upgrade = {
 	id: string, -- matches the key in the save's `upgrades` table
 	displayName: string,
@@ -28,13 +28,14 @@ local UpgradeConfig: { [string]: Upgrade } = {
 	net = {
 		id = "net",
 		displayName = "Better net",
-		describe = "Catch window x%s",
+		describe = "Catch window x%s, more rare clouds",
 		order = 2,
 		-- effect: multiplier on the Track net (hit radius)
+		-- luck (D31): multiplies every rarity weight above Common
 		tiers = {
-			{ sunbeams = 20, fluff = 15, effect = 1.15 },
-			{ sunbeams = 70, fluff = 45, effect = 1.3 },
-			{ sunbeams = 180, fluff = 100, effect = 1.45 },
+			{ sunbeams = 20, fluff = 15, effect = 1.15, luck = 1.5 },
+			{ sunbeams = 70, fluff = 45, effect = 1.3, luck = 2.2 },
+			{ sunbeams = 180, fluff = 100, effect = 1.45, luck = 3 },
 		},
 	},
 	growth = {

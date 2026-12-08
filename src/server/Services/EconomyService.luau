@@ -15,6 +15,8 @@ local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
+local Rarity = require(Shared:WaitForChild("Rarity"))
+local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
@@ -56,7 +58,8 @@ end
 function EconomyService.rewardCatch(
 	player: Player,
 	cloud: { id: string, cloudType: string, isStarter: boolean },
-	variant: string?
+	variant: string?,
+	tier: string?
 ): CatchReward
 	local reward: CatchReward = {
 		granted = false,
@@ -81,7 +84,9 @@ function EconomyService.rewardCatch(
 		-- work out everything first, then write, so a failure changes nothing
 		local full = DataSchema.cloudCount(data) >= DataConfig.CollectionCap
 		local fluff = Economy.fluffForCatch({
-			baseFluff = def.fluff * Variants.fluffMultiplier(VariantConfig :: any, variant),
+			baseFluff = def.fluff
+				* Variants.fluffMultiplier(VariantConfig :: any, variant)
+				* Rarity.fluffMultiplier(RarityConfig :: any, tier),
 			isStarter = cloud.isStarter,
 			priorCatches = totalCatches(data),
 			lastFluffAt = paid[cloud.id],
@@ -101,7 +106,8 @@ function EconomyService.rewardCatch(
 				cloud.cloudType,
 				os.time(),
 				DataConfig.CollectionCap,
-				variant
+				variant,
+				tier
 			) ~= nil
 		end
 		-- Cloud Book (D23): count the catch; a new entry pays Sunbeams once

@@ -285,4 +285,42 @@ tests["Refund: an aborted trade gives everything back even if the space was fill
 	assert(Transfer.capAdd(50, 70, 99) == 99)
 end
 
+tests["Transfer: tiers survive a trade and an aborted-trade refund (D31)"] = function()
+	local a, b = DataSchema.template(), DataSchema.template()
+	DataSchema.addCloud(a, "Sunny", NOW, CAP, nil, nil)
+	DataSchema.addCloud(a, "Sunny", NOW, CAP, nil, "Legendary")
+	-- an old-style kind means the Common one, never the Legendary
+	local picked = assert(Transfer.pickClouds(a, { "Sunny:Normal" }))
+	assert(a.clouds[picked[1]].tier == nil, "two-part kind picked a rare cloud")
+	local rare = assert(Transfer.pickClouds(a, { "Sunny:Normal:Legendary" }))
+	assert(a.clouds[rare[1]].tier == "Legendary", "three-part kind picks the tier")
+	assert(Transfer.pickClouds(a, { "Sunny:Normal:Epic" }) == nil, "a tier you don't have")
+	-- trade the Legendary
+	local e = Transfer.take(a, { clouds = rare, decor = {}, items = {} }, "r1", 2, "trade", NOW)
+	assert(e.bundle.clouds[1].tier == "Legendary", "bundle keeps the tier")
+	assert(Transfer.receive(b, "r1", e.bundle, cfg, DataSchema.addCloud, NOW, CAP))
+	local got = nil
+	for _, c in b.clouds do
+		got = c
+	end
+	assert(got and got.tier == "Legendary", "receiver got a Common")
+	-- an aborted trade refunds the tier too
+	local c = DataSchema.template()
+	DataSchema.addCloud(c, "Rainy", NOW, CAP, "Golden", "Mythic")
+	local uid = next(c.clouds)
+	Transfer.take(c, { clouds = { uid :: string }, decor = {}, items = {} }, "r2", 2, "trade", NOW)
+	assert(Transfer.refund(c, "r2", cfg, DataSchema.addCloud, NOW, CAP))
+	local back = nil
+	for _, cl in c.clouds do
+		back = cl
+	end
+	assert(back and back.tier == "Mythic" and back.variant == "Golden", "refund lost the tier")
+	-- cleaned bundles from messages keep valid tiers and drop junk ones
+	local clean = Transfer.cleanBundle(
+		{ clouds = { { type = "Sunny", tier = "Epic" }, { type = "Sunny", tier = "Fake" } } },
+		cfg
+	)
+	assert(clean and #clean.clouds == 1 and clean.clouds[1].tier == "Epic", "clean kept a junk tier")
+end
+
 return tests
