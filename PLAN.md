@@ -951,3 +951,36 @@ critter on a small island, see each sky look, and keep the console clean.
 - Ten small worlds (Emile chose fewer, bigger ones).
 - Separate places with teleports (D25 reasons).
 - Paid world passes (no paid content until D6 to D8).
+
+**Codex adversarial review (2026-12-07), taken in.** Verdict "needs attention"; Ciel's calls:
+- *Falls far from the hub* (high, partly right). The 2,048-stud FallReset plane does not reach
+  the worlds, so its Touched event can't fire there. The quarter-second height check compares
+  Y only, so it already catches a fall anywhere. Kept, and a test checks it at every slot
+  centre and at the edge of each world's reach.
+- *Streaming* (high, right). Each world is one Atomic model, so it streams in whole or not at
+  all. The ring moves from 1,800 to **2,000 studs**, and every world must fit inside a
+  **reach of 240 studs** from its centre. The closest future pair of slots (36 degrees apart)
+  is then 1,236 studs apart. That leaves a 756-stud gap between their outer edges, more than
+  the 600 radius. A test computes this from the config, and the asset contract checks that
+  every part sits within the reach.
+- *Clouds across the islands* (high, right). Each world now has spawn spots: the main island
+  first, then each `Isle_n` model, read by WorldService. Roaming clouds go round the spots
+  in turn, each inside its own spot's radius.
+- *Server-side bounce* (medium, rejected). The client owns its character's physics. A
+  modified client can already set any speed, so a server impulse would add nothing. The
+  client caps the height (45 studs at most) and waits 0.8 s between bounces. The bounce
+  stores nothing and pays nothing.
+- *Part budget* (medium, right). The contract counts every part under `World/Worlds/<id>`,
+  including the portal and spawn, and allows at most 1,200. Critters stay in their own folder
+  at 15 parts each, and clouds are spawned at runtime. The check runs from C1 on.
+- *Critter total* (medium). The Meadow pays its +50 too: 46 x 10 + 6 x 50 = 760. A test
+  computes this from the config. A player who finished a D25 page gets the +50 again once
+  the two new critters are found. That is a new page bonus, and it's small.
+- *Rollout* (medium, right on the wording). Publishing alone does not restart servers. The
+  owner restarts them from the Creator Dashboard after publishing, because an old server
+  refuses a save that holds a new cloud type.
+- *Phone UI* (low, taken). The book tabs and the scrolling Sticker Page are checked in
+  Studio's Device Simulator at phone size.
+- Also changed while reading the code: small islands sit 185 to 200 studs out (radius 35 to
+  40), so each bridge spans about 40 studs. The world looks, the ambience and the cloud
+  template list move into config, so a new world needs no code.
