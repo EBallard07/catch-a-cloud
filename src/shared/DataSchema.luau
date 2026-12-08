@@ -27,6 +27,9 @@ local RarityConfig = if script
 	then require(script.Parent.Config.RarityConfig)
 	else require("./Config/RarityConfig")
 local PenConfig = if script then require(script.Parent.Config.PenConfig) else require("./Config/PenConfig")
+local EconomyConfig = if script
+	then require(script.Parent.Config.EconomyConfig)
+	else require("./Config/EconomyConfig")
 local CloudTypes = if script then require(script.Parent.Config.CloudTypes) else require("./Config/CloudTypes")
 local Pens = if script then require(script.Parent.Pens) else require("./Pens")
 
@@ -199,6 +202,33 @@ DataSchema.deepCopy = deepCopy
 
 -- Adds any field the template has and the data lacks (new fields in later
 -- updates). Never overwrites a value that is already there.
+-- What the retired garden cost (D31 S3): every bought plots and growth tier
+-- and each planted seed, at prices frozen here so a later price change can't
+-- change the refund. Pure; returns Sunbeams, fluff.
+local FROZEN_PLOTS = { { 30, 10 }, { 90, 30 }, { 220, 70 } }
+local FROZEN_GROWTH = { { 40, 10 }, { 120, 35 }, { 300, 80 } }
+local FROZEN_SEED = 25 -- Sunbeams per plant still in the ground
+function DataSchema.gardenRefund(data: any): (number, number)
+	local sunbeams, fluff = 0, 0
+	local function tiers(list: { { number } }, level: any)
+		local n = if type(level) == "number" and level == level
+			then math.clamp(math.floor(level), 0, #list)
+			else 0
+		for i = 1, n do
+			sunbeams += list[i][1]
+			fluff += list[i][2]
+		end
+	end
+	tiers(FROZEN_PLOTS, data.upgrades.plots)
+	tiers(FROZEN_GROWTH, data.upgrades.growth)
+	for _, plot in data.plots do
+		if type(plot) == "table" and type(plot.seed) == "string" then
+			sunbeams += FROZEN_SEED
+		end
+	end
+	return sunbeams, fluff
+end
+
 -- What Pens.luau needs from config (D31).
 local penCtx: any = nil
 function DataSchema.penCtx(): Pens.Ctx
@@ -378,6 +408,29 @@ local function repair(data: any)
 				end
 			end
 		end
+	end
+	-- D31 S3: the garden is retired. Once per save, pay back what it cost and
+	-- clear it; plots stay saved (an older build still loads this save)
+	if
+		data.gardenRetired == false
+		and type(data.plots) == "table"
+		and type(data.upgrades) == "table"
+		and type(data.currency) == "number" -- wrong types are left for validate() to reject
+		and type(data.fluff) == "number"
+	then
+		local sunbeams, fluff = DataSchema.gardenRefund(data)
+		data.currency = math.min(data.currency + sunbeams, EconomyConfig.MaxBalance)
+		data.fluff = math.min(data.fluff + fluff, EconomyConfig.MaxBalance)
+		for _, plot in data.plots do
+			if type(plot) == "table" then
+				plot.seed = nil
+				plot.growth = 0
+				plot.cloudUid = nil
+			end
+		end
+		data.upgrades.plots = 0
+		data.upgrades.growth = 0
+		data.gardenRetired = true
 	end
 	-- D31: pens hold only open slots and clouds the player owns, one pen each
 	if type(data.clouds) == "table" then
@@ -706,23 +759,6 @@ function DataSchema.view(data: Data): { [string]: any }
 	for _, id in DataSchema.CLOUD_TYPES do
 		byType[id] = 0
 	end
-	-- free clouds by garden weather (D25: a Cotton Candy cloud counts as Sunny)
-	local free = { Sunny = 0, Rainy = 0, Windy = 0 }
-	local used = {}
-	local plots = {}
-	for i, plot in data.plots do
-		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
-		if plot.cloudUid then
-			used[plot.cloudUid] = true
-		end
-		-- the client sees each plot's cloud weather, never uids
-		plots[i] = {
-			unlocked = plot.unlocked,
-			seed = plot.seed,
-			growth = plot.growth,
-			cloudType = if cloud then DataSchema.WEATHER[cloud.type] else nil, -- the weather (D25)
-		}
-	end
 	local kinds = {}
 	local stacks = {}
 	local penned = Pens.penned(data)
@@ -745,19 +781,12 @@ function DataSchema.view(data: Data): { [string]: any }
 			local stack = Transfer.stackKey(cloud)
 			stacks[stack] = (stacks[stack] or 0) + 1
 		end
-		local weather = DataSchema.WEATHER[cloud.type]
-		if not used[uid] and weather then
-			free[weather] = (free[weather] or 0) + 1
-		end
 	end
 	return {
 		currency = data.currency,
 		fluff = data.fluff,
 		clouds = byType,
-		freeClouds = free,
 		cloudTotal = DataSchema.cloudCount(data),
-		harvests = data.stats.harvests,
-		plots = plots,
 		upgrades = deepCopy(data.upgrades),
 		book = deepCopy(data.book),
 		quests = deepCopy(data.quests),

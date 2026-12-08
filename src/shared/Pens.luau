@@ -128,6 +128,24 @@ function Pens.clear(ctx: Ctx, data: any, slot: any, now: number): (boolean, stri
 	return true, nil, paid
 end
 
+-- A visitor's cheer (D31, replaces watering): adds `seconds` of the pen's rate
+-- to what it holds (the hold still caps it). Returns ok, reason.
+function Pens.cheer(ctx: Ctx, data: any, slot: any, seconds: number, now: number): (boolean, string?)
+	local key = slotKey(ctx, data, slot)
+	local pen = key and data.pens[key]
+	if not pen then
+		return false, "empty"
+	end
+	local rate = Pens.rate(ctx, data.clouds[pen.uid])
+	if rate <= 0 then
+		return false, "empty"
+	end
+	-- settle what it made so far, then add the cheer
+	pen.pending = Pens.held(ctx, data, pen, now) + rate * seconds
+	pen.since = now
+	return true, nil
+end
+
 -- Sunbeams per second from every pen.
 function Pens.totalRate(ctx: Ctx, data: any): number
 	local total = 0

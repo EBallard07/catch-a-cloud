@@ -4,7 +4,7 @@
 
 export type QuestDef = {
 	id: string,
-	event: string, -- "catch", "harvest", "plant" or "drop"
+	event: string, -- "catch", "collect" (Sunbeams from pens), "pen" or "drop"
 	cloudType: string?, -- catch quests: only this cloud type counts
 	variant: string?, -- catch quests: only this variant counts
 	world: string?, -- D25: only offered once this Sky World is open
@@ -87,8 +87,14 @@ local ActivityConfig = {
 				reward = 75,
 				text = "Catch %d Coral Puffs",
 			},
-			{ id = "harvest", event = "harvest", goal = 2, reward = 30, text = "Harvest %d plants" },
-			{ id = "plant", event = "plant", goal = 3, reward = 20, text = "Plant %d seeds" },
+			{
+				id = "collect",
+				event = "collect",
+				goal = 300,
+				reward = 30,
+				text = "Collect %d Sunbeams from pens",
+			},
+			{ id = "pen", event = "pen", goal = 2, reward = 20, text = "Put %d clouds in pens" },
 			{ id = "drops", event = "drop", goal = 8, reward = 25, text = "Collect %d Sun Drops" },
 		} :: { QuestDef },
 	},

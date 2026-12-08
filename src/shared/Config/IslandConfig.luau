@@ -54,6 +54,12 @@ local IslandConfig = {
 	TierAngle = -50, -- level 8: the floating tier, beyond the far edge
 
 	FloatingClouds = 12, -- caught clouds that float round the island
+
+	-- home islands placed in Workspace/World/Homes (D9: 6 to 8 players per server; D18).
+	-- The game uses the homes that are placed; the startup check warns if the
+	-- count differs from this. Set Max Players to match. (Moved from the
+	-- retired GardenConfig in D31.)
+	HomeCount = 8,
 }
 
 return IslandConfig
