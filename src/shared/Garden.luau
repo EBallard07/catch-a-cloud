@@ -5,6 +5,7 @@
 -- is the only caller that applies these to a save.
 
 local Economy = if script then require(script.Parent.Economy) else require("./Economy")
+local DataSchema = if script then require(script.Parent.DataSchema) else require("./DataSchema")
 
 local Garden = {}
 
@@ -44,8 +45,14 @@ function Garden.seedPrice(
 	return plant.price
 end
 
--- uid of an owned cloud of `cloudType` that sits on no plot, lowest uid first.
-function Garden.freeCloud(data: any, cloudType: string): string?
+-- Does this owned cloud bring `weather`? Sky World clouds count as one of the
+-- three weathers (D25: Cotton Candy grows Sun Melons).
+local function brings(cloud: any, weather: string): boolean
+	return cloud ~= nil and DataSchema.weatherOf(cloud.type) == weather
+end
+
+-- uid of an owned cloud of `weather` that sits on no plot, lowest uid first.
+function Garden.freeCloud(data: any, weather: string): string?
 	local used = {}
 	for _, plot in data.plots do
 		if plot.cloudUid then
@@ -55,14 +62,14 @@ function Garden.freeCloud(data: any, cloudType: string): string?
 	local best: string?, bestN = nil, math.huge
 	for uid, cloud in data.clouds do
 		local n = tonumber(uid) or math.huge
-		if cloud.type == cloudType and not used[uid] and n < bestN then
+		if brings(cloud, weather) and not used[uid] and n < bestN then
 			best, bestN = uid, n
 		end
 	end
 	return best
 end
 
--- Free clouds by type, for the client view.
+-- Free clouds by weather, for the client view.
 function Garden.freeCloudCounts(data: any): { [string]: number }
 	local used = {}
 	for _, plot in data.plots do
@@ -72,8 +79,9 @@ function Garden.freeCloudCounts(data: any): { [string]: number }
 	end
 	local counts = { Sunny = 0, Rainy = 0, Windy = 0 }
 	for uid, cloud in data.clouds do
-		if not used[uid] then
-			counts[cloud.type] = (counts[cloud.type] or 0) + 1
+		local weather = DataSchema.weatherOf(cloud.type)
+		if not used[uid] and weather then
+			counts[weather] = (counts[weather] or 0) + 1
 		end
 	end
 	return counts
@@ -111,7 +119,7 @@ function Garden.plant(
 	data.currency = balance
 	plot.seed = plantId
 	plot.growth = 0
-	if plot.cloudUid and (data.clouds[plot.cloudUid] or {}).type ~= plant.weather then
+	if plot.cloudUid and not brings(data.clouds[plot.cloudUid], plant.weather) then
 		plot.cloudUid = nil
 	end
 	if not plot.cloudUid then
@@ -141,7 +149,7 @@ function Garden.assign(data: any, index: any, assign: any, plants: Plants): (boo
 	if not plant then
 		return false, "no_seed"
 	end
-	if plot.cloudUid and (data.clouds[plot.cloudUid] or {}).type == plant.weather then
+	if plot.cloudUid and brings(data.clouds[plot.cloudUid], plant.weather) then
 		return false, "has_cloud"
 	end
 	local uid = Garden.freeCloud(data, plant.weather)
@@ -188,7 +196,7 @@ function Garden.grow(data: any, seconds: number, plants: Plants, speed: number):
 	for _, plot in data.plots do
 		local plant = plot.seed and plants[plot.seed]
 		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
-		if plant and cloud and cloud.type == plant.weather and plot.growth < 1 then
+		if plant and brings(cloud, plant.weather) and plot.growth < 1 then
 			plot.growth = math.min(1, plot.growth + seconds / plant.growSeconds * speed)
 			changed = true
 		end

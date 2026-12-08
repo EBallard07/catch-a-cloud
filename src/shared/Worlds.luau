@@ -1,0 +1,170 @@
+--!strict
+-- Rules for Sky Worlds (D25, PLAN.md section 20): which worlds a save has
+-- opened, what opening one costs, and which portal trips are allowed; and
+-- the D26 layout maths (ring slots, gaps, cloud spots, bounce speed). Pure
+-- Luau with no Roblox globals so Lune can test every path; WorldService and
+-- the portal UI share it.
+
+local Worlds = {}
+
+export type Config = {
+	Hub: string,
+	Order: { string },
+	Worlds: { [string]: { id: string, price: number, order: number } },
+}
+
+-- Is `worldId` a world in the config?
+function Worlds.exists(cfg: Config, worldId: any): boolean
+	return type(worldId) == "string" and cfg.Worlds[worldId] ~= nil
+end
+
+-- Can this save go to `worldId`? The hub and free worlds are always open.
+function Worlds.isOpen(cfg: Config, data: any, worldId: any): boolean
+	if not Worlds.exists(cfg, worldId) then
+		return false
+	end
+	if worldId == cfg.Hub or cfg.Worlds[worldId].price <= 0 then
+		return true
+	end
+	return type(data.worlds) == "table" and data.worlds[worldId] == true
+end
+
+-- Every open world id, in config order (for the client view).
+function Worlds.openList(cfg: Config, data: any): { string }
+	local list = {}
+	for _, id in cfg.Order do
+		if Worlds.isOpen(cfg, data, id) then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
+-- Opens `worldId` for Sunbeams. Changes `data` only when it returns true;
+-- otherwise returns false and why: "unknown", "already_open" or "short".
+function Worlds.unlock(cfg: Config, data: any, worldId: any): (boolean, string?, number?)
+	if not Worlds.exists(cfg, worldId) then
+		return false, "unknown", nil
+	end
+	if Worlds.isOpen(cfg, data, worldId) then
+		return false, "already_open", nil
+	end
+	local price = cfg.Worlds[worldId].price
+	if type(data.currency) ~= "number" or data.currency < price then
+		return false, "short", price
+	end
+	data.currency -= price
+	data.worlds[worldId] = true
+	return true, nil, price
+end
+
+-- Keeps only known, paid world ids set to true; anything else is dropped
+-- (a world removed from the config, or broken data). Mutates and returns.
+function Worlds.clean(cfg: Config, worlds: any): { [string]: boolean }
+	local clean = {}
+	if type(worlds) == "table" then
+		for id, value in worlds do
+			if value == true and Worlds.exists(cfg, id) and id ~= cfg.Hub then
+				clean[id] = true
+			end
+		end
+	end
+	return clean
+end
+
+-- Where a portal leads. A portal named after a world goes there from the hub;
+-- the "Home" portal in a world goes back to the hub. Returns the destination,
+-- or nil and why: "unknown" or "wrong_side" (the player isn't where the
+-- portal stands).
+function Worlds.portalTarget(cfg: Config, portal: any, current: any): (string?, string?)
+	if portal == "Home" then
+		if current == cfg.Hub or not Worlds.exists(cfg, current) then
+			return nil, "wrong_side"
+		end
+		return cfg.Hub, nil
+	end
+	if not Worlds.exists(cfg, portal) or portal == cfg.Hub then
+		return nil, "unknown"
+	end
+	if current ~= cfg.Hub then
+		return nil, "wrong_side"
+	end
+	return portal, nil
+end
+
+-- Layout (D26, PLAN.md section 21) ---------------------------------------
+
+export type Layout = {
+	Ring: number,
+	Slots: number,
+	SlotStart: number,
+	GroundY: number,
+	Reach: number,
+	HubReach: number,
+	StreamingRadius: number,
+}
+
+-- Degrees of ring slot `slot` (1 to Slots).
+function Worlds.slotAngle(layout: Layout, slot: number): number
+	return layout.SlotStart + (slot - 1) * (360 / layout.Slots)
+end
+
+-- Where a world's centre goes (x, z), from its slot. The hub is at the origin.
+function Worlds.slotCenter(layout: Layout, slot: number): (number, number)
+	local a = math.rad(Worlds.slotAngle(layout, slot))
+	return math.cos(a) * layout.Ring, math.sin(a) * layout.Ring
+end
+
+-- The narrowest empty gap, in studs, between two worlds' reaches if every
+-- slot were filled (neighbouring slots), and between the hub and any world.
+-- Each must be wider than the streaming radius, so a player streams in only
+-- the world they are in (Codex review).
+function Worlds.gaps(layout: Layout): (number, number)
+	local x1, z1 = Worlds.slotCenter(layout, 1)
+	local x2, z2 = Worlds.slotCenter(layout, 2)
+	local between = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2) - 2 * layout.Reach
+	local fromHub = layout.Ring - layout.Reach - layout.HubReach
+	return between, fromHub
+end
+
+export type Spot = { x: number, y: number, z: number, r: number }
+
+-- The home point of roaming cloud number `index` (1-based) of a world whose
+-- islands are `spots` (main island first). Clouds take the spots in turn, so
+-- every small island gets clouds too, and each sits `share` of its spot's
+-- radius out at `angle` radians. Returns x, z and the spot's ground height.
+function Worlds.roamPoint(
+	spots: { Spot },
+	index: number,
+	share: number,
+	angle: number
+): (number, number, number)
+	local spot = spots[((index - 1) % #spots) + 1]
+	local d = spot.r * share
+	return spot.x + math.cos(angle) * d, spot.z + math.sin(angle) * d, spot.y
+end
+
+-- The upward speed that lifts a jumper `height` studs under `gravity`, with
+-- the height capped at `maxHeight` (a bounce cloud never throws anyone far).
+function Worlds.bounceSpeed(height: any, gravity: number, maxHeight: number): number
+	local h = if type(height) == "number" and height == height then height else 0
+	h = math.clamp(h, 0, maxHeight)
+	return math.sqrt(2 * gravity * h)
+end
+
+-- Cloud type ids that live in `worldId`, sorted.
+function Worlds.cloudTypesIn(
+	cloudTypes: { [string]: { world: string, enabled: boolean } },
+	worldId: string
+): { string }
+	local list = {}
+	for id, def in cloudTypes do
+		if def.world == worldId and def.enabled then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+return Worlds

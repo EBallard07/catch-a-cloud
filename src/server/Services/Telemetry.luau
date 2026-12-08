@@ -31,6 +31,11 @@ local function logCustom(player: Player, name: string, value: number?)
 	end)
 end
 
+-- A named custom event, e.g. "WorldTrip_CandySky" (D25).
+function Telemetry.event(player: Player, name: string, value: number?)
+	logCustom(player, name, value)
+end
+
 -- Economy event (AnalyticsService:LogEconomyEvent). `amount` is positive;
 -- `flow` is "Source" (earned) or "Sink" (spent). Signature checked against
 -- the Creator Hub reference on 2026-12-07.

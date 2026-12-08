@@ -89,6 +89,7 @@ type SubmitResult = {
 	bookBonus: number?, -- Sunbeams for a new Cloud Book entry (D23)
 	newEntry: boolean?,
 	bookComplete: boolean?,
+	bookPage: string?, -- D25: the world page the entry is on
 }
 
 -- Applies a passed challenge. Fails with "not_ready" if the save could not be
@@ -102,6 +103,11 @@ local function grant(
 	local cloud = CloudService.getCloud(challenge.cloudId)
 	if not cloud then
 		return { success = false, reason = "no_cloud" }
+	end
+	-- the player must still be in the cloud's world (D25): a portal trip mid-catch voids it
+	if cloud.world ~= WorldService.worldOf(player) then
+		Telemetry.catchResult(player, challenge.style, false, { reason = "other_world" })
+		return { success = false, reason = "other_world" }
 	end
 	local reward = EconomyService.rewardCatch(player, cloud, challenge.variant)
 	if not reward.granted then
@@ -126,6 +132,7 @@ local function grant(
 		bookBonus = reward.bookBonus,
 		newEntry = reward.newEntry,
 		bookComplete = reward.bookComplete,
+		bookPage = reward.bookPage,
 	}
 end
 
@@ -163,6 +170,11 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 	local def = CloudTypes[cloud.cloudType]
 	if not def or not def.enabled then
 		return nil, "no_cloud"
+	end
+	-- only clouds in the world the server says the player is in (D25), so
+	-- moving a character next to another island's cloud catches nothing
+	if cloud.world ~= WorldService.worldOf(player) then
+		return nil, "other_world"
 	end
 	if CatchConfig.PerPlayerCatches and (state.recatchUntil[cloudId] or 0) > t then
 		return nil, "recently_caught"

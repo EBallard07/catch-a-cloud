@@ -49,15 +49,21 @@ function Variants.bookBonus(cfg: Config, key: string): number
 end
 
 -- What catching `key` is worth from the book, before the book is updated:
--- the Sunbeam bonus, whether the entry is new, and whether it fills the book.
+-- the Sunbeam bonus, whether the entry is new, and whether it fills the page.
+-- `entries` is the page the key belongs to (D25: one page per world). A page
+-- already marked done (`pageDone`) never pays its complete bonus again.
 function Variants.bookReward(
 	cfg: Config,
 	book: { [string]: number },
 	key: string,
-	entries: { string }
+	entries: { string },
+	pageDone: boolean?
 ): (number, boolean, boolean)
 	if (book[key] or 0) > 0 then
 		return 0, false, false
+	end
+	if pageDone then
+		return Variants.bookBonus(cfg, key), true, false
 	end
 	local complete = true
 	for _, entry in entries do
@@ -68,6 +74,16 @@ function Variants.bookReward(
 	end
 	local bonus = Variants.bookBonus(cfg, key) + (if complete then cfg.BookCompleteBonus else 0)
 	return bonus, true, complete
+end
+
+-- Is every entry of this page caught at least once?
+function Variants.pageFull(book: { [string]: number }, entries: { string }): boolean
+	for _, entry in entries do
+		if (book[entry] or 0) <= 0 then
+			return false
+		end
+	end
+	return #entries > 0
 end
 
 -- Seconds until the next variant appears: every * (1 - jitter .. 1 + jitter).

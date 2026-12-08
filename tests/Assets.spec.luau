@@ -5,10 +5,30 @@ local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local AssetContracts = require("../src/server/AssetContracts")
 local GardenConfig = require("../src/shared/Config/GardenConfig")
+local CritterConfig = require("../src/shared/Config/CritterConfig")
+local CloudTypes = require("../src/shared/Config/CloudTypes")
+local WorldConfig = require("../src/shared/Config/WorldConfig")
+local Worlds = require("../src/shared/Worlds")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 
 local tests = {}
+
+-- WorldConfig.Order without the hub
+local SKY_IDS = {}
+for _, id in WorldConfig.Order do
+	if id ~= WorldConfig.Hub then
+		table.insert(SKY_IDS, id)
+	end
+end
+
+-- the enabled cloud types, each of which needs a template (D26)
+local CLOUD_IDS = {}
+for id, def in CloudTypes do
+	if def.enabled then
+		table.insert(CLOUD_IDS, id)
+	end
+end
 
 local function load(path: string): any
 	local file = "assets/" .. path .. ".rbxm"
@@ -30,6 +50,18 @@ local function loadWorld(): any
 	local world = folder("World")
 	load("World/Shared").Parent = world
 	load("World/FallReset").Parent = world
+	-- Sky Worlds and their hub portals (D25)
+	for _, kind in { "Worlds", "Portals", "Critters" } do
+		local f = folder(kind, world)
+		if fs.isDir("assets/World/" .. kind) then
+			for _, name in fs.readDir("assets/World/" .. kind) do
+				local id = string.match(name, "^(.+)%.rbxm$")
+				if id then
+					load("World/" .. kind .. "/" .. id).Parent = f
+				end
+			end
+		end
+	end
 	local homes = folder("Homes", world)
 	for _, name in fs.readDir("assets/World/Homes") do
 		local home = string.match(name, "^(Home_%d+)%.rbxm$")
@@ -69,8 +101,81 @@ tests["Assets: the placed world meets every contract"] = function()
 end
 
 tests["Assets: the template shelf meets every contract"] = function()
-	local problems = AssetContracts.checkTemplates(loadTemplates())
+	local problems = AssetContracts.checkTemplates(loadTemplates(), CLOUD_IDS)
 	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: the Sky Worlds and their portals meet every contract (D25)"] = function()
+	local problems = AssetContracts.checkSkyWorlds(loadWorld(), SKY_IDS)
+	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: a Sky World without a Spawn or portal is reported"] = function()
+	local world = loadWorld()
+	world.Worlds.CandySky.Spawn:Destroy()
+	world.Portals.StarryNight.Gate:Destroy()
+	local problems = AssetContracts.checkSkyWorlds(world, SKY_IDS)
+	expectProblem(problems, "World/Worlds/CandySky is missing Spawn")
+	expectProblem(problems, "World/Portals/StarryNight is missing")
+end
+
+-- the D26 rules (PLAN.md section 21): budget, reach and slot position
+local function worldRules(): any
+	local centers = {}
+	for id, def in WorldConfig.Worlds do
+		if def.slot then
+			local x, z = Worlds.slotCenter(WorldConfig :: any, def.slot)
+			centers[id] = Vector3.new(x, WorldConfig.GroundY, z)
+		end
+	end
+	return { maxParts = WorldConfig.MaxWorldParts, reach = WorldConfig.Reach, centers = centers }
+end
+
+tests["Assets: every Sky World fits its budget, reach and ring slot (D26)"] = function()
+	local problems = AssetContracts.checkSkyWorlds(loadWorld(), SKY_IDS, worldRules())
+	assert(#problems == 0, table.concat(problems, "\n"))
+	-- and each has three small islands, a bounce cloud tagged Bounce, and bridges
+	local world = loadWorld()
+	for _, id in SKY_IDS do
+		local model = world.Worlds[id]
+		for n = 1, 3 do
+			assert(model:FindFirstChild("Isle_" .. n), id .. " has Isle_" .. n)
+		end
+		local pad = model:FindFirstChild("BounceCloud") and model.BounceCloud:FindFirstChild("Pad")
+		assert(pad and pad:HasTag("Bounce"), id .. " has a tagged bounce pad")
+		local h = pad:GetAttribute("BounceHeight")
+		assert(type(h) == "number" and h > 0 and h <= WorldConfig.BounceMaxHeight, id .. " bounce height")
+		assert(#model.Bridges:GetChildren() == 2, id .. " has two bridges")
+	end
+end
+
+tests["Assets: a world moved off its slot, or too big, is reported (D26)"] = function()
+	local world = loadWorld()
+	local id = SKY_IDS[1]
+	local top = world.Worlds[id].PrimaryPart -- the pivot follows the PrimaryPart (no PivotTo in Lune)
+	top.CFrame = top.CFrame + Vector3.new(50, 0, 0)
+	local rules = worldRules()
+	rules.maxParts = 10
+	rules.reach = 100
+	local problems = AssetContracts.checkSkyWorlds(world, SKY_IDS, rules)
+	expectProblem(problems, "World/Worlds/" .. id .. " pivot is at")
+	expectProblem(problems, "parts (most 10)")
+	expectProblem(problems, "studs from its centre (most 100)")
+end
+
+tests["Assets: every critter is placed and meets its contract (D25)"] = function()
+	local problems =
+		AssetContracts.checkCritters(loadWorld(), CritterConfig.List :: any, CritterConfig.MaxParts)
+	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: a missing or mislabelled critter is reported"] = function()
+	local world = loadWorld()
+	world.Critters.Meadow.Bunny:Destroy()
+	world.Critters.StarryNight.Owl:SetAttribute("CritterId", "Wrong")
+	local problems = AssetContracts.checkCritters(world, CritterConfig.List :: any, CritterConfig.MaxParts)
+	expectProblem(problems, "missing World/Critters/Meadow/Bunny")
+	expectProblem(problems, "World/Critters/StarryNight/Owl needs the attribute CritterId")
 end
 
 tests["Assets: there are exactly HomeCount homes"] = function()
@@ -107,7 +212,7 @@ tests["Assets: the check catches a pivot off its rule"] = function()
 	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_2 pivot is")
 	local templates = loadTemplates()
 	templates.Plants.SunMelon.PrimaryPart.PivotOffset = CFrame.new(0, 1, 0)
-	expectProblem(AssetContracts.checkTemplates(templates), "SunMelon pivot is")
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "SunMelon pivot is")
 end
 
 tests["Assets: the check catches a plot moved off its island"] = function()
@@ -120,7 +225,14 @@ end
 tests["Assets: the check catches a missing template"] = function()
 	local templates = loadTemplates()
 	templates.Clouds.Windy.Parent = nil
-	expectProblem(AssetContracts.checkTemplates(templates), "missing Templates/Clouds/Windy")
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "missing Templates/Clouds/Windy")
+end
+
+tests["Assets: every enabled cloud type needs a template (D26)"] = function()
+	local templates = loadTemplates()
+	templates.Clouds.StarPuff.Parent = nil
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "missing Templates/Clouds/StarPuff")
+	assert(#AssetContracts.checkTemplates(loadTemplates(), CLOUD_IDS) == 0, "the full shelf passes")
 end
 
 -- Players must only ever spawn on the shared island: any other enabled

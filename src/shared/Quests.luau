@@ -13,6 +13,7 @@ export type Def = {
 	event: string,
 	cloudType: string?,
 	variant: string?,
+	world: string?, -- D25: offered only once the player has opened this Sky World
 	goal: number,
 	reward: number,
 	text: string,
@@ -21,6 +22,8 @@ export type Config = { ActiveCount: number, Pool: { Def } }
 export type Entry = { id: string, progress: number }
 export type Info = { cloudType: string?, variant: string? }
 export type Done = { id: string, reward: number }
+-- may this player have this quest? (D25: world quests need the world open)
+export type Eligible = (def: Def) -> boolean
 
 function Quests.def(cfg: Config, id: any): Def?
 	for _, def in cfg.Pool do
@@ -36,14 +39,14 @@ function Quests.describe(def: Def): string
 	return (string.gsub(def.text, "%%d", tostring(def.goal)))
 end
 
--- Drops unknown or repeated quests and keeps progress a whole number below the
--- goal. Returns a new list; the input is not changed.
-function Quests.clean(cfg: Config, active: { any }): { Entry }
+-- Drops unknown, repeated or (with `eligible`) not-allowed quests and keeps
+-- progress a whole number below the goal. Returns a new list; the input is not changed.
+function Quests.clean(cfg: Config, active: { any }, eligible: Eligible?): { Entry }
 	local out: { Entry } = {}
 	local seen = {}
 	for _, entry in active do
 		local def = type(entry) == "table" and Quests.def(cfg, entry.id) or nil
-		if def and not seen[def.id] and #out < cfg.ActiveCount then
+		if def and not seen[def.id] and #out < cfg.ActiveCount and (not eligible or eligible(def)) then
 			seen[def.id] = true
 			local progress = if type(entry.progress) == "number" and entry.progress == entry.progress
 				then math.floor(entry.progress)
@@ -55,9 +58,10 @@ function Quests.clean(cfg: Config, active: { any }): { Entry }
 end
 
 -- Adds new quests until there are cfg.ActiveCount, never two of the same, and
--- not `avoid` (the one just finished) unless nothing else is left. `roll`
--- returns a random number in [0, 1). Changes `active` in place.
-function Quests.fill(cfg: Config, active: { Entry }, roll: () -> number, avoid: string?)
+-- not `avoid` (the one just finished) unless nothing else is left, and only
+-- quests `eligible` allows. `roll` returns a random number in [0, 1). Changes
+-- `active` in place.
+function Quests.fill(cfg: Config, active: { Entry }, roll: () -> number, avoid: string?, eligible: Eligible?)
 	while #active < cfg.ActiveCount do
 		local open, fallback = {}, {}
 		for _, def in cfg.Pool do
@@ -68,7 +72,7 @@ function Quests.fill(cfg: Config, active: { Entry }, roll: () -> number, avoid: 
 					break
 				end
 			end
-			if not taken then
+			if not taken and (not eligible or eligible(def)) then
 				table.insert(if def.id == avoid then fallback else open, def.id)
 			end
 		end

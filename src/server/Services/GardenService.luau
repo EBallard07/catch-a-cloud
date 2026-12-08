@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Garden = require(Shared:WaitForChild("Garden"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -121,7 +122,7 @@ function GardenService.render(player: Player)
 			seed = plot.seed,
 			growth = plot.growth,
 			cloudUid = plot.cloudUid,
-			cloudType = cloud and cloud.type,
+			cloudType = cloud and DataSchema.weatherOf(cloud.type), -- weather (D25)
 		})
 		text.Parent = billboard
 		-- locked plots show no label (the prompt says "Locked"), which keeps the view clear

@@ -1,0 +1,324 @@
+--!strict
+-- Rainbow portals to the Sky Worlds (D25, PLAN.md section 20). Walking into a
+-- portal's Gate asks the server for the trip; the server checks and moves the
+-- player (SpawnController fades the screen). If the world isn't open yet, a
+-- small card offers to open it for Sunbeams. The card shows only after the
+-- player walks into the portal, never by itself, and "Not now" always closes it.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
+
+local HudController = require(script.Parent:WaitForChild("HudController"))
+
+local PortalController = {}
+
+local CREAM = Color3.fromRGB(255, 250, 238)
+local INK = Color3.fromRGB(60, 64, 90)
+local SUN = Color3.fromRGB(255, 196, 70)
+local GREY = Color3.fromRGB(225, 222, 214)
+local GOOD = Color3.fromRGB(255, 226, 120)
+local SOFT = Color3.fromRGB(220, 230, 255)
+
+local REASON_TEXT = {
+	cooldown = "One moment...",
+	not_ready = "Loading your save, one moment...",
+	short = "Not enough Sunbeams yet. Keep catching!",
+	no_portal = "This portal is resting. Try again soon.",
+}
+
+local cfg = WorldConfig :: any
+local player = Players.LocalPlayer
+local view: any = nil
+local card: Frame
+local cardTitle: TextLabel
+local cardLine: TextLabel
+local cardWallet: TextLabel
+local openButton: TextButton
+local cardWorld: string? = nil
+local busy = false
+local armed: { [BasePart]: boolean } = {} -- a gate fires again only after the player steps away
+local labels: { [BasePart]: TextLabel } = {}
+
+local function round(inst: GuiObject, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = inst
+end
+
+local function label(parent: Instance, value: string, height: number, color: Color3?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Size = UDim2.new(1, 0, 0, height)
+	l.Font = Enum.Font.FredokaOne
+	l.TextScaled = true
+	l.TextColor3 = color or INK
+	l.Text = value
+	l.Parent = parent
+	return l
+end
+
+local function commas(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function isOpen(worldId: string): boolean
+	if not view then
+		return worldId == cfg.Hub
+	end
+	return Worlds.isOpen(cfg, view, worldId) -- the view carries the save's `worlds` set
+end
+
+-- The sign above each hub portal: the world's name, and its price while shut.
+local function drawLabel(gate: BasePart)
+	local portal = gate:GetAttribute("Portal")
+	local text = labels[gate]
+	if not text or type(portal) ~= "string" then
+		return
+	end
+	if portal == "Home" then
+		text.Text = "Home to " .. cfg.Worlds[cfg.Hub].displayName
+		return
+	end
+	local def = cfg.Worlds[portal]
+	if not def then
+		return
+	end
+	text.Text = if isOpen(portal)
+		then def.displayName
+		else string.format("%s\n🔒 %s Sunbeams", def.displayName, commas(def.price))
+end
+
+local function addGate(gate: Instance)
+	if not gate:IsA("BasePart") or labels[gate] then
+		return
+	end
+	armed[gate] = true
+	local board = Instance.new("BillboardGui")
+	board.Name = "PortalSign"
+	board.Size = UDim2.fromOffset(220, 64)
+	board.StudsOffsetWorldSpace = Vector3.new(0, gate.Size.Y / 2 + 3, 0)
+	board.MaxDistance = 160
+	board.AlwaysOnTop = false
+	board.Adornee = gate
+	local text = label(board, "", 64, CREAM)
+	text.Size = UDim2.fromScale(1, 1)
+	text.TextStrokeTransparency = 0.3
+	text.TextStrokeColor3 = INK
+	board.Parent = gate
+	labels[gate] = text
+	drawLabel(gate)
+end
+
+local function removeGate(gate: Instance)
+	if gate:IsA("BasePart") then
+		labels[gate] = nil
+		armed[gate] = nil
+	end
+end
+
+local function drawCard()
+	local worldId = cardWorld
+	if not worldId or not view then
+		return
+	end
+	local def = cfg.Worlds[worldId]
+	cardTitle.Text = def.displayName
+	cardLine.Text = def.tagline
+	local have = view.currency or 0
+	cardWallet.Text = string.format("You have %s Sunbeams", commas(have))
+	openButton.Text = string.format("Open for %s Sunbeams", commas(def.price))
+	openButton.BackgroundColor3 = if have >= def.price then SUN else GREY
+end
+
+local function showCard(worldId: string)
+	cardWorld = worldId
+	card.Visible = true
+	drawCard()
+end
+
+local function hideCard()
+	card.Visible = false
+	cardWorld = nil
+end
+
+-- answers worth asking again a moment later, without a message: the server
+-- may still see the character a few studs back, or the save may be loading
+local RETRY = { too_far = true, cooldown = true, not_ready = true }
+
+local function travel(portal: string, gate: BasePart?)
+	if busy then
+		if gate then
+			armed[gate] = true
+		end
+		return
+	end
+	busy = true
+	local remote = Remotes.get("UsePortal") :: RemoteFunction
+	local ok, result = pcall(remote.InvokeServer, remote, portal)
+	busy = false
+	if not (ok and type(result) == "table") then
+		return
+	end
+	if result.ok then
+		hideCard()
+		local def = cfg.Worlds[result.world]
+		if def then
+			HudController.showFeedback("Welcome to " .. def.displayName .. "!", GOOD, 2.5)
+		end
+	elseif result.reason == "locked" and type(result.world) == "string" then
+		showCard(result.world)
+	elseif RETRY[result.reason] then
+		if gate then
+			task.delay(0.6, function()
+				if labels[gate] then
+					armed[gate] = true
+				end
+			end)
+		end
+	elseif result.reason ~= "wrong_side" then
+		HudController.showFeedback(REASON_TEXT[result.reason or ""] or "The portal flickers.", SOFT)
+	end
+end
+
+local function unlock()
+	local worldId = cardWorld
+	if busy or not worldId then
+		return
+	end
+	busy = true
+	local remote = Remotes.get("UnlockWorld") :: RemoteFunction
+	local ok, result = pcall(remote.InvokeServer, remote, worldId)
+	busy = false
+	if ok and type(result) == "table" and result.ok then
+		hideCard()
+		HudController.showFeedback(cfg.Worlds[worldId].displayName .. " is open!", GOOD, 2.5)
+		travel(worldId) -- still standing in the portal: off they go
+	else
+		local reason = if ok and type(result) == "table" then result.reason else nil
+		HudController.showFeedback(REASON_TEXT[reason or ""] or "Couldn't open that yet.", SOFT)
+	end
+end
+
+local function buildCard()
+	card = Instance.new("Frame")
+	card.Name = "WorldCard"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(320, 250)
+	card.BackgroundColor3 = CREAM
+	card.Visible = false
+	round(card, 18)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 14)
+	pad.PaddingBottom = UDim.new(0, 14)
+	pad.PaddingLeft = UDim.new(0, 16)
+	pad.PaddingRight = UDim.new(0, 16)
+	pad.Parent = card
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Parent = card
+
+	cardTitle = label(card, "", 34)
+	cardTitle.LayoutOrder = 1
+	cardLine = label(card, "", 40)
+	cardLine.LayoutOrder = 2
+	cardLine.Font = Enum.Font.Gotham
+	cardLine.TextWrapped = true
+	cardWallet = label(card, "", 20)
+	cardWallet.LayoutOrder = 3
+
+	openButton = Instance.new("TextButton")
+	openButton.Name = "OpenButton"
+	openButton.LayoutOrder = 4
+	openButton.Size = UDim2.new(1, 0, 0, 48)
+	openButton.Font = Enum.Font.FredokaOne
+	openButton.TextSize = 20
+	openButton.TextColor3 = INK
+	openButton.BackgroundColor3 = SUN
+	round(openButton, 12)
+	openButton.Parent = card
+	openButton.Activated:Connect(unlock)
+
+	local later = Instance.new("TextButton")
+	later.Name = "NotNowButton"
+	later.LayoutOrder = 5
+	later.Size = UDim2.new(1, 0, 0, 40)
+	later.Font = Enum.Font.FredokaOne
+	later.TextSize = 18
+	later.TextColor3 = INK
+	later.BackgroundColor3 = GREY
+	later.Text = "Not now"
+	round(later, 12)
+	later.Parent = card
+	later.Activated:Connect(hideCard)
+
+	card.Parent = HudController.getGui()
+end
+
+function PortalController.start()
+	buildCard()
+
+	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
+	dataChanged.OnClientEvent:Connect(function(newView: any)
+		if type(newView) ~= "table" then
+			return
+		end
+		view = newView
+		-- the view lists opened worlds as a set, like the save
+		if type(view.worlds) ~= "table" then
+			view.worlds = {}
+		end
+		for gate in labels do
+			drawLabel(gate)
+		end
+		if card.Visible then
+			drawCard()
+		end
+	end)
+
+	CollectionService:GetInstanceAddedSignal("Portal"):Connect(addGate)
+	CollectionService:GetInstanceRemovedSignal("Portal"):Connect(removeGate)
+	for _, gate in CollectionService:GetTagged("Portal") do
+		addGate(gate)
+	end
+
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since < 0.1 then
+			return
+		end
+		since = 0
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not (root and root:IsA("BasePart")) then
+			return
+		end
+		for gate in labels do
+			local portal = gate:GetAttribute("Portal")
+			local distance = (root.Position - gate.Position).Magnitude
+			if distance <= WorldConfig.TouchRange and armed[gate] and type(portal) == "string" then
+				armed[gate] = false
+				task.spawn(travel, portal, gate)
+			elseif distance > WorldConfig.TouchRange + 4 then
+				armed[gate] = true
+				if card.Visible and cardWorld == portal then
+					hideCard() -- walked away: the offer goes too
+				end
+			end
+		end
+	end)
+end
+
+return PortalController

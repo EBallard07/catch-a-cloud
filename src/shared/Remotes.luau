@@ -23,6 +23,10 @@ local DEFINITIONS = {
 	DropFeed = "RemoteEvent", -- server -> one client: ("set", id, position) or ("hide", id)
 	CollectDrop = "RemoteEvent", -- client -> server: (dropId) "I walked into this Sun Drop"
 	StormFeed = "RemoteEvent", -- server -> clients: ("start" | "cleared" | "ended", reward?) (D24)
+	UsePortal = "RemoteFunction", -- client -> server: (portal: worldId | "Home") -> { ok, reason?, world?, price? } (D25)
+	UnlockWorld = "RemoteFunction", -- client -> server: (worldId) -> { ok, reason?, price? } (D25)
+	SetPet = "RemoteFunction", -- client -> server: (kind "Type:Variant" | nil) -> { ok, reason? } (D25)
+	FindCritter = "RemoteFunction", -- client -> server: (critterId) -> { ok, reason?, reward?, islandDone? } (D25)
 }
 
 local Remotes = {}

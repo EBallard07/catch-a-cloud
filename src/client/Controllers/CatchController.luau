@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Controllers = script.Parent
@@ -146,8 +147,9 @@ local function attempt(cloudId: string)
 		-- Cloud Book (D23): a new entry gets its own line once the catch line has been read
 		local bonus = result.bookBonus
 		if result.newEntry == true then
+			local page = type(result.bookPage) == "string" and WorldConfig.Worlds[result.bookPage]
 			local line = if result.bookComplete == true
-				then "Cloud Book complete!"
+				then (if page then page.displayName .. " page complete!" else "Cloud Book page complete!")
 				else "New in your Cloud Book!"
 			if type(bonus) == "number" and bonus > 0 then
 				line ..= string.format(" +%d Sunbeams", bonus)
@@ -218,7 +220,10 @@ function CatchController.start()
 			-- few, short words for young readers (D21)
 			if id and dist <= CatchConfig.CatchRange then
 				HudController.setHint("Tap the cloud!")
-			elseif not caughtOnce then
+			elseif
+				not caughtOnce and (player:GetAttribute("World") or WorldConfig.Hub) == WorldConfig.Hub
+			then
+				-- the guide light only runs to Meadow starter clouds (D25)
 				HudController.setHint("Follow the light to a cloud!")
 			else
 				HudController.setHint(nil)

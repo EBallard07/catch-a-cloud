@@ -1,0 +1,185 @@
+--!strict
+-- Sky Worlds (D25, PLAN.md section 20; D26 six big worlds, section 21). The
+-- Meadow is the hub: the shared island and the home islands, always open.
+-- Other worlds are islands placed in Workspace/World/Worlds/<id>, opened once
+-- with Sunbeams earned in play (never Robux). Prices are placeholders, tuned
+-- from playtest telemetry.
+--
+-- Adding a world needs only this config (an entry, a free slot, a look and an
+-- ambience), its cloud types, critters and quest, its art (a theme in
+-- tools/BuildWorlds.luau) and tests. No code changes.
+
+local function rgb(r: number, g: number, b: number): Color3?
+	-- Color3 does not exist under Lune tests; config stays loadable there.
+	if Color3 then
+		return Color3.fromRGB(r, g, b)
+	end
+	return nil
+end
+
+-- A world's sky (client only, WorldLookController). Every Sky World sets every
+-- key in WorldConfig.LookKeys; the Meadow's look is read from the place.
+export type Look = {
+	lighting: { [string]: any },
+	atmosphere: { [string]: any },
+	tint: Color3?,
+	sea: Color3?, -- the cloud sea under the world (WorldAmbienceController)
+}
+
+export type World = {
+	id: string,
+	displayName: string,
+	price: number, -- Sunbeams to open; 0 means always open
+	order: number,
+	tagline: string, -- one line on the unlock card
+	slot: number?, -- ring slot, 1 to Slots (Sky Worlds only)
+	accent: Color3?, -- portal glow and UI tint
+	look: Look?, -- nil for the hub
+	ambience: string?, -- one of WorldConfig.Ambiences (Sky Worlds only)
+}
+
+local WorldConfig = {
+	Hub = "Meadow",
+	Order = { "Meadow", "CandySky", "StarryNight", "RainbowFalls", "SnowglobeHills", "BubbleBay" },
+	Worlds = {
+		Meadow = {
+			id = "Meadow",
+			displayName = "Cloud Meadow",
+			price = 0,
+			order = 1,
+			tagline = "Home sweet sky.",
+		},
+		CandySky = {
+			id = "CandySky",
+			displayName = "Candy Sky",
+			price = 1500,
+			order = 2,
+			tagline = "Cotton Candy and Bubblegum clouds float here!",
+			slot = 6, -- 198 degrees
+			accent = rgb(255, 160, 210),
+			look = {
+				lighting = {
+					ClockTime = 16.8,
+					Ambient = rgb(150, 116, 140),
+					OutdoorAmbient = rgb(176, 136, 168),
+					ColorShift_Top = rgb(255, 205, 230),
+				},
+				atmosphere = { Color = rgb(255, 210, 234), Decay = rgb(255, 186, 220), Haze = 1.6 },
+				tint = rgb(255, 232, 244),
+				sea = rgb(255, 222, 238),
+			},
+			ambience = "sparkle",
+		},
+		StarryNight = {
+			id = "StarryNight",
+			displayName = "Starry Night",
+			price = 4000,
+			order = 3,
+			tagline = "Glowing Moon Clouds and Star Puffs come out at night!",
+			slot = 10, -- 342 degrees
+			accent = rgb(150, 170, 255),
+			look = {
+				lighting = {
+					ClockTime = 0.2, -- after midnight: the built-in sky shows its stars and moon
+					Ambient = rgb(96, 102, 150),
+					OutdoorAmbient = rgb(118, 124, 178),
+					ColorShift_Top = rgb(180, 196, 255),
+				},
+				atmosphere = { Color = rgb(110, 122, 196), Decay = rgb(84, 92, 170), Haze = 0.6 },
+				tint = rgb(232, 236, 255),
+				sea = rgb(120, 128, 200),
+			},
+			ambience = "fireflies",
+		},
+		RainbowFalls = {
+			id = "RainbowFalls",
+			displayName = "Rainbow Falls",
+			price = 8000,
+			order = 4,
+			tagline = "Mist Clouds and Prism Clouds play in the rainbow spray!",
+			slot = 2, -- 54 degrees
+			accent = rgb(120, 200, 255),
+			look = {
+				lighting = {
+					ClockTime = 10.5,
+					Ambient = rgb(140, 150, 160),
+					OutdoorAmbient = rgb(160, 175, 185),
+					ColorShift_Top = rgb(230, 245, 255),
+				},
+				atmosphere = { Color = rgb(225, 240, 255), Decay = rgb(190, 220, 245), Haze = 2.2 },
+				tint = rgb(240, 248, 255),
+				sea = rgb(230, 242, 255),
+			},
+			ambience = "mist",
+		},
+		SnowglobeHills = {
+			id = "SnowglobeHills",
+			displayName = "Snowglobe Hills",
+			price = 13000,
+			order = 5,
+			tagline = "Snowflake Clouds and Cocoa Puffs drift over the snow!",
+			slot = 4, -- 126 degrees
+			accent = rgb(190, 225, 255),
+			look = {
+				lighting = {
+					ClockTime = 13,
+					Ambient = rgb(150, 160, 176),
+					OutdoorAmbient = rgb(176, 186, 204),
+					ColorShift_Top = rgb(235, 245, 255),
+				},
+				atmosphere = { Color = rgb(230, 238, 250), Decay = rgb(200, 214, 236), Haze = 1.8 },
+				tint = rgb(240, 246, 255),
+				sea = rgb(240, 246, 255),
+			},
+			ambience = "snow",
+		},
+		BubbleBay = {
+			id = "BubbleBay",
+			displayName = "Bubble Bay",
+			price = 20000,
+			order = 6,
+			tagline = "Seafoam Clouds and Coral Puffs bob above the bay!",
+			slot = 8, -- 270 degrees
+			accent = rgb(90, 220, 210),
+			look = {
+				lighting = {
+					ClockTime = 14.5,
+					Ambient = rgb(110, 150, 160),
+					OutdoorAmbient = rgb(130, 176, 186),
+					ColorShift_Top = rgb(190, 250, 245),
+				},
+				atmosphere = { Color = rgb(180, 236, 240), Decay = rgb(120, 200, 214), Haze = 1.4 },
+				tint = rgb(226, 250, 250),
+				sea = rgb(170, 232, 236),
+			},
+			ambience = "bubbles",
+		},
+	} :: { [string]: World },
+
+	-- the keys every Sky World's look sets (and the Meadow's is read for)
+	LookKeys = {
+		lighting = { "ClockTime", "Ambient", "OutdoorAmbient", "ColorShift_Top" },
+		atmosphere = { "Color", "Decay", "Haze" },
+	},
+	Ambiences = { "sparkle", "fireflies", "mist", "snow", "bubbles" },
+
+	-- Layout (D26, Codex review): world centres on a ring around the hub
+	Ring = 2000, -- studs from the hub centre to each world's centre
+	Slots = 10, -- one every 36 degrees
+	SlotStart = 18, -- degrees of slot 1
+	GroundY = 52, -- top surface of every island
+	Reach = 240, -- every part of a world lies within this many studs of its centre (flat)
+	HubReach = 160, -- the same for the hub: shared island, homes and portals
+	StreamingRadius = 600, -- Workspace.StreamingTargetRadius (default.project.json)
+	MaxWorldParts = 1200, -- parts under World/Worlds/<id>, portal and spawn included
+
+	-- Bounce clouds (D26): client only, no reward
+	BounceMaxHeight = 45, -- studs; the speed is capped to reach at most this
+	BounceCooldown = 0.8, -- seconds between two bounces
+
+	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip
+	TravelCooldown = 2, -- seconds between two trips by one player
+	TouchRange = 7, -- the client asks to travel at this distance from a Gate
+}
+
+return WorldConfig

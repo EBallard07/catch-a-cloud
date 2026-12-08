@@ -4,6 +4,7 @@
 -- D22: clouds also bob gently and give off a few sparkles in their own colour.
 -- D23: Golden and Rainbow clouds glow (a Highlight), sparkle more, and a
 -- Rainbow cloud gets a tall light pillar and a call-out to every player.
+-- D25: only clouds in the player's current world are animated.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -260,10 +261,15 @@ function CloudVisualController.start()
 
 	RunService.RenderStepped:Connect(function(dt)
 		local serverNow = Workspace:GetServerTimeNow()
+		local here = player:GetAttribute("World") or "Meadow"
 		for id, t in tracked do
 			if t.hiddenUntil > 0 and serverNow >= t.hiddenUntil then
 				t.hiddenUntil = 0
 				setVisible(t.model, true)
+			end
+			-- phones animate only the clouds in the player's own world (D25)
+			if (t.model:GetAttribute("World") or "Meadow") ~= here then
+				continue
 			end
 			local pos = CloudVisualController.positionOf(id)
 			if pos then

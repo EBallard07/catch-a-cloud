@@ -12,7 +12,53 @@ local DataSchema = {}
 DataSchema.VERSION = 1
 DataSchema.PLOT_COUNT = 6
 DataSchema.STARTING_PLOTS = 3
-DataSchema.CLOUD_TYPES = { "Sunny", "Rainy", "Windy" }
+DataSchema.CLOUD_TYPES = {
+	"Sunny",
+	"Rainy",
+	"Windy",
+	"CottonCandy",
+	"Bubblegum",
+	"MoonCloud",
+	"StarPuff",
+	"MistCloud",
+	"PrismCloud",
+	"Snowflake",
+	"CocoaPuff",
+	"Seafoam",
+	"CoralPuff",
+}
+-- the garden weather each cloud type brings (D25); must match CloudTypes, a test checks
+DataSchema.WEATHER = {
+	Sunny = "Sunny",
+	Rainy = "Rainy",
+	Windy = "Windy",
+	CottonCandy = "Sunny",
+	Bubblegum = "Rainy",
+	MoonCloud = "Windy",
+	StarPuff = "Sunny",
+	MistCloud = "Rainy",
+	PrismCloud = "Windy",
+	Snowflake = "Windy",
+	CocoaPuff = "Sunny",
+	Seafoam = "Rainy",
+	CoralPuff = "Sunny",
+} :: { [string]: string }
+-- the Sky World each cloud type lives in (D25); must match CloudTypes, a test checks
+DataSchema.WORLD = {
+	Sunny = "Meadow",
+	Rainy = "Meadow",
+	Windy = "Meadow",
+	CottonCandy = "CandySky",
+	Bubblegum = "CandySky",
+	MoonCloud = "StarryNight",
+	StarPuff = "StarryNight",
+	MistCloud = "RainbowFalls",
+	PrismCloud = "RainbowFalls",
+	Snowflake = "SnowglobeHills",
+	CocoaPuff = "SnowglobeHills",
+	Seafoam = "BubbleBay",
+	CoralPuff = "BubbleBay",
+} :: { [string]: string }
 DataSchema.VARIANTS = { "Golden", "Rainbow" } -- D23; a cloud with no variant is "Normal"
 
 local CLOUD_TYPE_SET = {}
@@ -40,6 +86,10 @@ export type Data = {
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
+	worlds: { [string]: boolean }, -- D25 Sky Worlds opened with Sunbeams (the hub is never stored)
+	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
+	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
+	critters: { [string]: boolean }, -- D25 critters found (each paid once)
 }
 
 export type Migration = (data: any) -> any
@@ -60,11 +110,31 @@ function DataSchema.template(): Data
 		plots = plots,
 		upgrades = { net = 0, plots = 0, growth = 0 },
 		lastSeen = 0,
-		stats = { catches = { Sunny = 0, Rainy = 0, Windy = 0 }, harvests = 0 },
+		stats = {
+			catches = {
+				Sunny = 0,
+				Rainy = 0,
+				Windy = 0,
+				CottonCandy = 0,
+				Bubblegum = 0,
+				MoonCloud = 0,
+				StarPuff = 0,
+				MistCloud = 0,
+				PrismCloud = 0,
+				Snowflake = 0,
+				CocoaPuff = 0,
+				Seafoam = 0,
+				CoralPuff = 0,
+			},
+			harvests = 0,
+		},
 		purchases = {},
 		book = {},
 		quests = {},
 		questsDone = 0,
+		worlds = {},
+		bookPages = {},
+		critters = {},
 	}
 end
 
@@ -127,6 +197,41 @@ local function repair(data: any)
 	if type(data.book) == "table" then
 		for key, n in data.book do
 			data.book[key] = cleanCount(n)
+		end
+		-- a page whose entries are all caught is finished, so its bonus can never pay
+		-- again; this marks Meadow done for books filled before pages existed (D25)
+		if type(data.bookPages) == "table" then
+			for world, entries in DataSchema.bookPageEntries() do
+				local full = true
+				for _, key in entries do
+					local n = data.book[key]
+					if type(n) ~= "number" or n <= 0 then
+						full = false
+						break
+					end
+				end
+				if full then
+					data.bookPages[world] = true
+				end
+			end
+		end
+	end
+	-- a pet must be a kind of cloud the player still owns (D25)
+	if data.pet ~= nil then
+		local owned = false
+		if type(data.pet) == "string" and type(data.clouds) == "table" then
+			for _, cloud in data.clouds do
+				local ok = type(cloud) == "table"
+					and type(cloud.type) == "string"
+					and (cloud.variant == nil or type(cloud.variant) == "string")
+				if ok and (cloud.type .. ":" .. (cloud.variant or "Normal")) == data.pet then
+					owned = true
+					break
+				end
+			end
+		end
+		if not owned then
+			data.pet = nil
 		end
 	end
 	data.questsDone = cleanCount(data.questsDone)
@@ -240,7 +345,57 @@ function DataSchema.validate(data: any): (boolean, string?)
 			return false, "bad_quests"
 		end
 	end
+	if type(data.worlds) ~= "table" then
+		return false, "bad_worlds"
+	end
+	for key, open in data.worlds do
+		if type(key) ~= "string" or #key > 32 or open ~= true then
+			return false, "bad_worlds"
+		end
+	end
+	if data.pet ~= nil and (type(data.pet) ~= "string" or #data.pet > 32) then
+		return false, "bad_pet"
+	end
+	if type(data.critters) ~= "table" then
+		return false, "bad_critters"
+	end
+	for key, found in data.critters do
+		if type(key) ~= "string" or #key > 32 or found ~= true then
+			return false, "bad_critters"
+		end
+	end
+	if type(data.bookPages) ~= "table" then
+		return false, "bad_book_pages"
+	end
+	for key, done in data.bookPages do
+		if type(key) ~= "string" or #key > 32 or done ~= true then
+			return false, "bad_book_pages"
+		end
+	end
 	return true, nil
+end
+
+-- Every Cloud Book page: world id -> its entries ("Sunny:Golden", ...), each
+-- cloud type of that world in Normal and every variant. Pure, for repair and tests;
+-- the server and BookUI build the same pages from CloudTypes and VariantConfig.
+function DataSchema.bookPageEntries(): { [string]: { string } }
+	local pages: { [string]: { string } } = {}
+	for _, cloudType in DataSchema.CLOUD_TYPES do
+		local world = DataSchema.WORLD[cloudType]
+		if world then
+			pages[world] = pages[world] or {}
+			table.insert(pages[world], cloudType .. ":Normal")
+			for _, variant in DataSchema.VARIANTS do
+				table.insert(pages[world], cloudType .. ":" .. variant)
+			end
+		end
+	end
+	return pages
+end
+
+-- The garden weather of a cloud type, or nil for an unknown type.
+function DataSchema.weatherOf(cloudType: any): string?
+	return if type(cloudType) == "string" then DataSchema.WEATHER[cloudType] else nil
 end
 
 -- Upgrades from version n to n + 1 live at index n. Each must return the new
@@ -335,7 +490,11 @@ end
 
 -- The trimmed copy sent to the client for display. Never read back.
 function DataSchema.view(data: Data): { [string]: any }
-	local byType = { Sunny = 0, Rainy = 0, Windy = 0 }
+	local byType = {}
+	for _, id in DataSchema.CLOUD_TYPES do
+		byType[id] = 0
+	end
+	-- free clouds by garden weather (D25: a Cotton Candy cloud counts as Sunny)
 	local free = { Sunny = 0, Rainy = 0, Windy = 0 }
 	local used = {}
 	local plots = {}
@@ -349,13 +508,17 @@ function DataSchema.view(data: Data): { [string]: any }
 			unlocked = plot.unlocked,
 			seed = plot.seed,
 			growth = plot.growth,
-			cloudType = if cloud then cloud.type else nil,
+			cloudType = if cloud then DataSchema.WEATHER[cloud.type] else nil, -- the weather (D25)
 		}
 	end
+	local kinds = {}
 	for uid, cloud in data.clouds do
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
-		if not used[uid] then
-			free[cloud.type] = (free[cloud.type] or 0) + 1
+		local kind = cloud.type .. ":" .. (cloud.variant or "Normal")
+		kinds[kind] = (kinds[kind] or 0) + 1
+		local weather = DataSchema.WEATHER[cloud.type]
+		if not used[uid] and weather then
+			free[weather] = (free[weather] or 0) + 1
 		end
 	end
 	return {
@@ -369,6 +532,11 @@ function DataSchema.view(data: Data): { [string]: any }
 		upgrades = deepCopy(data.upgrades),
 		book = deepCopy(data.book),
 		quests = deepCopy(data.quests),
+		worlds = deepCopy(data.worlds),
+		bookPages = deepCopy(data.bookPages),
+		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
+		pet = data.pet,
+		critters = deepCopy(data.critters),
 	}
 end
 

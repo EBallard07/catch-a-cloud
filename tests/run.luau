@@ -18,6 +18,10 @@ local specs = {
 	require("./Variants.spec"),
 	require("./Quests.spec"),
 	require("./Activities.spec"),
+	require("./Worlds.spec"),
+	require("./WorldPages.spec"),
+	require("./PetsCritters.spec"),
+	require("./SixWorlds.spec"),
 }
 
 local passed, failed = 0, 0

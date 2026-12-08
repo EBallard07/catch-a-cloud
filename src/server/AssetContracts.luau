@@ -32,6 +32,8 @@ AssetContracts.home = {
 		"Plots/Plot_6",
 	},
 }
+-- Sky World cloud templates come from the cloud type list the caller passes
+-- to checkTemplates (D26), so a new world's clouds need no change here.
 AssetContracts.templates = {
 	["Clouds/Sunny"] = "centre",
 	["Clouds/Rainy"] = "centre",
@@ -40,6 +42,10 @@ AssetContracts.templates = {
 	["Plants/RainLily"] = "bottom",
 	["Plants/BreezeBerry"] = "bottom",
 }
+-- Sky Worlds (D25): World/Worlds/<id> islands, pivot at the top-surface
+-- centre, with a Spawn on the island and a portal home; World/Portals/<id>
+-- holds each hub portal. A portal's trigger is its part named Gate.
+AssetContracts.skyWorld = { names = { "Spawn", "PortalHome/Gate" }, pivot = "top" }
 AssetContracts.ownerLabel = "OwnerLabel"
 AssetContracts.fallReset = "FallReset"
 
@@ -181,13 +187,134 @@ function AssetContracts.checkWorld(world, homeCount: number): { string }
 	return problems
 end
 
--- Every broken rule on the template shelf (Clouds and Plants folders).
-function AssetContracts.checkTemplates(templates): { string }
+export type WorldRules = {
+	maxParts: number, -- parts under World/Worlds/<id>, portal and spawn included
+	reach: number, -- every part lies within this many flat studs of the pivot
+	centers: { [string]: Vector3 }, -- where each world's pivot must be (its ring slot)
+}
+
+-- The D26 rules for one placed world (Codex review): the part budget, the
+-- reach that keeps worlds streaming apart, the slot position and the small
+-- islands' PrimaryParts.
+local function checkBigWorld(problems, label: string, model, id: string, rules: WorldRules)
+	-- plain numbers: Lune has no global Vector3
+	local pivot = pivotOf(model).Position
+	local want = rules.centers[id]
+	if
+		want
+		and (math.sqrt((pivot.X - want.X) ^ 2 + (pivot.Z - want.Z) ^ 2) > 1 or math.abs(pivot.Y - want.Y) > 1)
+	then
+		table.insert(
+			problems,
+			string.format(
+				"%s pivot is at (%.0f, %.0f, %.0f), its slot is (%.0f, %.0f, %.0f)",
+				label,
+				pivot.X,
+				pivot.Y,
+				pivot.Z,
+				want.X,
+				want.Y,
+				want.Z
+			)
+		)
+	end
+	local parts, far = 0, 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+			local cf, s = d.CFrame, d.Size
+			-- half the part's footprint along world X and Z
+			local hx = (
+				math.abs(cf.RightVector.X) * s.X
+				+ math.abs(cf.UpVector.X) * s.Y
+				+ math.abs(cf.LookVector.X) * s.Z
+			) / 2
+			local hz = (
+				math.abs(cf.RightVector.Z) * s.X
+				+ math.abs(cf.UpVector.Z) * s.Y
+				+ math.abs(cf.LookVector.Z) * s.Z
+			) / 2
+			local out = math.sqrt((cf.Position.X - pivot.X) ^ 2 + (cf.Position.Z - pivot.Z) ^ 2)
+				+ math.max(hx, hz)
+			far = math.max(far, out)
+		end
+	end
+	if parts > rules.maxParts then
+		table.insert(problems, string.format("%s has %d parts (most %d)", label, parts, rules.maxParts))
+	end
+	if far > rules.reach + TOLERANCE then
+		table.insert(
+			problems,
+			string.format("%s reaches %.0f studs from its centre (most %d)", label, far, rules.reach)
+		)
+	end
+	for _, child in model:GetChildren() do
+		if
+			string.match(child.Name, "^Isle_%d+$") and not (child.ClassName == "Model" and child.PrimaryPart)
+		then
+			table.insert(problems, label .. "/" .. child.Name .. " must be a Model with a PrimaryPart")
+		end
+	end
+end
+
+-- Every broken rule in the placed Sky Worlds and their hub portals (D25).
+-- With `rules` (D26), also each world's budget, reach and slot position.
+function AssetContracts.checkSkyWorlds(world, ids: { string }, rules: WorldRules?): { string }
+	local problems = {}
+	if not world then
+		return { "missing Workspace/World" }
+	end
+	local worlds = world:FindFirstChild("Worlds")
+	local portals = world:FindFirstChild("Portals")
+	for _, id in ids do
+		local label = "World/Worlds/" .. id
+		local model = worlds and worlds:FindFirstChild(id)
+		checkModel(problems, label, model, AssetContracts.skyWorld.pivot, AssetContracts.skyWorld.names)
+		if model and model.ClassName == "Model" and model.PrimaryPart then
+			local spawn = model:FindFirstChild("Spawn")
+			if spawn and spawn.ClassName == "SpawnLocation" then
+				table.insert(problems, label .. "/Spawn must be a Part, not a SpawnLocation")
+			elseif spawn and spawn:IsA("BasePart") then
+				local pivot = pivotOf(model)
+				local pp = model.PrimaryPart
+				local p = pivot:Inverse() * spawn.CFrame
+				if
+					math.abs(p.Position.X) > halfExtent(pp, pivot.RightVector) + TOLERANCE
+					or math.abs(p.Position.Z) > halfExtent(pp, pivot.LookVector) + TOLERANCE
+				then
+					table.insert(problems, label .. "/Spawn is off the island")
+				end
+			end
+			local gate = AssetContracts.find(model, "PortalHome/Gate")
+			if gate and not gate:IsA("BasePart") then
+				table.insert(problems, label .. "/PortalHome/Gate is not a part")
+			end
+			if rules then
+				checkBigWorld(problems, label, model, id, rules)
+			end
+		end
+		local portal = portals and portals:FindFirstChild(id)
+		local gate = portal and portal:FindFirstChild("Gate")
+		if not (gate and gate:IsA("BasePart")) then
+			table.insert(problems, "World/Portals/" .. id .. " is missing or has no part named Gate")
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+-- Every broken rule on the template shelf (Clouds and Plants folders). Each
+-- id in `cloudIds` (the enabled cloud types) needs a cloud template too.
+function AssetContracts.checkTemplates(templates, cloudIds: { string }?): { string }
 	local problems = {}
 	if not templates then
 		return { "missing Templates" }
 	end
-	for path, pivotRule in AssetContracts.templates do
+	local rules = table.clone(AssetContracts.templates)
+	for _, id in cloudIds or {} do
+		rules["Clouds/" .. id] = "centre"
+	end
+	for path, pivotRule in rules do
 		checkModel(problems, "Templates/" .. path, AssetContracts.find(templates, path), pivotRule)
 	end
 	table.sort(problems)
@@ -208,6 +335,46 @@ function AssetContracts.checkSpawns(root): { string }
 				problems,
 				d:GetFullName() .. " is an extra enabled SpawnLocation (only World/Shared/Spawn)"
 			)
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+-- The hidden critters (D25 slice B): one model per critter id, under
+-- World/Critters/<its world>, with a PrimaryPart, its CritterId attribute and
+-- at most `maxParts` parts (a phone budget).
+function AssetContracts.checkCritters(
+	world,
+	list: { { id: string, world: string } },
+	maxParts: number
+): { string }
+	local problems = {}
+	local root = world and world:FindFirstChild("Critters")
+	if not root then
+		return { "missing World/Critters" }
+	end
+	for _, def in list do
+		local label = "World/Critters/" .. def.world .. "/" .. def.id
+		local folder = root:FindFirstChild(def.world)
+		local model = folder and folder:FindFirstChild(def.id)
+		if not model then
+			table.insert(problems, "missing " .. label)
+		elseif model.ClassName ~= "Model" or not model.PrimaryPart then
+			table.insert(problems, label .. " must be a Model with a PrimaryPart")
+		else
+			if model:GetAttribute("CritterId") ~= def.id then
+				table.insert(problems, label .. " needs the attribute CritterId = " .. def.id)
+			end
+			local parts = 0
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					parts += 1
+				end
+			end
+			if parts > maxParts then
+				table.insert(problems, string.format("%s has %d parts (most %d)", label, parts, maxParts))
+			end
 		end
 	end
 	table.sort(problems)

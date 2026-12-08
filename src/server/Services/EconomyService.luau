@@ -15,6 +15,8 @@ local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local InventoryService = require(script.Parent:WaitForChild("InventoryService"))
@@ -28,10 +30,16 @@ export type CatchReward = {
 	addedToCollection: boolean,
 	bookBonus: number, -- Sunbeams from a new Cloud Book entry (D23)
 	newEntry: boolean,
-	bookComplete: boolean,
+	bookComplete: boolean, -- this catch finished its world's page
+	bookPage: string?, -- the world whose page the entry is on (D25)
 }
 
-local BOOK_ENTRIES = Variants.bookEntries(VariantConfig :: any, DataSchema.CLOUD_TYPES)
+-- one Cloud Book page per world (D25): each cloud type of that world in every column
+local PAGES: { [string]: { string } } = {}
+for _, worldId in WorldConfig.Order do
+	PAGES[worldId] =
+		Variants.bookEntries(VariantConfig :: any, Worlds.cloudTypesIn(CloudTypes :: any, worldId))
+end
 
 -- When each cloud last paid each player fluff (os.clock time), this session only.
 local lastFluffAt: { [Player]: { [string]: number } } = {}
@@ -98,8 +106,14 @@ function EconomyService.rewardCatch(
 		end
 		-- Cloud Book (D23): count the catch; a new entry pays Sunbeams once
 		local key = Variants.bookKey(cloud.cloudType, variant)
-		local bonus, isNew, complete = Variants.bookReward(VariantConfig :: any, data.book, key, BOOK_ENTRIES)
+		local page = (CloudTypes :: any)[cloud.cloudType].world :: string
+		local bonus, isNew, complete =
+			Variants.bookReward(VariantConfig :: any, data.book, key, PAGES[page] or {}, data.bookPages[page])
 		data.book[key] = (data.book[key] or 0) + 1
+		if complete then
+			data.bookPages[page] = true -- pays once, even if the bonus didn't fit the balance
+		end
+		reward.bookPage = page
 		local currency = if bonus > 0
 			then Economy.addToBalance(data.currency, bonus, EconomyConfig.MaxBalance)
 			else nil

@@ -7,6 +7,7 @@ export type QuestDef = {
 	event: string, -- "catch", "harvest", "plant" or "drop"
 	cloudType: string?, -- catch quests: only this cloud type counts
 	variant: string?, -- catch quests: only this variant counts
+	world: string?, -- D25: only offered once this Sky World is open
 	goal: number,
 	reward: number, -- Sunbeams, paid once when the quest is done
 	text: string, -- shown to the player; %d is the goal
@@ -40,6 +41,51 @@ local ActivityConfig = {
 				goal = 1,
 				reward = 45,
 				text = "Catch a Golden cloud",
+			},
+			{
+				id = "catchCandy",
+				event = "catch",
+				cloudType = "CottonCandy",
+				world = "CandySky",
+				goal = 3,
+				reward = 35,
+				text = "Catch %d Cotton Candy clouds",
+			},
+			{
+				id = "catchStar",
+				event = "catch",
+				cloudType = "StarPuff",
+				world = "StarryNight",
+				goal = 2,
+				reward = 45,
+				text = "Catch %d Star Puffs",
+			},
+			{
+				id = "catchMist",
+				event = "catch",
+				cloudType = "MistCloud",
+				world = "RainbowFalls",
+				goal = 3,
+				reward = 55,
+				text = "Catch %d Mist Clouds",
+			},
+			{
+				id = "catchSnow",
+				event = "catch",
+				cloudType = "Snowflake",
+				world = "SnowglobeHills",
+				goal = 3,
+				reward = 65,
+				text = "Catch %d Snowflake Clouds",
+			},
+			{
+				id = "catchCoral",
+				event = "catch",
+				cloudType = "CoralPuff",
+				world = "BubbleBay",
+				goal = 2,
+				reward = 75,
+				text = "Catch %d Coral Puffs",
 			},
 			{ id = "harvest", event = "harvest", goal = 2, reward = 30, text = "Harvest %d plants" },
 			{ id = "plant", event = "plant", goal = 3, reward = 20, text = "Plant %d seeds" },
