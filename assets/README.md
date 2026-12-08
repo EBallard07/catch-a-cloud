@@ -11,6 +11,7 @@ never syncs it (it is only in `assets.project.json`, not `default.project.json`)
 | `Workspace/World/FallReset` | `World/FallReset.rbxm` | invisible floor that respawns players who fall |
 | `Workspace/World/Worlds/<id>` | `World/Worlds/` | the Sky World islands (D25); pivot at the top-surface centre, with `Spawn` and `PortalHome/Gate` |
 | `Workspace/World/Portals/<id>` | `World/Portals/` | the hub's rainbow portals to each Sky World (D25) |
+| `Workspace/World/Critters/<worldId>` | `World/Critters/` | the 18 hidden critters, six per island (D25); each pivots on the ground |
 | `Workspace/Templates` | `Templates/` | the cloud and plant shelf; the server moves it to ServerStorage at start |
 
 To make every home match after editing Home_1, paste `tools/CopyHome.luau` into Studio's command
@@ -19,6 +20,8 @@ bar (it replaces Home_2 and up, keeping their positions).
 The Sky Worlds, their hub portals and the four sky cloud templates are built by
 `tools/BuildWorlds.luau` (paste into the command bar in Edit mode; seeded, so it rebuilds the same
 islands). Hand edits made after that belong in the snapshot, not the tool.
+The critters are built and placed the same way by `tools/BuildCritters.luau`, which reads their
+looks from `CritterConfig` (so `rojo serve` must be running).
 
 To take a snapshot:
 
@@ -32,7 +35,7 @@ To take a snapshot:
 One model can also be snapshotted without the save dialog: in Studio (MCP or a plugin),
 `SerializationService:SerializeInstancesAsync({ model })` gives the exact `.rbxm` bytes; carry
 them over as base64 and compare a checksum before writing the file (done for Sunny, D20, and the
-eight D25 models). Take the checksum from the same buffer you encode: each call writes new
+D25 models). Take the checksum from the same buffer you encode: each call writes new
 referent ids, so two exports of one model differ. Luau multiplies in doubles, so a checker in
 another language must copy that rounding for an FNV sum to match.
 

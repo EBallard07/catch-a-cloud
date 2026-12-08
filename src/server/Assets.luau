@@ -17,6 +17,7 @@ local Config = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitF
 local ArtConfig = require(Config:WaitForChild("ArtConfig"))
 local GardenConfig = require(Config:WaitForChild("GardenConfig"))
 local WorldConfig = require(Config:WaitForChild("WorldConfig"))
+local CritterConfig = require(Config:WaitForChild("CritterConfig"))
 
 local Assets = {}
 
@@ -70,6 +71,12 @@ function Assets.check(): { string }
 		end
 	end
 	for _, problem in AssetContracts.checkSkyWorlds(Workspace:FindFirstChild("World"), skyIds) do
+		table.insert(problems, problem)
+	end
+	local list = CritterConfig.List :: any
+	for _, problem in
+		AssetContracts.checkCritters(Workspace:FindFirstChild("World"), list, CritterConfig.MaxParts)
+	do
 		table.insert(problems, problem)
 	end
 	for _, problem in AssetContracts.checkTemplates(shelf()) do

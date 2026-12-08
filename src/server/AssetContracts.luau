@@ -264,4 +264,44 @@ function AssetContracts.checkSpawns(root): { string }
 	return problems
 end
 
+-- The hidden critters (D25 slice B): one model per critter id, under
+-- World/Critters/<its world>, with a PrimaryPart, its CritterId attribute and
+-- at most `maxParts` parts (a phone budget).
+function AssetContracts.checkCritters(
+	world,
+	list: { { id: string, world: string } },
+	maxParts: number
+): { string }
+	local problems = {}
+	local root = world and world:FindFirstChild("Critters")
+	if not root then
+		return { "missing World/Critters" }
+	end
+	for _, def in list do
+		local label = "World/Critters/" .. def.world .. "/" .. def.id
+		local folder = root:FindFirstChild(def.world)
+		local model = folder and folder:FindFirstChild(def.id)
+		if not model then
+			table.insert(problems, "missing " .. label)
+		elseif model.ClassName ~= "Model" or not model.PrimaryPart then
+			table.insert(problems, label .. " must be a Model with a PrimaryPart")
+		else
+			if model:GetAttribute("CritterId") ~= def.id then
+				table.insert(problems, label .. " needs the attribute CritterId = " .. def.id)
+			end
+			local parts = 0
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					parts += 1
+				end
+			end
+			if parts > maxParts then
+				table.insert(problems, string.format("%s has %d parts (most %d)", label, parts, maxParts))
+			end
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
 return AssetContracts

@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local AssetContracts = require("../src/server/AssetContracts")
 local GardenConfig = require("../src/shared/Config/GardenConfig")
+local CritterConfig = require("../src/shared/Config/CritterConfig")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 
@@ -31,7 +32,7 @@ local function loadWorld(): any
 	load("World/Shared").Parent = world
 	load("World/FallReset").Parent = world
 	-- Sky Worlds and their hub portals (D25)
-	for _, kind in { "Worlds", "Portals" } do
+	for _, kind in { "Worlds", "Portals", "Critters" } do
 		local f = folder(kind, world)
 		if fs.isDir("assets/World/" .. kind) then
 			for _, name in fs.readDir("assets/World/" .. kind) do
@@ -99,6 +100,21 @@ tests["Assets: a Sky World without a Spawn or portal is reported"] = function()
 	local problems = AssetContracts.checkSkyWorlds(world, SKY_IDS)
 	expectProblem(problems, "World/Worlds/CandySky is missing Spawn")
 	expectProblem(problems, "World/Portals/StarryNight is missing")
+end
+
+tests["Assets: every critter is placed and meets its contract (D25)"] = function()
+	local problems =
+		AssetContracts.checkCritters(loadWorld(), CritterConfig.List :: any, CritterConfig.MaxParts)
+	assert(#problems == 0, table.concat(problems, "\n"))
+end
+
+tests["Assets: a missing or mislabelled critter is reported"] = function()
+	local world = loadWorld()
+	world.Critters.Meadow.Bunny:Destroy()
+	world.Critters.StarryNight.Owl:SetAttribute("CritterId", "Wrong")
+	local problems = AssetContracts.checkCritters(world, CritterConfig.List :: any, CritterConfig.MaxParts)
+	expectProblem(problems, "missing World/Critters/Meadow/Bunny")
+	expectProblem(problems, "World/Critters/StarryNight/Owl needs the attribute CritterId")
 end
 
 tests["Assets: there are exactly HomeCount homes"] = function()
