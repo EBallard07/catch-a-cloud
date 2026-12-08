@@ -85,6 +85,9 @@ function GardenService.render(player: Player)
 
 		local top = part.CFrame * CFrame.new(0, part.Size.Y / 2, 0)
 		local plant = plot.seed and PlantTypes[plot.seed]
+		-- visitors' clients read these to offer "Water" on a growing plot (D27 S6)
+		part:SetAttribute("Growing", plant ~= nil and plot.growth < 1)
+		part:SetAttribute("PlantName", if plant then plant.displayName else nil)
 		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
 		-- plants and the plot's cloud are Studio-built models (D12); each redraw
 		-- starts from a fresh clone, so the growth scale is always absolute

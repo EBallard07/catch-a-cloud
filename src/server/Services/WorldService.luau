@@ -452,6 +452,38 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	return { ok = true, world = destination }
 end
 
+-- Takes a player to a home island's spawn pad, facing its middle (D27 S6
+-- visits; also "go home"). Works from any world: the player lands in the hub.
+-- Shares the portal trip cooldown, so visits can't be spammed.
+function WorldService.visit(player: Player, home: Home): (boolean, string?)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return false, "no_character"
+	end
+	local t = os.clock()
+	if t - (lastTrip[player] or -math.huge) < WorldConfig.TravelCooldown then
+		return false, "cooldown"
+	end
+	lastTrip[player] = t
+	travelling[player] = t + 3
+	setWorld(player, HUB)
+	local at = home.spawn + Vector3.new(0, 3, 0)
+	local target = CFrame.lookAt(at, Vector3.new(home.center.X, at.Y, home.center.Z))
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		travelling[player] = nil
+		return false, "respawned"
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true) -- fade and cancel any open catch
+	return true, nil
+end
+
 -- Opens a Sky World for Sunbeams (D25), all in one save update.
 local function onUnlockWorld(player: Player, worldId: any): TripResult
 	if not DataService.isLoaded(player) then
@@ -518,6 +550,8 @@ local function release(player: Player)
 		if visual then
 			visual:Destroy()
 		end
+		plot:SetAttribute("Growing", nil)
+		plot:SetAttribute("PlantName", nil)
 	end
 	-- a freed island goes back to its plain size (D27 S5 grown land and decor)
 	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds" } do

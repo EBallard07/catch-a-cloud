@@ -29,6 +29,7 @@ local specs = {
 	require("./Nimbus.spec"),
 	require("./GrowByPlaying.spec"),
 	require("./Island.spec"),
+	require("./Social.spec"),
 }
 
 local passed, failed = 0, 0

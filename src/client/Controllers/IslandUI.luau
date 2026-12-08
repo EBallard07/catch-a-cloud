@@ -372,7 +372,7 @@ local function build()
 	local open = Instance.new("TextButton")
 	open.Name = "IslandButton"
 	open.Text = "My Island"
-	HudController.addMenuButton(open, UiKit.Icons.Island, C.Sun, 0)
+	HudController.addMenuButton(open, UiKit.Icons.Island, C.Sun, -2) -- the goal comes first, then Visit
 
 	panel = Instance.new("Frame")
 	panel.Name = "IslandPanel"

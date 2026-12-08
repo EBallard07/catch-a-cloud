@@ -8,6 +8,7 @@
 -- only then hands it back. Any failure returns nil and a reason instead.
 
 local Intro = if script then require(script.Parent.Intro) else require("./Intro")
+local Social = if script then require(script.Parent.Social) else require("./Social")
 local Island = if script then require(script.Parent.Island) else require("./Island")
 local IslandConfig = if script
 	then require(script.Parent.Config.IslandConfig)
@@ -103,6 +104,7 @@ export type Data = {
 	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
 	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
 	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
+	social: Social.State, -- D27 S6 today's waters and Hearts given to other islands
 }
 
 export type Migration = (data: any) -> any
@@ -152,6 +154,7 @@ function DataSchema.template(): Data
 		tips = {},
 		intro = { step = 1, progress = 0 },
 		island = Island.template(),
+		social = Social.template(),
 	}
 end
 
@@ -287,6 +290,7 @@ local function repair(data: any)
 		end
 	end
 	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any) -- D27 S5
+	data.social = Social.clean(data.social) -- D27 S6
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -441,6 +445,16 @@ function DataSchema.validate(data: any): (boolean, string?)
 		or type(island.items) ~= "table"
 	then
 		return false, "bad_island"
+	end
+	local social = data.social
+	if
+		type(social) ~= "table"
+		or not isCount(social.day)
+		or not isCount(social.waters)
+		or type(social.watered) ~= "table"
+		or type(social.hearts) ~= "table"
+	then
+		return false, "bad_social"
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
