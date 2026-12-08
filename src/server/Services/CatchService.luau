@@ -14,7 +14,6 @@ local CatchMath = require(Shared:WaitForChild("CatchMath"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local DevAccess = require(Shared:WaitForChild("DevAccess"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
@@ -31,15 +30,10 @@ local CatchService = {}
 type Challenge = {
 	id: string,
 	cloudId: string,
-	style: string,
+	style: string, -- always "Track" (D27); kept so Telemetry lines up with older events
 	variant: string?, -- Golden or Rainbow when the catch began (D23); kept even if it ends mid-minigame
 	startTime: number, -- server time the minigame begins
 	seed: number,
-	-- ring
-	period: number,
-	target: number,
-	window: number,
-	-- track
 	trackDifficulty: number,
 	trackHitRadius: number,
 }
@@ -51,11 +45,7 @@ type PlayerState = {
 }
 
 local states: { [Player]: PlayerState } = {}
-local joinCount = 0 -- players seen this server, for the style by join order (D21)
-local STYLE_SET = {}
-for _, style in CatchConfig.Styles do
-	STYLE_SET[style] = true
-end
+local STYLE = "Track" -- D27: everyone catches with Track; Ring was removed
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -136,26 +126,13 @@ local function grant(
 	}
 end
 
-local function onBeginCatch(player: Player, cloudId: any, style: any): (any, string?)
+local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	local state = states[player]
 	if not state or not DataService.isLoaded(player) then
 		return nil, "not_ready" -- no catching until the save is loaded, so nothing is lost
 	end
 	if type(cloudId) ~= "string" or #cloudId > 16 then
 		return nil, "bad_cloud"
-	end
-	if type(style) ~= "string" or not STYLE_SET[style] then
-		return nil, "bad_style"
-	end
-	-- players other than the owner play the style they were given on join (D21),
-	-- so the Ring vs Track comparison (D15) stays a fair split
-	if
-		not DevAccess.canUseDevTools(player.UserId, game.CreatorType == Enum.CreatorType.User, game.CreatorId)
-	then
-		local assigned = player:GetAttribute("CatchStyle")
-		if type(assigned) == "string" and STYLE_SET[assigned] then
-			style = assigned
-		end
 	end
 	local t = now()
 	if t - state.lastAttempt < CatchConfig.AttemptCooldown then
@@ -190,26 +167,22 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 	local challenge: Challenge = {
 		id = HttpService:GenerateGUID(false),
 		cloudId = cloudId,
-		style = style,
+		style = STYLE,
 		variant = CloudService.variantOf(cloud),
 		startTime = t + CatchConfig.LeadIn,
 		seed = math.random(1, 2 ^ 30),
-		-- the starter cloud gets a wider window so the first catch is easy
-		period = def.ringPeriod * (if cloud.isStarter then 1.25 else 1),
-		target = def.ringTarget,
-		window = def.ringWindow * (if cloud.isStarter then 1.8 else 1) * net,
+		-- the starter cloud wobbles less and has a bigger net so the first catch is easy
 		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1),
 		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * net,
 	}
-	-- a previous challenge still here was never submitted (the ring timed out on
-	-- the client, or the client dropped it); count it as abandoned so every
+	-- a previous challenge still here was never submitted (the client dropped it); count it as abandoned so every
 	-- catchStarted has a matching catchResult and catch rates add up
 	local previous = state.challenge
 	if previous then
 		Telemetry.catchResult(player, previous.style, false, { reason = "abandoned" })
 	end
 	state.challenge = challenge
-	Telemetry.catchStarted(player, style)
+	Telemetry.catchStarted(player, STYLE)
 
 	-- only send what the client needs to draw the minigame
 	return {
@@ -217,9 +190,6 @@ local function onBeginCatch(player: Player, cloudId: any, style: any): (any, str
 		style = challenge.style,
 		startTime = challenge.startTime,
 		seed = challenge.seed,
-		period = challenge.period,
-		target = challenge.target,
-		window = challenge.window,
 		trackDifficulty = challenge.trackDifficulty,
 		trackHitRadius = challenge.trackHitRadius,
 		trackDuration = CatchConfig.Track.duration,
@@ -240,43 +210,6 @@ local function takeChallenge(player: Player, challengeId: any, style: string): (
 	end
 	state.challenge = nil
 	return state, challenge
-end
-
-local function onSubmitRing(player: Player, challengeId: any, tapTime: any): SubmitResult
-	local state, challenge = takeChallenge(player, challengeId, "Ring")
-	if not state or not challenge then
-		return { success = false, reason = "no_challenge" }
-	end
-	if type(tapTime) ~= "number" or tapTime ~= tapTime then
-		return { success = false, reason = "bad_input" }
-	end
-	local t = now()
-	-- the tap must be recent and not from the future (limits replay or forged timing)
-	if tapTime > t + 0.05 or tapTime < t - CatchConfig.MaxLatency then
-		Telemetry.catchResult(player, "Ring", false, { reason = "stale_time" })
-		return { success = false, reason = "timing" }
-	end
-	local elapsed = tapTime - challenge.startTime
-	if elapsed > challenge.period * CatchConfig.RingTimeoutCycles then
-		Telemetry.catchResult(player, "Ring", false, { reason = "timeout" })
-		return { success = false, reason = "timeout" }
-	end
-	if not inRange(player, challenge.cloudId, 10) then
-		Telemetry.catchResult(player, "Ring", false, { reason = "out_of_range" })
-		return { success = false, reason = "out_of_range" }
-	end
-	local hit = CatchMath.isRingHit(
-		elapsed,
-		challenge.period,
-		challenge.target,
-		challenge.window,
-		CatchConfig.RingGrace
-	)
-	if not hit then
-		Telemetry.catchResult(player, "Ring", false, { reason = "missed" })
-		return { success = false, reason = "missed" }
-	end
-	return grant(player, state, challenge, {})
 end
 
 local function onSubmitTrack(player: Player, challengeId: any, samples: any): SubmitResult
@@ -328,8 +261,6 @@ end
 function CatchService.start()
 	local function add(player: Player)
 		states[player] = { challenge = nil, lastAttempt = -math.huge, recatchUntil = {} }
-		joinCount += 1
-		player:SetAttribute("CatchStyle", DevAccess.styleForJoin(joinCount, CatchConfig.Styles))
 	end
 	Players.PlayerAdded:Connect(add)
 	for _, player in Players:GetPlayers() do
@@ -346,8 +277,6 @@ function CatchService.start()
 
 	local begin = Remotes.get("BeginCatch") :: RemoteFunction
 	begin.OnServerInvoke = onBeginCatch
-	local ring = Remotes.get("SubmitRing") :: RemoteFunction
-	ring.OnServerInvoke = onSubmitRing
 	local track = Remotes.get("SubmitTrack") :: RemoteFunction
 	track.OnServerInvoke = onSubmitTrack
 end

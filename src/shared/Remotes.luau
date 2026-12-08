@@ -8,8 +8,7 @@ local RunService = game:GetService("RunService")
 local FOLDER_NAME = "Remotes"
 
 local DEFINITIONS = {
-	BeginCatch = "RemoteFunction", -- client -> server: (cloudId, style) -> challenge | nil, reason
-	SubmitRing = "RemoteFunction", -- client -> server: (challengeId, tapServerTime) -> result
+	BeginCatch = "RemoteFunction", -- client -> server: (cloudId) -> Track challenge | nil, reason (D27)
 	SubmitTrack = "RemoteFunction", -- client -> server: (challengeId, samples) -> result
 	CatchFeed = "RemoteEvent", -- server -> clients: someone caught a cloud (for effects)
 	DataChanged = "RemoteEvent", -- server -> one client: trimmed view of their save, display only

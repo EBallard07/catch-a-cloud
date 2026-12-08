@@ -1,7 +1,6 @@
 --!strict
--- Draws the two catch minigames (D15) and collects input.
---   Ring:  tap when the shrinking ring overlaps the golden band.
---   Track: drag the net circle to keep it on the wobbling cloud.
+-- Draws the Track catch minigame (the only style since D27) and collects input:
+-- drag the net circle to keep it on the wobbling cloud.
 -- Results are sent to the server, which re-checks everything.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52,7 +51,7 @@ end
 
 local function makeOverlay(title: string): (Frame, Frame, TextButton)
 	local gui = HudController.getGui()
-	-- full-screen invisible button: any tap during the ring counts
+	-- full-screen invisible button that swallows taps during the minigame
 	local tapCatcher = Instance.new("TextButton")
 	tapCatcher.Name = "MinigameTapCatcher"
 	tapCatcher.Size = UDim2.fromScale(1, 1)
@@ -96,70 +95,7 @@ local function makeOverlay(title: string): (Frame, Frame, TextButton)
 	return overlay, panel, tapCatcher
 end
 
-local function isTapInput(input: InputObject): boolean
-	local t = input.UserInputType
-	if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
-		return true
-	end
-	local k = input.KeyCode
-	return k == Enum.KeyCode.Space
-		or k == Enum.KeyCode.E
-		or k == Enum.KeyCode.ButtonA
-		or k == Enum.KeyCode.ButtonX
-end
-
--- Style A. Returns the server time of the player's tap, or nil if they never
--- tapped, and whether the minigame was cancelled.
-function MinigameUI.playRing(challenge: any): (number?, boolean)
-	local token = cancelToken
-	local overlay, panel, tapCatcher = makeOverlay("Tap when the ring hits gold!")
-	-- UIStroke draws outward from the frame edge, so start the frame at the inner
-	-- edge of the hit band and let the stroke cover the band's full width.
-	local bandWidth = PANEL * challenge.window / 2
-	local band =
-		circle(panel, PANEL * (challenge.target - challenge.window / 2), SUN, math.max(4, bandWidth), false)
-	band.ZIndex = 13
-	local ring = circle(panel, PANEL, CREAM, 5, false)
-	ring.ZIndex = 14
-	local cloudDot = circle(panel, 26, CREAM, 0, true)
-	cloudDot.ZIndex = 15
-
-	local tapTime: number? = nil
-	local function onInput(input: InputObject)
-		if tapTime == nil and isTapInput(input) and Workspace:GetServerTimeNow() >= challenge.startTime then
-			tapTime = Workspace:GetServerTimeNow()
-		end
-	end
-	local c1 = tapCatcher.InputBegan:Connect(onInput)
-	local c2 = UserInputService.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.Keyboard
-			or input.UserInputType == Enum.UserInputType.Gamepad1
-		then
-			onInput(input)
-		end
-	end)
-
-	local timeout = challenge.startTime + challenge.period * 5
-	while tapTime == nil and Workspace:GetServerTimeNow() < timeout and token == cancelToken do
-		local elapsed = Workspace:GetServerTimeNow() - challenge.startTime
-		local scale = CatchMath.ringScale(elapsed, challenge.period)
-		ring.Size = UDim2.fromOffset(PANEL * scale, PANEL * scale)
-		RunService.RenderStepped:Wait()
-	end
-	local cancelled = token ~= cancelToken
-	if not cancelled then
-		-- freeze the ring where the player tapped, briefly, for feedback
-		task.wait(0.15)
-	end
-	c1:Disconnect()
-	c2:Disconnect()
-	overlay:Destroy()
-	tapCatcher:Destroy()
-	return if cancelled then nil else tapTime, cancelled
-end
-
--- Style B. Returns the reticle samples (elapsed seconds, normalised x/y) and
+-- Returns the reticle samples (elapsed seconds, normalised x/y) and
 -- whether the minigame was cancelled.
 function MinigameUI.playTrack(challenge: any): ({ CatchMath.Sample }, boolean)
 	local token = cancelToken

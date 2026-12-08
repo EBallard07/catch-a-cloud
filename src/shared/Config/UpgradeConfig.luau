@@ -30,7 +30,7 @@ local UpgradeConfig: { [string]: Upgrade } = {
 		displayName = "Better net",
 		describe = "Catch window x%s",
 		order = 2,
-		-- effect: multiplier on the ring window and the track hit radius
+		-- effect: multiplier on the Track net (hit radius)
 		tiers = {
 			{ sunbeams = 20, fluff = 15, effect = 1.15 },
 			{ sunbeams = 70, fluff = 45, effect = 1.3 },

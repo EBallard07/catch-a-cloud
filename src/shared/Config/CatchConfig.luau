@@ -2,15 +2,11 @@
 -- Tunable numbers for the Phase 1 catch prototype. Change values here, not in code.
 
 local CatchConfig = {
-	Styles = { "Ring", "Track" }, -- D15: both prototyped; players get one by join order, the owner can switch (D21)
-	DefaultStyle = "Ring",
+	-- D15 closed by Emile (D27): everyone catches with Track (drag the net onto the cloud)
 
 	CatchRange = 38, -- studs from the player's root part to the cloud
 	RangeTolerance = 8, -- extra studs forgiven for latency and movement
 	LeadIn = 0.35, -- seconds between challenge creation and minigame start
-	MaxLatency = 0.4, -- how old a submitted tap time may be, in seconds
-	RingGrace = 0.05, -- seconds of timing forgiveness on the ring
-	RingTimeoutCycles = 6, -- ring cycles before a challenge expires
 
 	Track = {
 		duration = 2.5,

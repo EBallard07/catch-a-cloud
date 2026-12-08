@@ -1,5 +1,5 @@
 -- Gate tests for D21 slice 1 (PLAN.md section 16): who sees dev tools, the
--- style by join order, the starter-cloud pick and the fall check.
+-- starter-cloud pick and the fall check.
 local roblox = require("@lune/roblox")
 local Vector3 = roblox.Vector3
 
@@ -9,7 +9,6 @@ local FallCheck = require("../src/shared/FallCheck")
 local RateLimiter = require("../src/shared/RateLimiter")
 
 local OWNER = 1274695523
-local STYLES = { "Ring", "Track" }
 
 local tests = {}
 
@@ -22,18 +21,6 @@ end
 
 tests["DevAccess: a group place shows them to no one"] = function()
 	assert(not DevAccess.canUseDevTools(999, false, 999), "group id matched a user id")
-end
-
-tests["DevAccess: styles alternate by join order"] = function()
-	local got = {}
-	for n = 1, 4 do
-		got[n] = DevAccess.styleForJoin(n, STYLES)
-	end
-	assert(
-		got[1] == "Ring" and got[2] == "Track" and got[3] == "Ring" and got[4] == "Track",
-		table.concat(got, ",")
-	)
-	assert(DevAccess.styleForJoin(0, STYLES) == "Ring", "join 0 not clamped to the first style")
 end
 
 tests["Guide: picks the nearest starter and skips other clouds"] = function()

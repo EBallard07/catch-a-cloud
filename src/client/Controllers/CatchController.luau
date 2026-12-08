@@ -1,7 +1,7 @@
 --!strict
 -- Turns player input into catch attempts: press Catch (or E / gamepad X) to
--- target the nearest cloud in range, or tap a cloud directly. Runs the chosen
--- minigame, submits the input, and shows the server's verdict.
+-- target the nearest cloud in range, or tap a cloud directly. Runs the Track
+-- minigame (D27: the only style), submits the input, and shows the verdict.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -82,10 +82,9 @@ local function attempt(cloudId: string)
 	HudController.setBusy(true)
 	HudController.setHint(nil)
 
-	local style = HudController.getStyle()
 	local begin = Remotes.get("BeginCatch") :: RemoteFunction
 	local ok, challenge, reason = pcall(function()
-		return begin:InvokeServer(cloudId, style)
+		return begin:InvokeServer(cloudId)
 	end)
 	if not ok or not challenge then
 		HudController.showFeedback(REASON_TEXT[reason or ""] or "Couldn't catch that one.", SOFT)
@@ -95,31 +94,13 @@ local function attempt(cloudId: string)
 	end
 
 	local result
-	local cancelled = false
-	if challenge.style == "Ring" then
-		local tapTime
-		tapTime, cancelled = MinigameUI.playRing(challenge)
-		if cancelled then
-			result = nil
-		elseif tapTime then
-			local submit = Remotes.get("SubmitRing") :: RemoteFunction
-			local okSubmit, res = pcall(function()
-				return submit:InvokeServer(challenge.id, tapTime)
-			end)
-			result = if okSubmit then res else nil
-		else
-			result = { success = false, reason = "timeout" }
-		end
-	else
-		local samples
-		samples, cancelled = MinigameUI.playTrack(challenge)
-		if not cancelled then
-			local submit = Remotes.get("SubmitTrack") :: RemoteFunction
-			local okSubmit, res = pcall(function()
-				return submit:InvokeServer(challenge.id, samples)
-			end)
-			result = if okSubmit then res else nil
-		end
+	local samples, cancelled = MinigameUI.playTrack(challenge)
+	if not cancelled then
+		local submit = Remotes.get("SubmitTrack") :: RemoteFunction
+		local okSubmit, res = pcall(function()
+			return submit:InvokeServer(challenge.id, samples)
+		end)
+		result = if okSubmit then res else nil
 	end
 
 	-- the player fell off an island mid-minigame: the server already dropped the
