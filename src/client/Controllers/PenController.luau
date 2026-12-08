@@ -89,6 +89,9 @@ local function closePanel()
 	end
 end
 
+-- Other panels call this so only one panel is open at a time.
+PenController.closePanel = closePanel
+
 local function drawList()
 	if not list or not view then
 		return
@@ -182,6 +185,8 @@ local function buildPanel()
 	title.Position = UDim2.fromOffset(16, 12)
 	title.Size = UDim2.new(1, -84, 0, 44)
 	title.Text = "Pick a cloud"
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
 	title.Parent = p
 	UiKit.skinPanel(p, C.Sun, title, UiKit.Icons.Sunbeams)
 	local close = Instance.new("TextButton")

@@ -20,7 +20,7 @@ local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 
 local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
-local GardenController = require(Controllers:WaitForChild("GardenController"))
+local PenController = require(Controllers:WaitForChild("PenController"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
 local NimbusController = require(Controllers:WaitForChild("NimbusController"))
@@ -356,7 +356,7 @@ local function buildDecorPage(parent: Frame)
 end
 
 local function show(which: string)
-	GardenController.closePanel() -- one panel at a time
+	PenController.closePanel() -- one panel at a time
 	for _, other in gui:GetChildren() do
 		if other ~= panel and other:IsA("Frame") and other.Name:match("Panel$") then
 			other.Visible = false

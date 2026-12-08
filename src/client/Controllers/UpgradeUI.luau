@@ -11,7 +11,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
-local GardenController = require(script.Parent:WaitForChild("GardenController"))
+local PenController = require(script.Parent:WaitForChild("PenController"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local UpgradeUI = {}
@@ -200,7 +200,7 @@ local function build()
 	UiKit.skinButton(close, UiKit.Colors.Pink)
 
 	open.Activated:Connect(function()
-		GardenController.closePanel() -- one panel at a time
+		PenController.closePanel() -- one panel at a time
 		panel.Visible = not panel.Visible
 		draw()
 	end)
