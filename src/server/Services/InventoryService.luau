@@ -31,6 +31,10 @@ function InventoryService.start()
 	local function setup(player: Player)
 		local stats = Instance.new("Folder")
 		stats.Name = "leaderstats"
+		-- first column, so the board sorts by it: the Island Score (D27 S5c, kept by IslandService)
+		local island = Instance.new("IntValue")
+		island.Name = "Island"
+		island.Parent = stats
 		local clouds = Instance.new("IntValue")
 		clouds.Name = "Clouds"
 		clouds.Parent = stats

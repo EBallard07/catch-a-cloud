@@ -31,6 +31,8 @@ local DEFINITIONS = {
 	GardenBoost = "RemoteEvent", -- server -> one client: ({ plotIndex }) a catch grew these plots (D27 S4b)
 	IntroStep = "RemoteEvent", -- server -> one client: (stepId, reward, nextText?) an intro step is done (D27 S4b)
 	GrowIsland = "RemoteFunction", -- client -> server: () -> { ok, reason?, level? } grow the sky island (D27 S5)
+	BuyDecor = "RemoteFunction", -- client -> server: (itemId) -> { ok, reason? } buy island decor with Sunbeams (D27 S5c)
+	PlaceDecor = "RemoteFunction", -- client -> server: (slot, itemId?) -> { ok, reason? } place decor, nil clears (D27 S5c)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 

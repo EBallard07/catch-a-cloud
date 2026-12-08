@@ -6,7 +6,14 @@
 local Island = {}
 
 type Level = { sunbeams: number, fluff: number, catches: number, slots: number }
-type Config = { MaxLevel: number, Levels: { Level }, LevelPoints: number, BookPoints: number }
+type Config = {
+	MaxLevel: number,
+	Levels: { Level },
+	LevelPoints: number,
+	BookPoints: number,
+	SlotRows: { { d: number, count: number } }?,
+	SlotChord: number?,
+}
 type Item = { id: string, price: number, points: number }
 type Decor = { Items: { [string]: Item }, MaxOwned: number }
 
@@ -147,6 +154,69 @@ function Island.decorPoints(island: State, decor: Decor): number
 		end
 	end
 	return points
+end
+
+-- Where decor slot `n` sits, as studs outward (away from the shared island)
+-- and to the right, from the home island's top centre (D27 S5). Slots 1 and 2
+-- are the back corners of the home top, beside the spawn pad and clear of the
+-- six plots; the rest fill the land rows (IslandConfig.SlotRows) nearest
+-- first, each row centred on the outward line. Returns also the row's
+-- distance (0 for the home top).
+function Island.slotOffset(cfg: Config, n: number): (number, number, number)
+	if n <= 2 then
+		return -7, if n == 1 then -12 else 12, 0
+	end
+	local rows = cfg.SlotRows or { { d = 22, count = 3 } }
+	local chord = cfg.SlotChord or 11
+	local i = n - 2
+	for _, row in rows do
+		if i <= row.count then
+			local step = 2 * math.asin(chord / 2 / row.d)
+			local angle = (i - (row.count + 1) / 2) * step
+			return row.d * math.cos(angle), row.d * math.sin(angle), row.d
+		end
+		i -= row.count
+	end
+	-- past the last row: stack beyond it (never reached with the shipped config)
+	local last = rows[#rows]
+	return last.d + i * chord, 0, last.d + i * chord
+end
+
+-- The lowest empty slot this level has, or nil when every slot is full.
+function Island.firstEmptySlot(island: State, cfg: Config): number?
+	for n = 1, Island.slots(cfg, island.level) do
+		if island.decor[tostring(n)] == nil then
+			return n
+		end
+	end
+	return nil
+end
+
+-- Which caught clouds float round the island: the player's most caught Cloud
+-- Book entries, most first (ties by name, so every server agrees), at most `max`.
+function Island.floatingClouds(data: any, max: number): { { cloudType: string, variant: string } }
+	local entries = {}
+	if type(data.book) == "table" then
+		for key, n in data.book do
+			if type(key) == "string" and type(n) == "number" and n > 0 then
+				local cloudType, variant = key:match("^(%w+):(%w+)$")
+				if cloudType and variant then
+					table.insert(entries, { key = key, n = n, cloudType = cloudType, variant = variant })
+				end
+			end
+		end
+	end
+	table.sort(entries, function(a, b)
+		if a.n ~= b.n then
+			return a.n > b.n
+		end
+		return a.key < b.key
+	end)
+	local out = {}
+	for i = 1, math.min(max, #entries) do
+		out[i] = { cloudType = entries[i].cloudType, variant = entries[i].variant }
+	end
+	return out
 end
 
 -- Island Score = level x LevelPoints + decor points + BookPoints per Cloud Book entry + Hearts.

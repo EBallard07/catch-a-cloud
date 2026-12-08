@@ -4,6 +4,7 @@ local IslandConfig = require("../src/shared/Config/IslandConfig")
 local DecorConfig = require("../src/shared/Config/DecorConfig")
 local DataSchema = require("../src/shared/DataSchema")
 local Intro = require("../src/shared/Intro")
+local DecorShapes = require("../src/shared/DecorShapes")
 
 local tests = {}
 
@@ -125,6 +126,123 @@ tests["Island save: new saves start at level 1; broken islands are repaired, nev
 	local w = DataSchema.load(wrong)
 	assert(w and w.island.level == 1)
 	assert(DataSchema.view(fresh).island ~= nil, "view lacks island")
+end
+
+local function slotXY(n: number): (number, number, number)
+	return Island.slotOffset(IslandConfig, n)
+end
+
+tests["Island slots: every slot a level opens sits on land that level has grown"] = function()
+	for level = 1, IslandConfig.MaxLevel do
+		local landReach = IslandConfig.TopRadius + (level - 1) * IslandConfig.RingStep
+		local spread = 28 + 3 * level -- IslandBuilder's blob fan, in degrees either side
+		for n = 3, Island.slots(IslandConfig, level) do
+			local out, across, d = slotXY(n)
+			assert(
+				d <= landReach + 0.5,
+				("level %d slot %d is %.1f out, land reaches %.1f"):format(level, n, d, landReach)
+			)
+			local angle = math.deg(math.atan2(across, out))
+			assert(
+				math.abs(angle) <= spread - 2,
+				("level %d slot %d at %.0f degrees"):format(level, n, angle)
+			)
+		end
+	end
+end
+
+tests["Island slots: far enough apart that decor never overlaps"] = function()
+	local maxSlots = Island.slots(IslandConfig, IslandConfig.MaxLevel)
+	local closest = math.huge
+	for a = 1, maxSlots do
+		for b = a + 1, maxSlots do
+			local ax, ay = slotXY(a)
+			local bx, by = slotXY(b)
+			closest = math.min(closest, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2))
+		end
+	end
+	assert(closest >= 9, "slots only " .. closest .. " apart")
+end
+
+tests["Island slots: the home top slots miss the plots, spawn pad and sign"] = function()
+	-- {outward, right, half width} of each thing on the home top (measured in Studio)
+	local things = {
+		{ 3, -7, 2.75 },
+		{ 3, 0, 2.75 },
+		{ 3, 7, 2.75 },
+		{ 10, -7, 2.75 },
+		{ 10, 0, 2.75 },
+		{ 10, 7, 2.75 },
+		{ -9, 0, 3 }, -- spawn pad
+		{ -9, -5, 0.6 }, -- sign post
+	}
+	for n = 1, 2 do
+		local out, across = slotXY(n)
+		assert(math.sqrt(out ^ 2 + across ^ 2) <= 14, "top slot near the edge")
+		for _, t in things do
+			local dx = math.max(0, math.abs(out - t[1]) - t[3])
+			local dy = math.max(0, math.abs(across - t[2]) - t[3])
+			assert(math.sqrt(dx ^ 2 + dy ^ 2) >= 3, ("top slot %d too close to %d,%d"):format(n, t[1], t[2]))
+		end
+	end
+end
+
+tests["Island features: the pond and the floating tier stay clear of decor slots"] = function()
+	local pond = IslandConfig.Pond
+	local px, py = pond.d * math.cos(math.rad(pond.angle)), pond.d * math.sin(math.rad(pond.angle))
+	for n = 3, Island.slots(IslandConfig, IslandConfig.MaxLevel) do
+		local out, across = slotXY(n)
+		assert(math.sqrt((out - px) ^ 2 + (across - py) ^ 2) >= pond.radius + 3, "pond on slot " .. n)
+		local angle = math.deg(math.atan2(across, out))
+		assert(math.abs(angle - IslandConfig.TierAngle) >= 15, "tier over slot " .. n)
+	end
+end
+
+tests["Decor: every item has a shape within the part budget and the slot spacing"] = function()
+	for id, item in DecorConfig.Items do
+		local shape = DecorShapes.Items[id]
+		assert(shape, "no shape for " .. id)
+		assert(#shape <= IslandConfig.MaxDecorParts, id .. " has " .. #shape .. " parts")
+		assert(DecorShapes.reach(shape) <= 5, id .. " reaches " .. DecorShapes.reach(shape))
+		assert(type(item.icon) == "string" and #item.icon > 0, id .. " has no icon")
+		for _, piece in shape do
+			assert(DecorShapes.COLORS[piece.color], id .. " uses unknown colour " .. piece.color)
+		end
+	end
+	for id in DecorShapes.Items do
+		assert(DecorConfig.Items[id], "shape without an item: " .. id)
+	end
+	local worst = Island.slots(IslandConfig, IslandConfig.MaxLevel) * IslandConfig.MaxDecorParts
+	assert(worst <= 300, "decor could reach " .. worst .. " parts")
+end
+
+tests["Decor: the next empty spot fills from the lowest slot"] = function()
+	local data = rich()
+	Island.buy(data, "Lamp", DecorConfig)
+	Island.buy(data, "Lamp", DecorConfig)
+	assert(Island.firstEmptySlot(data.island, IslandConfig) == 1)
+	Island.place(data, 1, "Lamp", IslandConfig, DecorConfig)
+	assert(Island.firstEmptySlot(data.island, IslandConfig) == 2)
+	Island.place(data, 2, "Lamp", IslandConfig, DecorConfig)
+	assert(Island.firstEmptySlot(data.island, IslandConfig) == nil, "level 1 has two slots")
+end
+
+tests["Floating clouds: the most caught Cloud Book entries, most first, at most the cap"] = function()
+	local data = DataSchema.template()
+	assert(#Island.floatingClouds(data, 12) == 0)
+	data.book["Sunny:Normal"] = 9
+	data.book["Rainy:Golden"] = 2
+	data.book["Windy:Normal"] = 2
+	data.book["Junk"] = 50
+	data.book["Moon:Normal"] = 0
+	local list = Island.floatingClouds(data, 12)
+	assert(#list == 3, "count " .. #list)
+	assert(list[1].cloudType == "Sunny" and list[1].variant == "Normal")
+	assert(list[2].cloudType == "Rainy" and list[2].variant == "Golden", "ties go by name")
+	for i = 1, 20 do
+		data.book["T" .. i .. ":Normal"] = 1
+	end
+	assert(#Island.floatingClouds(data, IslandConfig.FloatingClouds) == IslandConfig.FloatingClouds)
 end
 
 return tests
