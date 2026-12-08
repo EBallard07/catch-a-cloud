@@ -6,6 +6,7 @@
 -- Plain on purpose: Codex designs the UI look.
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -183,6 +184,23 @@ local function buildPage(kind: string, parent: Instance)
 		UiKit.corner(row, UDim.new(0, 14))
 		local icon = UiKit.iconBubble(row, item.icon, C.Sky, 48)
 		icon.Position = UDim2.fromOffset(6, 6)
+		if item.image then
+			-- fitted inside the bubble's padding; the emoji stays until it loads
+			local pic = Instance.new("ImageLabel")
+			pic.Name = "Picture"
+			pic.BackgroundTransparency = 1
+			pic.Size = UDim2.fromScale(1, 1)
+			pic.ScaleType = Enum.ScaleType.Fit
+			pic.Image = item.image
+			pic.Parent = icon
+			-- IsLoaded fires no change signal, so wait for the fetch instead
+			task.spawn(function()
+				pcall(ContentProvider.PreloadAsync, ContentProvider, { pic })
+				if pic.IsLoaded then
+					icon.TextTransparency = 1
+				end
+			end)
+		end
 		local name = Instance.new("TextLabel")
 		name.BackgroundTransparency = 1
 		name.Position = UDim2.fromOffset(62, 6)

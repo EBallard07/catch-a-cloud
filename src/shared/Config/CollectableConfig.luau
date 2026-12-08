@@ -46,6 +46,9 @@ local CollectableConfig = {
 			slot = "coil",
 			displayName = "Jump Coil",
 			icon = "🌀",
+			-- shop picture (Codex Blender review 2026-12-07): the Gravity Coil
+			-- thumbnail, for display only; the emoji shows until it loads
+			image = "rbxthumb://type=Asset&id=16688968&w=150&h=150",
 			order = 1,
 			sunbeams = 300,
 			effect = { jump = 0.15 },
@@ -57,6 +60,7 @@ local CollectableConfig = {
 			slot = "coil",
 			displayName = "Super Coil",
 			icon = "🌪️",
+			image = "rbxthumb://type=Asset&id=150366274&w=150&h=150", -- Dual Gravity Coil
 			order = 2,
 			sunbeams = 2000,
 			fluff = 200,
