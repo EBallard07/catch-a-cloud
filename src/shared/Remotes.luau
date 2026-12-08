@@ -18,6 +18,11 @@ local DEFINITIONS = {
 	Harvest = "RemoteFunction", -- client -> server: (plotIndex) -> { ok, reason?, reward? }
 	BuyUpgrade = "RemoteFunction", -- client -> server: (upgradeId) -> { ok, reason? }
 	SentHome = "RemoteEvent", -- server -> one client: (target CFrame, fell) after spawn or a fall (D21)
+	QuestDone = "RemoteEvent", -- server -> one client: (questId, reward) a Sky Quest was finished (D24)
+	GetDrops = "RemoteFunction", -- client -> server: () -> { [dropId]: Vector3 } this player's Sun Drops
+	DropFeed = "RemoteEvent", -- server -> one client: ("set", id, position) or ("hide", id)
+	CollectDrop = "RemoteEvent", -- client -> server: (dropId) "I walked into this Sun Drop"
+	StormFeed = "RemoteEvent", -- server -> clients: ("start" | "cleared" | "ended", reward?) (D24)
 }
 
 local Remotes = {}

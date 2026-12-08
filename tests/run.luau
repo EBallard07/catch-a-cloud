@@ -16,6 +16,8 @@ local specs = {
 	require("./YoungAudience.spec"),
 	require("./SkyLayout.spec"),
 	require("./Variants.spec"),
+	require("./Quests.spec"),
+	require("./Activities.spec"),
 }
 
 local passed, failed = 0, 0

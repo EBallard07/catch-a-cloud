@@ -656,3 +656,73 @@ pushing. Sound stays deferred (D21).
 book keys and one-time bonuses (first entry pays, repeats don't, completion pays once), old saves
 gain an empty book, bad book data is rejected. Studio: force a Golden and a Rainbow cloud, catch
 one, check the fluff, the book entry and bonus, the call-out, and the console.
+
+## 19. D24 more to do: Sky Quests, Sun Drops, Cloud Storm (Emile 2026-12-07: "there isnt much to do in the game. make it more fun")
+
+**Why.** After D23, a player runs out of goals fast: 9 upgrade tiers and 9 book entries. Between
+catches there is nothing to do but walk. Three additions, all built around catching:
+
+1. **Sky Quests: always something to aim for.** Three quests show at the top left at all times,
+   e.g. "Catch 6 clouds 2/6 +25". A finished quest pays Sunbeams at once, flashes "Done! +25" and
+   a new one rolls in, never the same as the one just finished. Pool (config, placeholders):
+   catch any 6 (25), catch Rainy 3 (30), catch Windy 2 (40), catch a Golden cloud 1 (45),
+   harvest 2 plants (30), plant 3 seeds (20), collect 8 Sun Drops (25). Starter-cloud catches
+   don't count (they can be recaught every 8 s). Saved as `quests = { { id, progress } }` and
+   `questsDone`, added to old saves by reconcile (no version bump). Goals and rewards are read from
+   config by id, so tuning applies to existing quests; unknown ids are dropped on load.
+2. **Sun Drops: something to do between catches.** 10 glowing sun orbs on the shared island for
+   each player (everyone has their own, so nobody takes one from anyone else, D9). Walk into one
+   for +1 Sunbeam; it comes back somewhere else after 40 s. The server picks the spots (random on
+   the island, dropped onto the ground with a raycast) and checks the player is within 10 studs
+   before paying. Rate limited. At most about 15 Sunbeams a minute for nonstop running, below a
+   good garden.
+3. **Cloud Storm: a shared moment every few minutes (D10, Ciel's call: server-local, not the
+   brief's 15 to 20 min).** About every 8 min (randomised) a storm rolls in for 90 s. The sky dims,
+   rain falls around the camera, and everyone sees "A Cloud Storm! Catch clouds together!" with a
+   team bar "Storm 4/10 · 0:52". Goal = 6 + 4 per player (cap 30). Every catch of a roaming cloud
+   by anyone counts (starter clouds don't). Reach the goal and every player in the server gets
+   +50 Sunbeams and confetti; miss it and "The storm passed. Next time!", no penalty. In Studio
+   only, setting the Workspace attribute `StormForce` starts one, for testing.
+
+**Not taken.** Fluff x2 during storms (would mean changing EconomyService; the team bonus is
+enough). Bounce pads and new places to reach (need place edits and a save). Daily login rewards
+and timed streaks (pressure prompts, project rule). Anything paid.
+
+**Files (20 in all, the CIEL limit).** New: `src/shared/Config/ActivityConfig.luau` (quests,
+drops, storm), `src/shared/Quests.luau` (pure), `src/shared/Activities.luau` (pure storm and drop
+maths), `src/server/Services/QuestService.luau`, `DropService.luau`, `StormService.luau`,
+`src/client/Controllers/QuestUI.luau`, `DropController.luau`, `StormController.luau`,
+`tests/Quests.spec.luau`, `tests/Activities.spec.luau`. Changed: `DataSchema`, `Remotes`,
+`src/server/init.server.luau`, `src/client/init.client.luau`, `CatchService` (quest and storm
+hooks), `GardenService` (harvest and plant hooks), `tests/run.luau`, this file, `docs/DECISIONS.md`.
+
+**Data flow.** Catch granted -> CatchService calls `QuestService.record(player, "catch", info)`
+and `StormService.recordCatch(cloud)`. Harvest or plant -> GardenService calls
+`QuestService.record`. Drop collected -> DropService pays and calls `QuestService.record`.
+QuestService applies progress and rewards in one `DataService.update` (which already sends the
+client a fresh view with `quests`) and fires `QuestDone` for the flash. Storm state lives in
+Workspace attributes (`StormEndsAt`, `StormGoal`, `StormProgress`, `StormCleared`) and the
+`StormFeed` event carries start, cleared and ended for banners.
+
+**Edge cases.** Player leaves mid-storm: no longer counted for the goal size or the payout. Player
+joins mid-storm: sees the storm from the attributes and is paid if it clears. Save not loaded:
+quests and drops do nothing, storm payout skips that player. A drop collected twice (lag): the
+second is refused. A full balance: rewards stop at MaxBalance like every other payout.
+
+**Tests.** Lune: quests fill to 3 without repeats and never re-roll the one just finished;
+progress only counts matching events (type and variant filters); completion pays once and
+replaces the quest; unknown ids and bad progress are cleaned; old saves gain empty quests; broken
+quest data is rejected. Storm goal scales and caps; waits stay in band. Drop points stay inside
+the island; the distance check refuses far players. Studio: quest progress from a catch, a
+harvest and drops; force a storm, clear it with scripted catches, check the payout, banners, bar,
+lighting and rain; console clean.
+
+**Codex review (2026-12-07) and what changed.** Taken: a drop is marked used before it pays, and
+the server also refuses collects that would need impossible movement speed since the last one
+(60 studs/s); the storm goal is fixed when the storm starts; quest progress, completion, the
+replacement quest and the Sunbeams happen in one non-yielding `DataService.update`; starter clouds
+are refused in the quest and storm hooks; unknown quest ids are replaced from the pool on load.
+Decided: everyone in the server when a storm clears is paid, including late joiners (a co-op
+moment for young players, not a contest). Noted, not changed now: Sunbeam income now outpaces
+the few things to spend it on (upgrades total about 1,070); a new sink is a later decision.
+Rejected: shipping only quests first; Emile asked for more to do.
