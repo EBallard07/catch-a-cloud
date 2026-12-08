@@ -19,6 +19,8 @@ local GardenConfig = require(Config:WaitForChild("GardenConfig"))
 local WorldConfig = require(Config:WaitForChild("WorldConfig"))
 local CritterConfig = require(Config:WaitForChild("CritterConfig"))
 local CloudTypes = require(Config:WaitForChild("CloudTypes"))
+local DecorConfig = require(Config:WaitForChild("DecorConfig"))
+local CollectableConfig = require(Config:WaitForChild("CollectableConfig"))
 local Worlds = require(Config.Parent:WaitForChild("Worlds"))
 
 local Assets = {}
@@ -48,6 +50,21 @@ function Assets.cloudIds(): { string }
 	return ids
 end
 
+-- The ids an optional template may use (D29): pets by cloud type, decor by
+-- item, and the worn hats (pivot at the bottom).
+function Assets.optionalIds(): AssetContracts.OptionalIds
+	local decor, hats = {}, {}
+	for id in DecorConfig.Items do
+		table.insert(decor, id)
+	end
+	for id, item in (CollectableConfig :: any).Items do
+		if item.slot == "hat" then
+			table.insert(hats, id)
+		end
+	end
+	return { pets = Assets.cloudIds(), decor = decor, hats = hats }
+end
+
 local function shelf(): Instance?
 	return ServerStorage:FindFirstChild("Templates") or Workspace:FindFirstChild("Templates")
 end
@@ -57,6 +74,16 @@ end
 function Assets.init()
 	local templates = Workspace:FindFirstChild("Templates")
 	if templates then
+		-- kinds each client draws (Nimbus, pets) get a copy clients can see (D29)
+		local clientShelf = Instance.new("Folder")
+		clientShelf.Name = "ClientTemplates"
+		for _, kind in AssetContracts.clientKinds do
+			local node = templates:FindFirstChild(kind)
+			if node then
+				node:Clone().Parent = clientShelf
+			end
+		end
+		clientShelf.Parent = game:GetService("ReplicatedStorage")
 		templates.Parent = ServerStorage
 	elseif not ServerStorage:FindFirstChild("Templates") then
 		warn("[Assets] missing Workspace/Templates (the cloud and plant shelf)")
@@ -109,6 +136,9 @@ function Assets.check(): { string }
 		table.insert(problems, problem)
 	end
 	for _, problem in AssetContracts.checkTemplates(shelf(), Assets.cloudIds()) do
+		table.insert(problems, problem)
+	end
+	for _, problem in AssetContracts.checkOptional(shelf(), Assets.optionalIds(), DecorConfig.MaxModelWidth) do
 		table.insert(problems, problem)
 	end
 	for _, problem in AssetContracts.checkSpawns(Workspace) do

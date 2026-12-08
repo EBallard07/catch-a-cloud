@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pets = require(Shared:WaitForChild("Pets"))
+local ClientArt = require(Shared:WaitForChild("ClientArt"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 
@@ -62,6 +63,33 @@ local function build(kind: string): Pet?
 	local rare = variant and VariantConfig.Variants[variant]
 	if rare and rare.color then
 		color = color:Lerp(rare.color, 0.6)
+	end
+	-- Codex's follower (Templates/Pets/<CloudType>, D29) when it exists; a
+	-- rainbow one shimmers its named "Puff" parts, as the stand-in does
+	local art = ClientArt.clone("Pets/" .. cloudType)
+	if art then
+		local tinted = {}
+		for _, d in art:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+				d.CastShadow = false
+				if d.Name == "Puff" then
+					table.insert(tinted, d)
+				end
+			end
+		end
+		art.Name = "Pet"
+		return {
+			kind = kind,
+			model = art,
+			puffs = tinted,
+			phase = math.random() * math.pi * 2,
+			puffAt = -1,
+			rainbow = variant == "Rainbow",
+		}
 	end
 	local model = Instance.new("Model")
 	model.Name = "Pet"

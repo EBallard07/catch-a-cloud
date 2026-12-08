@@ -82,6 +82,7 @@ local DecorConfig = {
 		},
 	} :: { [string]: Item },
 	MaxOwned = 99, -- of one item
+	MaxModelWidth = 7, -- studs across, for Codex's Templates/Decor models (slots are 9 apart)
 }
 
 return DecorConfig

@@ -1309,3 +1309,44 @@ it (verified 2026-12-07: the server sees no Nimbus). Codex supplies `Templates/N
 D28a dev commands, D28b codes, D28c shop and collectables (code, stand-ins), D28d gifts and plaza
 trading (transfer), D28e hub storm boss, then the S9 phone pass and Codex review. Each slice:
 checks, Studio playtest, commit of 20 files or fewer, a DECISIONS row.
+
+## 24. D29 Ready for Codex's models (Master 2026-12-08: "prepare to receive the blender models from Codex.")
+
+State found: Codex has 17 work folders in `~/CIEL/Codex/` (plaza, clouds, Storm King, Nimbus,
+critters, garden, decor, shop gear, UI icons, Sky Worlds, skies). All are `.blend` scenes and review
+renders; nothing is exported to FBX, uploaded or on the place's Templates shelf yet (Studio shelf:
+13 clouds, Sunny the only mesh, 3 plants). Codex's only reply so far is the coil thumbnails.
+
+Goal: every "needs wiring" model slot from the Blender handoff works the moment Codex drops the model
+on `Workspace/Templates`, with no code change, and the start-up check names any slot that breaks its
+contract. Stand-ins stay until then.
+
+### Slots wired in this slice
+| Slot | Pivot | Rule | Who draws it |
+|---|---|---|---|
+| `Templates/Nimbus` | centre | parts `EyeL`, `EyeR` (blink) | each client |
+| `Templates/Pets/<CloudType>` | centre | about 2.5 studs | each client |
+| `Templates/Clouds/StormCloud` | centre | storm clouds use it, else Rainy | server |
+| `Templates/Decor/<DecorId>` | bottom | front -Z, at most 7 studs across | server |
+| `Templates/Storm/StormKing` `FaceSad` | centre | optional: shown, `Face` hidden, when driven off | server |
+
+Client copy: `Assets.init()` copies the client-drawn kinds (Nimbus, Pets) to
+`ReplicatedStorage/ClientTemplates` before moving the shelf to ServerStorage, so Codex keeps one
+contract (`Workspace/Templates/...`) and clients can still clone them.
+
+Checks: `AssetContracts.checkOptional(templates)` checks each optional template only when present
+(pivot, named parts, decor width). Run at server start with the others; Lune tests in Assets.spec.
+
+### Not in this slice
+- Worn Glider and island growth pieces: wait for Master's hub choice (below).
+- Images (icons, stickers, skyboxes, logo): need uploads (Master's yes) and ids; wired when sent.
+- `docs/ART_INTAKE.md` tracks every Codex folder, its slot and its state (blend, exported, on shelf).
+
+### Open for Master
+1. Codex's "one island hub" (one plaza island, a "My Island" portal to a private island) differs
+   from today's 8 home islands around the plaza.
+2. Codex's "Robux shop" sells coils for Robux; today and Codex's coil handoff use Sunbeams.
+
+### Test
+Lune tests for the client copy and optional checks; Studio playtest with a dummy template in each
+slot (made in Play only, never saved) to see it used, then without to see the stand-in.

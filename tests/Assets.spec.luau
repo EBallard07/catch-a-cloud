@@ -9,6 +9,8 @@ local CritterConfig = require("../src/shared/Config/CritterConfig")
 local CloudTypes = require("../src/shared/Config/CloudTypes")
 local WorldConfig = require("../src/shared/Config/WorldConfig")
 local Worlds = require("../src/shared/Worlds")
+local DecorConfig = require("../src/shared/Config/DecorConfig")
+local CollectableConfig = require("../src/shared/Config/CollectableConfig")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 
@@ -233,6 +235,120 @@ tests["Assets: every enabled cloud type needs a template (D26)"] = function()
 	templates.Clouds.StarPuff.Parent = nil
 	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "missing Templates/Clouds/StarPuff")
 	assert(#AssetContracts.checkTemplates(loadTemplates(), CLOUD_IDS) == 0, "the full shelf passes")
+end
+
+-- Optional slots (D29): a stand-in shows until Codex adds the model, so only a
+-- model that is present is checked.
+local OPTIONAL_IDS = (function()
+	local decor, hats = {}, {}
+	for id in (DecorConfig :: any).Items do
+		table.insert(decor, id)
+	end
+	for id, item in (CollectableConfig :: any).Items do
+		if item.slot == "hat" then
+			table.insert(hats, id)
+		end
+	end
+	return { pets = CLOUD_IDS, decor = decor, hats = hats }
+end)()
+local DECOR_WIDTH = (DecorConfig :: any).MaxModelWidth
+
+-- a one-part model of `size` studs, its pivot on the part's centre, top or bottom
+local function dummy(name: string, size: Vector3, pivot: string, parent: any?): any
+	local model = Instance.new("Model")
+	model.Name = name
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = size
+	body.Parent = model
+	model.PrimaryPart = body
+	local y = ({ centre = 0, top = 1, bottom = -1 })[pivot] * size.Y / 2
+	body.PivotOffset = CFrame.new(0, y, 0)
+	model.Parent = parent
+	return model
+end
+
+local function withPart(model: any, name: string): any
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = Vector3.new(0.3, 0.3, 0.3)
+	p.Parent = model
+	return model
+end
+
+-- a shelf holding a good model in every optional slot
+local function fullOptionalShelf(): any
+	local templates = loadTemplates()
+	withPart(withPart(dummy("Nimbus", Vector3.new(2.5, 2.5, 2.5), "centre", templates), "EyeL"), "EyeR")
+	dummy("StormCloud", Vector3.new(5, 4, 5), "centre", templates.Clouds)
+	local storm = folder("Storm", templates)
+	local king = dummy("StormKing", Vector3.new(30, 16, 20), "centre", storm)
+	folder("Face", king)
+	folder("FaceSad", king)
+	dummy("Sunny", Vector3.new(2.5, 2.5, 2.5), "centre", folder("Pets", templates))
+	dummy("Lamp", Vector3.new(2, 5, 2), "bottom", folder("Decor", templates))
+	dummy("CloudHat", Vector3.new(2, 2, 2), "bottom", folder("Collectables", templates))
+	return templates
+end
+
+tests["Assets: optional slots are fine empty and pass when filled well (D29)"] = function()
+	local empty = AssetContracts.checkOptional(loadTemplates(), OPTIONAL_IDS, DECOR_WIDTH)
+	assert(#empty == 0, "today's shelf: " .. table.concat(empty, "; "))
+	local full = AssetContracts.checkOptional(fullOptionalShelf(), OPTIONAL_IDS, DECOR_WIDTH)
+	assert(#full == 0, "a good full shelf: " .. table.concat(full, "; "))
+	assert(table.find(AssetContracts.clientKinds, "Nimbus"), "clients draw Nimbus")
+	assert(table.find(AssetContracts.clientKinds, "Pets"), "clients draw pets")
+end
+
+tests["Assets: a broken optional model is reported (D29)"] = function()
+	local function problems(mutate: (any) -> ()): { string }
+		local templates = fullOptionalShelf()
+		mutate(templates)
+		return AssetContracts.checkOptional(templates, OPTIONAL_IDS, DECOR_WIDTH)
+	end
+	expectProblem(
+		problems(function(t)
+			t.Nimbus.EyeR.Parent = nil
+		end),
+		"Templates/Nimbus is missing EyeR"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Pets.Sunny.Name = "Sunnny"
+		end),
+		"Pets/Sunnny is not a known id"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Decor.Lamp.PrimaryPart.PivotOffset = CFrame.new()
+		end),
+		"Decor/Lamp pivot is"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Decor.Lamp.PrimaryPart.Size = Vector3.new(9, 5, 2)
+			t.Decor.Lamp.PrimaryPart.PivotOffset = CFrame.new(0, -2.5, 0)
+		end),
+		"Decor/Lamp is 9.0 studs across"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Storm.StormKing.Face.Parent = nil
+		end),
+		"FaceSad but no Face"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Collectables.CloudHat.PrimaryPart.PivotOffset = CFrame.new()
+		end),
+		"Collectables/CloudHat pivot is"
+	)
+	expectProblem(
+		problems(function(t)
+			t.Clouds.StormCloud.PrimaryPart = nil
+		end),
+		"StormCloud has no PrimaryPart"
+	)
 end
 
 -- Players must only ever spawn on the shared island: any other enabled

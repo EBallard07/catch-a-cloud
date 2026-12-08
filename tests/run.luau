@@ -5,6 +5,7 @@
 
 local specs = {
 	require("./Rng.spec"),
+	require("./StormFace.spec"),
 	require("./CloudPath.spec"),
 	require("./CatchMath.spec"),
 	require("./DataSchema.spec"),

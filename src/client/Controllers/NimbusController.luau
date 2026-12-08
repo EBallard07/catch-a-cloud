@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Nimbus = require(Shared:WaitForChild("Nimbus"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local ClientArt = require(Shared:WaitForChild("ClientArt"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
@@ -25,7 +26,9 @@ local player = Players.LocalPlayer
 local C = UiKit.Colors
 
 local model: Model
-local body: Part
+local body: BasePart
+local eyes: { BasePart } = {}
+local nextBlink = 0
 local bubble: TextButton
 local board: BillboardGui
 local seen: { [string]: boolean } = {}
@@ -55,24 +58,55 @@ local function ball(name: string, size: number, color: Color3, offset: Vector3, 
 end
 
 -- The face looks along -Z, so CFrame.lookAt turns it toward whatever it looks at.
-local function build()
-	model = Instance.new("Model")
+-- Codex's Nimbus (Templates/Nimbus, D29) when it exists: anchored, no touch.
+local function fromTemplate(): boolean
+	local art = ClientArt.clone("Nimbus")
+	if not art then
+		return false
+	end
+	for _, d in art:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+		end
+	end
+	model = art
 	model.Name = "Nimbus"
-	local white = Color3.fromRGB(255, 255, 255)
-	body = ball("Body", 2.2, white, Vector3.zero, model)
-	ball("PuffL", 1.5, white, Vector3.new(-1.1, -0.2, 0.2), model)
-	ball("PuffR", 1.5, white, Vector3.new(1.1, -0.2, 0.2), model)
-	ball("PuffTop", 1.3, white, Vector3.new(0.3, 0.9, 0.2), model)
-	ball("EyeL", 0.42, C.Ink, Vector3.new(-0.42, 0.15, -1.0), model)
-	ball("EyeR", 0.42, C.Ink, Vector3.new(0.42, 0.15, -1.0), model)
-	ball("ShineL", 0.14, white, Vector3.new(-0.36, 0.25, -1.18), model)
-	ball("ShineR", 0.14, white, Vector3.new(0.48, 0.25, -1.18), model)
-	local cheekL = ball("CheekL", 0.36, C.Pink, Vector3.new(-0.75, -0.18, -0.86), model)
-	local cheekR = ball("CheekR", 0.36, C.Pink, Vector3.new(0.75, -0.18, -0.86), model)
-	cheekL.Transparency = 0.35
-	cheekR.Transparency = 0.35
-	model.PrimaryPart = body
+	body = art.PrimaryPart :: BasePart
 	model.Parent = Workspace
+	return true
+end
+
+local function build()
+	if not fromTemplate() then
+		model = Instance.new("Model")
+		model.Name = "Nimbus"
+		local white = Color3.fromRGB(255, 255, 255)
+		body = ball("Body", 2.2, white, Vector3.zero, model)
+		ball("PuffL", 1.5, white, Vector3.new(-1.1, -0.2, 0.2), model)
+		ball("PuffR", 1.5, white, Vector3.new(1.1, -0.2, 0.2), model)
+		ball("PuffTop", 1.3, white, Vector3.new(0.3, 0.9, 0.2), model)
+		ball("EyeL", 0.42, C.Ink, Vector3.new(-0.42, 0.15, -1.0), model)
+		ball("EyeR", 0.42, C.Ink, Vector3.new(0.42, 0.15, -1.0), model)
+		ball("ShineL", 0.14, white, Vector3.new(-0.36, 0.25, -1.18), model)
+		ball("ShineR", 0.14, white, Vector3.new(0.48, 0.25, -1.18), model)
+		local cheekL = ball("CheekL", 0.36, C.Pink, Vector3.new(-0.75, -0.18, -0.86), model)
+		local cheekR = ball("CheekR", 0.36, C.Pink, Vector3.new(0.75, -0.18, -0.86), model)
+		cheekL.Transparency = 0.35
+		cheekR.Transparency = 0.35
+		model.PrimaryPart = body
+		model.Parent = Workspace
+	end
+	for _, name in { "EyeL", "EyeR" } do
+		local eye = model:FindFirstChild(name, true)
+		if eye and eye:IsA("BasePart") then
+			table.insert(eyes, eye)
+		end
+	end
+	nextBlink = os.clock() + 2
 
 	-- the speech bubble lives in PlayerGui so taps reach it on phones
 	board = Instance.new("BillboardGui")
@@ -182,6 +216,17 @@ local function follow(dt: number)
 	local lookAt = Vector3.new(camera.CFrame.Position.X, pos.Y, camera.CFrame.Position.Z)
 	local facing = if (lookAt - pos).Magnitude > 0.1 then CFrame.lookAt(pos, lookAt) else CFrame.new(pos)
 	model:PivotTo(facing * CFrame.Angles(0, 0, math.sin(now * 1.7) * 0.12))
+	-- blink every few seconds: the eyes squash flat for a moment
+	if now >= nextBlink then
+		nextBlink = now + 2.5 + math.random() * 3
+		for _, eye in eyes do
+			local full = eye.Size
+			eye.Size = Vector3.new(full.X, full.Y * 0.15, full.Z)
+			task.delay(0.12, function()
+				eye.Size = full
+			end)
+		end
+	end
 end
 
 function NimbusController.start()

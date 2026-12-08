@@ -27,6 +27,7 @@ local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local StormFace = require(script.Parent.Parent:WaitForChild("StormFace"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -118,6 +119,7 @@ local function makeKing(at: Vector3): Model
 	model.Name = "StormKing"
 	model:PivotTo(CFrame.new(at))
 	model:SetAttribute("IsStormKing", true)
+	StormFace.set(model, false)
 	model.Parent = Workspace
 	return model
 end
@@ -169,6 +171,7 @@ local function driveOff()
 	cleared = true
 	Workspace:SetAttribute("StormCleared", true)
 	CloudService.clearStorm()
+	StormFace.set(king, true)
 	for _, player in Players:GetPlayers() do
 		if (hits[player] or 0) > 0 then
 			local paid, won = pay(player, rng:NextNumber() < cfg.PrizeChance)

@@ -321,6 +321,102 @@ function AssetContracts.checkTemplates(templates, cloudIds: { string }?): { stri
 	return problems
 end
 
+-- Optional slots (D29, PLAN.md section 24): the code draws a stand-in until
+-- Codex puts a model here, so a missing one is fine, but one that is present
+-- must keep its contract. Kinds each client draws are copied to
+-- ReplicatedStorage/ClientTemplates at start (the shelf itself moves to
+-- ServerStorage, which clients cannot see).
+AssetContracts.optional = {
+	Nimbus = { pivot = "centre", names = { "EyeL", "EyeR" } },
+	["Clouds/StormCloud"] = { pivot = "centre" },
+	["Storm/StormKing"] = { pivot = "centre" },
+}
+AssetContracts.clientKinds = { "Nimbus", "Pets" }
+
+export type OptionalIds = { pets: { string }, decor: { string }, hats: { string } }
+
+-- widest span of the model's parts along its pivot's X and Z (studs)
+local function footprint(model): number
+	local pivot = pivotOf(model)
+	local widest = 0
+	for _, axis in { pivot.RightVector, pivot.LookVector } do
+		local low, high = math.huge, -math.huge
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				local at = (d.CFrame.Position - pivot.Position):Dot(axis)
+				local half = halfExtent(d, axis)
+				low = math.min(low, at - half)
+				high = math.max(high, at + half)
+			end
+		end
+		if high > low then
+			widest = math.max(widest, high - low)
+		end
+	end
+	return widest
+end
+
+-- checks every child of Templates/<kind>: a known id, a Model, its pivot
+local function checkFolder(problems, templates, kind: string, known: { string }, pivotRule: string)
+	local folder = templates:FindFirstChild(kind)
+	if not folder then
+		return
+	end
+	for _, child in folder:GetChildren() do
+		local label = "Templates/" .. kind .. "/" .. child.Name
+		if not table.find(known, child.Name) then
+			table.insert(problems, label .. " is not a known id (check the spelling)")
+		else
+			checkModel(problems, label, child, pivotRule)
+		end
+	end
+end
+
+-- Every broken rule among the optional templates that are present.
+function AssetContracts.checkOptional(templates, ids: OptionalIds, decorMaxWidth: number): { string }
+	local problems = {}
+	if not templates then
+		return problems
+	end
+	for path, rule in AssetContracts.optional do
+		local model = AssetContracts.find(templates, path)
+		if model then
+			checkModel(problems, "Templates/" .. path, model, rule.pivot, rule.names)
+		end
+	end
+	local king = AssetContracts.find(templates, "Storm/StormKing")
+	if king and king:FindFirstChild("FaceSad") and not king:FindFirstChild("Face") then
+		table.insert(problems, "Templates/Storm/StormKing has FaceSad but no Face to swap it with")
+	end
+	checkFolder(problems, templates, "Pets", ids.pets, "centre")
+	checkFolder(problems, templates, "Decor", ids.decor, "bottom")
+	local decor = templates:FindFirstChild("Decor")
+	for _, child in if decor then decor:GetChildren() else {} do
+		if child.ClassName == "Model" and child.PrimaryPart then
+			local width = footprint(child)
+			if width > decorMaxWidth + TOLERANCE then
+				table.insert(
+					problems,
+					string.format(
+						"Templates/Decor/%s is %.1f studs across (at most %d)",
+						child.Name,
+						width,
+						decorMaxWidth
+					)
+				)
+			end
+		end
+	end
+	for _, id in ids.hats do
+		local hat = AssetContracts.find(templates, "Collectables/" .. id)
+		if hat then
+			checkModel(problems, "Templates/Collectables/" .. id, hat, "bottom")
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
 -- Every enabled SpawnLocation under `root` (Workspace) other than
 -- World/Shared/Spawn. Roblox picks randomly among enabled spawns, so a stray
 -- one (like Studio's default plate) sends players to the wrong place.
