@@ -102,15 +102,16 @@ local function build()
 	panel.Name = "StickerPanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.9, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
+	-- a fixed share of the screen with the worlds scrolling inside (D26: six
+	-- worlds of stickers don't fit a phone screen at once)
+	panel.Size = UDim2.fromScale(0.9, 0.86)
 	panel.BackgroundColor3 = CREAM
 	panel.Visible = false
 	panel.ZIndex = 5
 	panel.Parent = gui
 	round(panel, 16)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(440, math.huge)
+	limit.MaxSize = Vector2.new(440, 560)
 	limit.Parent = panel
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
@@ -131,28 +132,51 @@ local function build()
 	hint.TextWrapped = true
 	hint.LayoutOrder = 2
 
-	local order = 2
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Worlds"
+	scroll.LayoutOrder = 3
+	scroll.Size = UDim2.new(1, 0, 1, -(32 + 34 + 36 + 3 * 6))
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 6
+	scroll.ScrollBarImageColor3 = MUTED
+	scroll.CanvasSize = UDim2.new()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.Parent = panel
+	local scrollLayout = Instance.new("UIListLayout")
+	scrollLayout.Padding = UDim.new(0, 6)
+	scrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	scrollLayout.Parent = scroll
+	local scrollPad = Instance.new("UIPadding")
+	scrollPad.PaddingRight = UDim.new(0, 10) -- room for the scroll bar
+	scrollPad.Parent = scroll
+
+	local PER_ROW, CELL = 4, 62
+	local order = 0
 	for _, worldId in WorldConfig.Order do
 		order += 1
-		local head = label(panel, "", INK)
+		local head = label(scroll, "", INK)
 		head.Size = UDim2.new(1, 0, 0, 22)
 		head.TextXAlignment = Enum.TextXAlignment.Left
 		head.LayoutOrder = order
 		heads[worldId] = head
 
 		order += 1
+		local ids = Critters.inWorld(cfg, worldId)
+		local lines = math.max(1, math.ceil(#ids / PER_ROW))
 		local row = Instance.new("Frame")
 		row.Name = "Row_" .. worldId
 		row.LayoutOrder = order
-		row.Size = UDim2.new(1, 0, 0, 60)
+		row.Size = UDim2.new(1, 0, 0, lines * CELL + (lines - 1) * 5)
 		row.BackgroundTransparency = 1
-		row.Parent = panel
+		row.Parent = scroll
 		local grid = Instance.new("UIGridLayout")
-		grid.CellSize = UDim2.new(1 / 6, -5, 1, 0)
-		grid.CellPadding = UDim2.fromOffset(5, 0)
+		grid.CellSize = UDim2.new(1 / PER_ROW, -5, 0, CELL)
+		grid.CellPadding = UDim2.fromOffset(5, 5)
 		grid.SortOrder = Enum.SortOrder.LayoutOrder
 		grid.Parent = row
-		for i, id in Critters.inWorld(cfg, worldId) do
+		for i, id in ids do
 			local frame = Instance.new("Frame")
 			frame.Name = id
 			frame.LayoutOrder = i
@@ -170,7 +194,7 @@ local function build()
 	end
 
 	local close = Instance.new("TextButton")
-	close.LayoutOrder = order + 1
+	close.LayoutOrder = 4
 	close.Size = UDim2.new(1, 0, 0, 36)
 	close.BackgroundTransparency = 1
 	close.Font = Enum.Font.FredokaOne

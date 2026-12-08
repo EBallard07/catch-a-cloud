@@ -1,6 +1,7 @@
 --!strict
 -- Rules for Sky Worlds (D25, PLAN.md section 20): which worlds a save has
--- opened, what opening one costs, and which portal trips are allowed. Pure
+-- opened, what opening one costs, and which portal trips are allowed; and
+-- the D26 layout maths (ring slots, gaps, cloud spots, bounce speed). Pure
 -- Luau with no Roblox globals so Lune can test every path; WorldService and
 -- the portal UI share it.
 
@@ -89,6 +90,66 @@ function Worlds.portalTarget(cfg: Config, portal: any, current: any): (string?, 
 		return nil, "wrong_side"
 	end
 	return portal, nil
+end
+
+-- Layout (D26, PLAN.md section 21) ---------------------------------------
+
+export type Layout = {
+	Ring: number,
+	Slots: number,
+	SlotStart: number,
+	GroundY: number,
+	Reach: number,
+	HubReach: number,
+	StreamingRadius: number,
+}
+
+-- Degrees of ring slot `slot` (1 to Slots).
+function Worlds.slotAngle(layout: Layout, slot: number): number
+	return layout.SlotStart + (slot - 1) * (360 / layout.Slots)
+end
+
+-- Where a world's centre goes (x, z), from its slot. The hub is at the origin.
+function Worlds.slotCenter(layout: Layout, slot: number): (number, number)
+	local a = math.rad(Worlds.slotAngle(layout, slot))
+	return math.cos(a) * layout.Ring, math.sin(a) * layout.Ring
+end
+
+-- The narrowest empty gap, in studs, between two worlds' reaches if every
+-- slot were filled (neighbouring slots), and between the hub and any world.
+-- Each must be wider than the streaming radius, so a player streams in only
+-- the world they are in (Codex review).
+function Worlds.gaps(layout: Layout): (number, number)
+	local x1, z1 = Worlds.slotCenter(layout, 1)
+	local x2, z2 = Worlds.slotCenter(layout, 2)
+	local between = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2) - 2 * layout.Reach
+	local fromHub = layout.Ring - layout.Reach - layout.HubReach
+	return between, fromHub
+end
+
+export type Spot = { x: number, y: number, z: number, r: number }
+
+-- The home point of roaming cloud number `index` (1-based) of a world whose
+-- islands are `spots` (main island first). Clouds take the spots in turn, so
+-- every small island gets clouds too, and each sits `share` of its spot's
+-- radius out at `angle` radians. Returns x, z and the spot's ground height.
+function Worlds.roamPoint(
+	spots: { Spot },
+	index: number,
+	share: number,
+	angle: number
+): (number, number, number)
+	local spot = spots[((index - 1) % #spots) + 1]
+	local d = spot.r * share
+	return spot.x + math.cos(angle) * d, spot.z + math.sin(angle) * d, spot.y
+end
+
+-- The upward speed that lifts a jumper `height` studs under `gravity`, with
+-- the height capped at `maxHeight` (a bounce cloud never throws anyone far).
+function Worlds.bounceSpeed(height: any, gravity: number, maxHeight: number): number
+	local h = if type(height) == "number" and height == height then height else 0
+	h = math.clamp(h, 0, maxHeight)
+	return math.sqrt(2 * gravity * h)
 end
 
 -- Cloud type ids that live in `worldId`, sorted.

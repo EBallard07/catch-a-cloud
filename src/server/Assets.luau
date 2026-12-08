@@ -18,8 +18,35 @@ local ArtConfig = require(Config:WaitForChild("ArtConfig"))
 local GardenConfig = require(Config:WaitForChild("GardenConfig"))
 local WorldConfig = require(Config:WaitForChild("WorldConfig"))
 local CritterConfig = require(Config:WaitForChild("CritterConfig"))
+local CloudTypes = require(Config:WaitForChild("CloudTypes"))
+local Worlds = require(Config.Parent:WaitForChild("Worlds"))
 
 local Assets = {}
+
+-- The D26 world rules (PLAN.md section 21): budget, reach and each world's
+-- slot centre, all from WorldConfig.
+function Assets.worldRules(): AssetContracts.WorldRules
+	local centers = {}
+	for id, def in WorldConfig.Worlds do
+		if def.slot then
+			local x, z = Worlds.slotCenter(WorldConfig :: any, def.slot)
+			centers[id] = Vector3.new(x, WorldConfig.GroundY, z)
+		end
+	end
+	return { maxParts = WorldConfig.MaxWorldParts, reach = WorldConfig.Reach, centers = centers }
+end
+
+-- The enabled cloud types, each of which needs a template.
+function Assets.cloudIds(): { string }
+	local ids = {}
+	for id, def in CloudTypes do
+		if def.enabled then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
 
 local function shelf(): Instance?
 	return ServerStorage:FindFirstChild("Templates") or Workspace:FindFirstChild("Templates")
@@ -70,7 +97,9 @@ function Assets.check(): { string }
 			table.insert(skyIds, id)
 		end
 	end
-	for _, problem in AssetContracts.checkSkyWorlds(Workspace:FindFirstChild("World"), skyIds) do
+	for _, problem in
+		AssetContracts.checkSkyWorlds(Workspace:FindFirstChild("World"), skyIds, Assets.worldRules())
+	do
 		table.insert(problems, problem)
 	end
 	local list = CritterConfig.List :: any
@@ -79,7 +108,7 @@ function Assets.check(): { string }
 	do
 		table.insert(problems, problem)
 	end
-	for _, problem in AssetContracts.checkTemplates(shelf()) do
+	for _, problem in AssetContracts.checkTemplates(shelf(), Assets.cloudIds()) do
 		table.insert(problems, problem)
 	end
 	for _, problem in AssetContracts.checkSpawns(Workspace) do

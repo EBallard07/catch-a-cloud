@@ -213,24 +213,25 @@ local function build()
 	title.Size = UDim2.new(1, 0, 0, 32)
 	title.LayoutOrder = 1
 
-	-- one tab per world page
+	-- one tab per world page, three to a row (D26: six worlds make two rows)
+	local count = #WorldConfig.Order
+	local columns = math.min(count, 3)
+	local rows = math.ceil(count / columns)
 	local tabRow = Instance.new("Frame")
 	tabRow.Name = "PageTabs"
 	tabRow.LayoutOrder = 2
-	tabRow.Size = UDim2.new(1, 0, 0, 36)
+	tabRow.Size = UDim2.new(1, 0, 0, rows * 36 + (rows - 1) * 6)
 	tabRow.BackgroundTransparency = 1
 	tabRow.Parent = panel
-	local tabLayout = Instance.new("UIListLayout")
-	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, 6)
+	local tabLayout = Instance.new("UIGridLayout")
+	tabLayout.CellPadding = UDim2.fromOffset(6, 6)
+	tabLayout.CellSize = UDim2.new(1 / columns, -6 * (columns - 1) / columns, 0, 36)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
-	local count = #WorldConfig.Order
 	for i, worldId in WorldConfig.Order do
 		local tab = Instance.new("TextButton")
 		tab.Name = "Page_" .. worldId
 		tab.LayoutOrder = i
-		tab.Size = UDim2.new(1 / count, -6 * (count - 1) / count, 1, 0)
 		tab.BackgroundColor3 = GREY
 		tab.Font = Enum.Font.FredokaOne
 		tab.TextScaled = true

@@ -20,6 +20,8 @@ local order = {
 	"DropController",
 	"PortalController",
 	"WorldLookController",
+	"WorldAmbienceController",
+	"BounceController",
 	"PetController",
 	"PetUI",
 	"CritterController",

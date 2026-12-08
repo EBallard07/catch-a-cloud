@@ -43,6 +43,7 @@ export type SkyWorld = {
 	radius: number,
 	spawn: Vector3, -- where a trip or a fall puts the player
 	model: Model,
+	spots: { Worlds.Spot }, -- the main island, then each small island (D26), for roaming clouds
 }
 
 local cfg = WorldConfig :: any
@@ -145,6 +146,28 @@ local function readGate(model: Instance?, portal: string, key: string)
 	gates[key] = gate
 end
 
+-- A world's islands for roaming clouds (D26): the main island first, then
+-- each small island, a Model named Isle_<n> whose pivot is its top centre.
+local function readSpots(model: Model, center: Vector3, radius: number): { Worlds.Spot }
+	local spots: { Worlds.Spot } = { { x = center.X, y = center.Y, z = center.Z, r = radius } }
+	local isles = {}
+	for _, child in model:GetChildren() do
+		local n = tonumber(string.match(child.Name, "^Isle_(%d+)$"))
+		if n and child:IsA("Model") and child.PrimaryPart then
+			table.insert(isles, { n = n, model = child })
+		end
+	end
+	table.sort(isles, function(a, b)
+		return a.n < b.n
+	end)
+	for _, isle in isles do
+		local p = isle.model:GetPivot().Position
+		local pp = isle.model.PrimaryPart :: BasePart
+		table.insert(spots, { x = p.X, y = p.Y, z = p.Z, r = halfExtent(pp, Vector3.xAxis) })
+	end
+	return spots
+end
+
 -- The Sky Worlds placed in World/Worlds and their portals (D25). A world
 -- whose model is missing or broken is skipped; its portal stays shut.
 local function readSkyWorlds(world: Instance)
@@ -155,12 +178,15 @@ local function readSkyWorlds(world: Instance)
 			local spawn = model and model:FindFirstChild("Spawn")
 			if model and model:IsA("Model") and model.PrimaryPart and spawn and spawn:IsA("BasePart") then
 				model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+				local center = model:GetPivot().Position
+				local radius = halfExtent(model.PrimaryPart, Vector3.xAxis)
 				skyWorlds[id] = {
 					id = id,
-					center = model:GetPivot().Position,
-					radius = halfExtent(model.PrimaryPart, Vector3.xAxis),
+					center = center,
+					radius = radius,
 					spawn = spawn.Position + Vector3.new(0, 3, 0),
 					model = model,
+					spots = readSpots(model, center, radius),
 				}
 				readGate(model:FindFirstChild("PortalHome"), "Home", "Home:" .. id)
 				local portals = world:FindFirstChild("Portals")
@@ -255,6 +281,17 @@ function WorldService.islandOf(id: string): (Vector3?, number?)
 		return sky.center, sky.radius
 	end
 	return nil, nil
+end
+
+-- A world's islands for roaming clouds, main island first (D26). The hub has
+-- one spot, the shared island; a world that isn't placed has none.
+function WorldService.spotsOf(id: string): { Worlds.Spot }
+	if id == HUB then
+		local c = WorldService.IslandCenter
+		return { { x = c.X, y = c.Y, z = c.Z, r = WorldService.IslandRadius } }
+	end
+	local sky = skyWorlds[id]
+	return if sky then sky.spots else {}
 end
 
 local function setWorld(player: Player, id: string)

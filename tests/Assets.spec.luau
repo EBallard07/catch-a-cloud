@@ -6,10 +6,28 @@ local roblox = require("@lune/roblox")
 local AssetContracts = require("../src/server/AssetContracts")
 local GardenConfig = require("../src/shared/Config/GardenConfig")
 local CritterConfig = require("../src/shared/Config/CritterConfig")
+local CloudTypes = require("../src/shared/Config/CloudTypes")
+local WorldConfig = require("../src/shared/Config/WorldConfig")
 
 local Instance, CFrame, Vector3 = roblox.Instance, roblox.CFrame, roblox.Vector3
 
 local tests = {}
+
+-- WorldConfig.Order without the hub
+local SKY_IDS = {}
+for _, id in WorldConfig.Order do
+	if id ~= WorldConfig.Hub then
+		table.insert(SKY_IDS, id)
+	end
+end
+
+-- the enabled cloud types, each of which needs a template (D26)
+local CLOUD_IDS = {}
+for id, def in CloudTypes do
+	if def.enabled then
+		table.insert(CLOUD_IDS, id)
+	end
+end
 
 local function load(path: string): any
 	local file = "assets/" .. path .. ".rbxm"
@@ -82,11 +100,9 @@ tests["Assets: the placed world meets every contract"] = function()
 end
 
 tests["Assets: the template shelf meets every contract"] = function()
-	local problems = AssetContracts.checkTemplates(loadTemplates())
+	local problems = AssetContracts.checkTemplates(loadTemplates(), CLOUD_IDS)
 	assert(#problems == 0, table.concat(problems, "\n"))
 end
-
-local SKY_IDS = { "CandySky", "StarryNight" } -- WorldConfig.Order without the hub
 
 tests["Assets: the Sky Worlds and their portals meet every contract (D25)"] = function()
 	local problems = AssetContracts.checkSkyWorlds(loadWorld(), SKY_IDS)
@@ -151,7 +167,7 @@ tests["Assets: the check catches a pivot off its rule"] = function()
 	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_2 pivot is")
 	local templates = loadTemplates()
 	templates.Plants.SunMelon.PrimaryPart.PivotOffset = CFrame.new(0, 1, 0)
-	expectProblem(AssetContracts.checkTemplates(templates), "SunMelon pivot is")
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "SunMelon pivot is")
 end
 
 tests["Assets: the check catches a plot moved off its island"] = function()
@@ -164,7 +180,14 @@ end
 tests["Assets: the check catches a missing template"] = function()
 	local templates = loadTemplates()
 	templates.Clouds.Windy.Parent = nil
-	expectProblem(AssetContracts.checkTemplates(templates), "missing Templates/Clouds/Windy")
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "missing Templates/Clouds/Windy")
+end
+
+tests["Assets: every enabled cloud type needs a template (D26)"] = function()
+	local templates = loadTemplates()
+	templates.Clouds.StarPuff.Parent = nil
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "missing Templates/Clouds/StarPuff")
+	assert(#AssetContracts.checkTemplates(loadTemplates(), CLOUD_IDS) == 0, "the full shelf passes")
 end
 
 -- Players must only ever spawn on the shared island: any other enabled

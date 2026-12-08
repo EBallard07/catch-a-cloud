@@ -32,14 +32,12 @@ AssetContracts.home = {
 		"Plots/Plot_6",
 	},
 }
+-- Sky World cloud templates come from the cloud type list the caller passes
+-- to checkTemplates (D26), so a new world's clouds need no change here.
 AssetContracts.templates = {
 	["Clouds/Sunny"] = "centre",
 	["Clouds/Rainy"] = "centre",
 	["Clouds/Windy"] = "centre",
-	["Clouds/CottonCandy"] = "centre", -- Sky World clouds (D25)
-	["Clouds/Bubblegum"] = "centre",
-	["Clouds/MoonCloud"] = "centre",
-	["Clouds/StarPuff"] = "centre",
 	["Plants/SunMelon"] = "bottom",
 	["Plants/RainLily"] = "bottom",
 	["Plants/BreezeBerry"] = "bottom",
@@ -189,8 +187,79 @@ function AssetContracts.checkWorld(world, homeCount: number): { string }
 	return problems
 end
 
+export type WorldRules = {
+	maxParts: number, -- parts under World/Worlds/<id>, portal and spawn included
+	reach: number, -- every part lies within this many flat studs of the pivot
+	centers: { [string]: Vector3 }, -- where each world's pivot must be (its ring slot)
+}
+
+-- The D26 rules for one placed world (Codex review): the part budget, the
+-- reach that keeps worlds streaming apart, the slot position and the small
+-- islands' PrimaryParts.
+local function checkBigWorld(problems, label: string, model, id: string, rules: WorldRules)
+	-- plain numbers: Lune has no global Vector3
+	local pivot = pivotOf(model).Position
+	local want = rules.centers[id]
+	if
+		want
+		and (math.sqrt((pivot.X - want.X) ^ 2 + (pivot.Z - want.Z) ^ 2) > 1 or math.abs(pivot.Y - want.Y) > 1)
+	then
+		table.insert(
+			problems,
+			string.format(
+				"%s pivot is at (%.0f, %.0f, %.0f), its slot is (%.0f, %.0f, %.0f)",
+				label,
+				pivot.X,
+				pivot.Y,
+				pivot.Z,
+				want.X,
+				want.Y,
+				want.Z
+			)
+		)
+	end
+	local parts, far = 0, 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+			local cf, s = d.CFrame, d.Size
+			-- half the part's footprint along world X and Z
+			local hx = (
+				math.abs(cf.RightVector.X) * s.X
+				+ math.abs(cf.UpVector.X) * s.Y
+				+ math.abs(cf.LookVector.X) * s.Z
+			) / 2
+			local hz = (
+				math.abs(cf.RightVector.Z) * s.X
+				+ math.abs(cf.UpVector.Z) * s.Y
+				+ math.abs(cf.LookVector.Z) * s.Z
+			) / 2
+			local out = math.sqrt((d.Position.X - pivot.X) ^ 2 + (d.Position.Z - pivot.Z) ^ 2)
+				+ math.max(hx, hz)
+			far = math.max(far, out)
+		end
+	end
+	if parts > rules.maxParts then
+		table.insert(problems, string.format("%s has %d parts (most %d)", label, parts, rules.maxParts))
+	end
+	if far > rules.reach + TOLERANCE then
+		table.insert(
+			problems,
+			string.format("%s reaches %.0f studs from its centre (most %d)", label, far, rules.reach)
+		)
+	end
+	for _, child in model:GetChildren() do
+		if
+			string.match(child.Name, "^Isle_%d+$") and not (child.ClassName == "Model" and child.PrimaryPart)
+		then
+			table.insert(problems, label .. "/" .. child.Name .. " must be a Model with a PrimaryPart")
+		end
+	end
+end
+
 -- Every broken rule in the placed Sky Worlds and their hub portals (D25).
-function AssetContracts.checkSkyWorlds(world, ids: { string }): { string }
+-- With `rules` (D26), also each world's budget, reach and slot position.
+function AssetContracts.checkSkyWorlds(world, ids: { string }, rules: WorldRules?): { string }
 	local problems = {}
 	if not world then
 		return { "missing Workspace/World" }
@@ -220,6 +289,9 @@ function AssetContracts.checkSkyWorlds(world, ids: { string }): { string }
 			if gate and not gate:IsA("BasePart") then
 				table.insert(problems, label .. "/PortalHome/Gate is not a part")
 			end
+			if rules then
+				checkBigWorld(problems, label, model, id, rules)
+			end
 		end
 		local portal = portals and portals:FindFirstChild(id)
 		local gate = portal and portal:FindFirstChild("Gate")
@@ -231,13 +303,18 @@ function AssetContracts.checkSkyWorlds(world, ids: { string }): { string }
 	return problems
 end
 
--- Every broken rule on the template shelf (Clouds and Plants folders).
-function AssetContracts.checkTemplates(templates): { string }
+-- Every broken rule on the template shelf (Clouds and Plants folders). Each
+-- id in `cloudIds` (the enabled cloud types) needs a cloud template too.
+function AssetContracts.checkTemplates(templates, cloudIds: { string }?): { string }
 	local problems = {}
 	if not templates then
 		return { "missing Templates" }
 	end
-	for path, pivotRule in AssetContracts.templates do
+	local rules = table.clone(AssetContracts.templates)
+	for _, id in cloudIds or {} do
+		rules["Clouds/" .. id] = "centre"
+	end
+	for path, pivotRule in rules do
 		checkModel(problems, "Templates/" .. path, AssetContracts.find(templates, path), pivotRule)
 	end
 	table.sort(problems)

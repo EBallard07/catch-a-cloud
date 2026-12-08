@@ -163,19 +163,22 @@ function CloudService.init()
 	folder.Parent = Workspace
 end
 
--- Roaming clouds around one world's island: each type in its own distance
--- band (easy types close, hard types furthest), spread evenly around it.
-local function spawnRoaming(world: string, center: Vector3, radius: number)
+-- Roaming clouds over one world's islands: each type in its own distance
+-- band (easy types close, hard types furthest), spread evenly around. The
+-- clouds take the world's islands in turn (D26, Codex review), so the small
+-- islands get clouds too; the hub has one island, so it is as before.
+local function spawnRoaming(world: string, spots: { Worlds.Spot })
+	local index = 0
 	for typeIndex, id in Worlds.cloudTypesIn(CloudTypes :: any, world) do
 		local def = CloudTypes[id]
 		local count = def.spawnCount
 		local offset = typeIndex * 2.39996 -- golden angle, so the types don't line up
 		for i = 1, count do
+			index += 1
 			local angle = offset + (i / count) * math.pi * 2
-			local dist = radius * rng:NextNumber(def.spawnBand[1], def.spawnBand[2])
-			local home = center
-				+ Vector3.new(math.cos(angle) * dist, rng:NextNumber(9, 16), math.sin(angle) * dist)
-			spawnCloud(id, home, false, world)
+			local share = rng:NextNumber(def.spawnBand[1], def.spawnBand[2])
+			local x, z, y = Worlds.roamPoint(spots, index, share, angle)
+			spawnCloud(id, Vector3.new(x, y + rng:NextNumber(9, 16), z), false, world)
 		end
 	end
 end
@@ -193,9 +196,9 @@ function CloudService.start()
 
 	-- the hub's roaming clouds, then each placed Sky World's own (D25)
 	for _, world in WorldConfig.Order do
-		local center, radius = WorldService.islandOf(world)
-		if center and radius then
-			spawnRoaming(world, center, radius)
+		local spots = WorldService.spotsOf(world)
+		if #spots > 0 then
+			spawnRoaming(world, spots)
 		end
 	end
 
