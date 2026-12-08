@@ -32,6 +32,7 @@ local REASONS = {
 	items_full = "They can't carry any more of that item.",
 	no_cloud = "You don't have a free cloud like that (planted clouds stay home).",
 	on_plot = "That cloud is planted. Take it off the plot first.",
+	in_pen = "That cloud is in a pen. Take it out first.",
 	pet = "That's your pet's last cloud. Pick a different pet first.",
 	no_decor = "Take that decor off your island first.",
 	no_item = "You don't have that any more.",

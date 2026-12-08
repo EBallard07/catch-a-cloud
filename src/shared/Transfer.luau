@@ -88,7 +88,7 @@ local function placed(island: any, id: string): number
 end
 
 -- May `data` hand over `offer`? Returns true, or false and why: "bad_offer",
--- "too_many", "no_cloud", "on_plot", "pet" (the last cloud of the kind set as
+-- "too_many", "no_cloud", "on_plot", "in_pen", "pet" (the last cloud of the kind set as
 -- pet), "no_decor" (not enough unplaced), "no_item", "robux" (Robux items
 -- never move) or "outbox_full".
 function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, string?)
@@ -110,6 +110,10 @@ function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, stri
 			onPlot[plot.cloudUid] = true
 		end
 	end
+	local inPen = {} -- D31: a cloud in a pen never leaves in a trade or gift
+	for _, pen in data.pens or {} do
+		inPen[pen.uid] = true
+	end
 	local seen = {}
 	local petLeft = 0
 	if data.pet then
@@ -130,6 +134,9 @@ function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, stri
 		end
 		if onPlot[uid] then
 			return false, "on_plot"
+		end
+		if inPen[uid] then
+			return false, "in_pen"
 		end
 		if data.pet and cloud.type .. ":" .. (cloud.variant or "Normal") == data.pet then
 			petLeft -= 1
@@ -177,6 +184,10 @@ function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
 			onPlot[plot.cloudUid] = true
 		end
 	end
+	local inPen = {} -- D31: a cloud in a pen never leaves in a trade or gift
+	for _, pen in data.pens or {} do
+		inPen[pen.uid] = true
+	end
 	local uids = {}
 	for uid in data.clouds do
 		table.insert(uids, uid)
@@ -193,7 +204,12 @@ function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
 		local found = nil
 		for _, uid in uids do
 			local c = data.clouds[uid]
-			if not used[uid] and not onPlot[uid] and Transfer.stackKey(c) == asStack(kind) then
+			if
+				not used[uid]
+				and not onPlot[uid]
+				and not inPen[uid]
+				and Transfer.stackKey(c) == asStack(kind)
+			then
 				found = uid
 				break
 			end

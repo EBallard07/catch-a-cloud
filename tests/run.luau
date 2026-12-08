@@ -38,6 +38,7 @@ local specs = {
 	require("./Collectables.spec"),
 	require("./Transfer.spec"),
 	require("./Rarity.spec"),
+	require("./Pens.spec"),
 }
 
 local passed, failed = 0, 0

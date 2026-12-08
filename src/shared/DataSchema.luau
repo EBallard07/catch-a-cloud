@@ -26,6 +26,9 @@ local DataConfig = if script then require(script.Parent.Config.DataConfig) else 
 local RarityConfig = if script
 	then require(script.Parent.Config.RarityConfig)
 	else require("./Config/RarityConfig")
+local PenConfig = if script then require(script.Parent.Config.PenConfig) else require("./Config/PenConfig")
+local CloudTypes = if script then require(script.Parent.Config.CloudTypes) else require("./Config/CloudTypes")
+local Pens = if script then require(script.Parent.Pens) else require("./Pens")
 
 local DataSchema = {}
 
@@ -120,6 +123,8 @@ export type Data = {
 	shop: Collectables.Shop, -- D28c owned and worn collectables, granted Robux receipts
 	outbox: { [string]: Transfer.Entry }, -- D28d gifts and trades on their way out (see Transfer.luau)
 	received: { string }, -- D28d transfer ids already received, newest 200
+	pens: { [string]: Pens.Pen }, -- D31 cloud pens: slot ("1".."6") -> cloud uid and what it held when
+	gardenRetired: boolean, -- D31 S3 the garden refund has been paid (plots stay saved, unused)
 }
 
 export type Migration = (data: any) -> any
@@ -174,6 +179,8 @@ function DataSchema.template(): Data
 		devAccess = 0,
 		shop = Collectables.template(),
 		outbox = {},
+		pens = {},
+		gardenRetired = false,
 		received = {},
 	}
 end
@@ -192,6 +199,15 @@ DataSchema.deepCopy = deepCopy
 
 -- Adds any field the template has and the data lacks (new fields in later
 -- updates). Never overwrites a value that is already there.
+-- What Pens.luau needs from config (D31).
+local penCtx: any = nil
+function DataSchema.penCtx(): Pens.Ctx
+	if not penCtx then
+		penCtx = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig }
+	end
+	return penCtx
+end
+
 local function reconcile(target: { [any]: any }, template: { [any]: any })
 	for key, value in template do
 		if target[key] == nil then
@@ -363,6 +379,10 @@ local function repair(data: any)
 			end
 		end
 	end
+	-- D31: pens hold only open slots and clouds the player owns, one pen each
+	if type(data.clouds) == "table" then
+		data.pens = Pens.clean(data.pens, DataSchema.penCtx(), data, os.time())
+	end
 end
 
 local function isCount(value: any): boolean
@@ -513,6 +533,21 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.outbox) ~= "table" or type(data.received) ~= "table" then
 		return false, "bad_transfer"
+	end
+	if type(data.pens) ~= "table" or type(data.gardenRetired) ~= "boolean" then
+		return false, "bad_pens"
+	end
+	for slot, pen in data.pens do
+		if
+			type(slot) ~= "string"
+			or type(pen) ~= "table"
+			or type(pen.uid) ~= "string"
+			or data.clouds[pen.uid] == nil
+			or type(pen.pending) ~= "number"
+			or type(pen.since) ~= "number"
+		then
+			return false, "bad_pens"
+		end
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
@@ -690,12 +725,26 @@ function DataSchema.view(data: Data): { [string]: any }
 	end
 	local kinds = {}
 	local stacks = {}
+	local penned = Pens.penned(data)
+	-- D31: each pen's cloud, rate and what it held when, so the client can count up
+	local pens = {}
+	for slot, pen in data.pens do
+		local cloud = data.clouds[pen.uid]
+		pens[slot] = {
+			stack = Transfer.stackKey(cloud),
+			rate = Pens.rate(DataSchema.penCtx(), cloud),
+			pending = pen.pending,
+			since = pen.since,
+		}
+	end
 	for uid, cloud in data.clouds do
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
 		local kind = cloud.type .. ":" .. (cloud.variant or "Normal")
 		kinds[kind] = (kinds[kind] or 0) + 1
-		local stack = Transfer.stackKey(cloud)
-		stacks[stack] = (stacks[stack] or 0) + 1
+		if not penned[uid] then
+			local stack = Transfer.stackKey(cloud)
+			stacks[stack] = (stacks[stack] or 0) + 1
+		end
 		local weather = DataSchema.WEATHER[cloud.type]
 		if not used[uid] and weather then
 			free[weather] = (free[weather] or 0) + 1
@@ -715,7 +764,10 @@ function DataSchema.view(data: Data): { [string]: any }
 		worlds = deepCopy(data.worlds),
 		bookPages = deepCopy(data.bookPages),
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
-		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many owned
+		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many free (not in a pen)
+		pens = pens, -- D31 slot -> { stack, rate, pending, since }
+		penCount = Pens.count(PenConfig, data.island.level),
+		penRate = Pens.totalRate(DataSchema.penCtx(), data),
 		pet = data.pet,
 		critters = deepCopy(data.critters),
 		settings = deepCopy(data.settings),
