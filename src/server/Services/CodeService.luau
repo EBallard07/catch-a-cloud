@@ -13,11 +13,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Codes = require(Shared:WaitForChild("Codes"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Collectables = require(Shared:WaitForChild("Collectables"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
+local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
+local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local IslandService = require(script.Parent:WaitForChild("IslandService"))
+local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local CodeService = {}
@@ -43,6 +48,22 @@ local function codeList(): { Codes.Code }
 	return list :: { Codes.Code }
 end
 
+-- Gives a code's collectable reward (never a Robux-only one).
+local function grantItem(d: any, id: string, count: number)
+	local item = (CollectableConfig :: any).Items[id]
+	if item and (item.sunbeams or item.kind == "Pet") then
+		Collectables.grant(
+			d,
+			item,
+			count,
+			CollectableConfig,
+			DataSchema.addCloud,
+			os.time(),
+			DataConfig.CollectionCap
+		)
+	end
+end
+
 local function onRedeem(player: Player, typed: any): Result
 	if not limiter:allow(player, os.clock()) then
 		return { ok = false, reason = "cooldown" }
@@ -61,7 +82,14 @@ local function onRedeem(player: Player, typed: any): Result
 	local written = DataService.update(player, function(d)
 		-- check again inside the update: nothing can slip in between
 		if Codes.check(d, list, typed, now) then
-			Codes.redeem(d, code, EconomyConfig.MaxBalance, DecorConfig.Items, DecorConfig.MaxOwned)
+			Codes.redeem(
+				d,
+				code,
+				EconomyConfig.MaxBalance,
+				DecorConfig.Items,
+				DecorConfig.MaxOwned,
+				grantItem
+			)
 			paid = true
 		end
 	end)
@@ -69,6 +97,9 @@ local function onRedeem(player: Player, typed: any): Result
 		return { ok = false, reason = "not_ready" }
 	end
 	IslandService.refreshSign(player)
+	if code.reward.items then
+		ShopService.apply(player)
+	end
 	Telemetry.event(player, "CodeRedeemed")
 	local r = code.reward
 	if r.sunbeams and r.sunbeams > 0 then
@@ -81,7 +112,7 @@ end
 function CodeService.start()
 	local remote = Remotes.get("RedeemCode") :: RemoteFunction
 	remote.OnServerInvoke = onRedeem
-	local problems = Codes.audit(codeList(), DecorConfig.Items)
+	local problems = Codes.audit(codeList(), DecorConfig.Items, (CollectableConfig :: any).Items)
 	for _, p in problems do
 		warn("[CodeService] CodeList: " .. p)
 	end

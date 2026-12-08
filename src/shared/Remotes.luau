@@ -39,6 +39,8 @@ local DEFINITIONS = {
 	SocialFeed = "RemoteEvent", -- server -> client: (kind, fromName, detail?) someone watered or hearted your island (D27 S6)
 	DevCommand = "RemoteFunction", -- client -> server: (name, arg?) -> { ok, reason?, message? } developer tools, server-checked (D28a)
 	RedeemCode = "RemoteFunction", -- client -> server: (typed) -> { ok, reason?, reward? } limited-time codes (D28b)
+	BuyItem = "RemoteFunction", -- client -> server: (itemId) -> { ok, reason? } shop collectables for Sunbeams (D28c)
+	EquipItem = "RemoteFunction", -- client -> server: (itemId | { unequip = slot }) -> { ok, reason? } (D28c)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 

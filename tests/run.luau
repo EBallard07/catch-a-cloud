@@ -32,6 +32,7 @@ local specs = {
 	require("./Social.spec"),
 	require("./DevTools.spec"),
 	require("./Codes.spec"),
+	require("./Collectables.spec"),
 }
 
 local passed, failed = 0, 0

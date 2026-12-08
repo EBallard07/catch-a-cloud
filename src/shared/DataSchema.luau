@@ -10,6 +10,7 @@
 local Intro = if script then require(script.Parent.Intro) else require("./Intro")
 local Social = if script then require(script.Parent.Social) else require("./Social")
 local Codes = if script then require(script.Parent.Codes) else require("./Codes")
+local Collectables = if script then require(script.Parent.Collectables) else require("./Collectables")
 local Island = if script then require(script.Parent.Island) else require("./Island")
 local IslandConfig = if script
 	then require(script.Parent.Config.IslandConfig)
@@ -17,6 +18,9 @@ local IslandConfig = if script
 local DecorConfig = if script
 	then require(script.Parent.Config.DecorConfig)
 	else require("./Config/DecorConfig")
+local CollectableConfig = if script
+	then require(script.Parent.Config.CollectableConfig)
+	else require("./Config/CollectableConfig")
 
 local DataSchema = {}
 
@@ -107,6 +111,7 @@ export type Data = {
 	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
 	social: Social.State, -- D27 S6 today's waters and Hearts given to other islands
 	codes: { [string]: boolean }, -- D28b limited-time codes already redeemed (normalized)
+	shop: Collectables.Shop, -- D28c owned and worn collectables, granted Robux receipts
 }
 
 export type Migration = (data: any) -> any
@@ -158,6 +163,7 @@ function DataSchema.template(): Data
 		island = Island.template(),
 		social = Social.template(),
 		codes = {},
+		shop = Collectables.template(),
 	}
 end
 
@@ -295,6 +301,7 @@ local function repair(data: any)
 	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any) -- D27 S5
 	data.social = Social.clean(data.social) -- D27 S6
 	data.codes = Codes.clean(data.codes) -- D28b
+	data.shop = Collectables.clean(data.shop, CollectableConfig) -- D28c
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -462,6 +469,13 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.codes) ~= "table" then
 		return false, "bad_codes"
+	end
+	if
+		type(data.shop) ~= "table"
+		or type(data.shop.owned) ~= "table"
+		or type(data.shop.equipped) ~= "table"
+	then
+		return false, "bad_shop"
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
@@ -644,6 +658,8 @@ function DataSchema.view(data: Data): { [string]: any }
 		island = deepCopy(data.island),
 		islandScore = Island.score(data, IslandConfig :: any, DecorConfig :: any),
 		catchTotal = Island.totalCatches(data),
+		owned = deepCopy(data.shop.owned), -- D28c collectables (receipts stay on the server)
+		equipped = deepCopy(data.shop.equipped),
 	}
 end
 

@@ -29,6 +29,7 @@ local order = {
 	"SocialService",
 	"DevService",
 	"CodeService",
+	"ShopService",
 }
 
 local loaded = {}

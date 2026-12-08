@@ -97,4 +97,18 @@ function DevTools.unlockAll(data: any, c: Configs): number
 	return added
 end
 
+-- Gives one of every shop collectable (Robux looks included: the developer
+-- needs to see them). Pets are clouds and come from unlockAll. Returns how
+-- many kinds were newly given.
+function DevTools.unlockCollectables(data: any, items: { [string]: any }): number
+	local given = 0
+	for id, item in items do
+		if item.kind ~= "Pet" and (data.shop.owned[id] or 0) < 1 then
+			data.shop.owned[id] = 1
+			given += 1
+		end
+	end
+	return given
+end
+
 return DevTools

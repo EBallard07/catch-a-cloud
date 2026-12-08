@@ -1,0 +1,150 @@
+--!strict
+-- Shop collectables (D28c, PLAN.md section 23). Prices are placeholders, tuned
+-- in playtests. Models come from Codex at Templates/Collectables/<id>; until
+-- then the game draws a simple stand-in. Effects are a "small edge" and are
+-- capped below, whatever an item says. None of them touch the catch minigame.
+--
+-- kind: Coil, Movement, Pet or Cosmetic. slot: where it is worn (one item per
+-- slot). Pets have no slot: buying one adds that cloud to your collection, so
+-- it can be picked in the Pets window like a caught one.
+-- robuxProduct: a developer product id for a looks-only cosmetic (direct sale,
+-- never random). 0 means off: Master creates the product, then fills it in.
+-- Robux items are never tradeable or giftable.
+
+export type Effect = { jump: number?, walkSpeed: number?, glideFall: number? }
+export type Item = {
+	id: string,
+	kind: string,
+	slot: string?,
+	displayName: string,
+	icon: string,
+	order: number,
+	sunbeams: number?, -- nil = not sold for Sunbeams
+	fluff: number?,
+	effect: Effect?,
+	cloud: { type: string, variant: string? }?, -- Pet items
+	robuxProduct: number?, -- Robux-only cosmetics
+	color: { number }?, -- stand-in colour (0..255 RGB) until Codex's model exists
+}
+
+local CollectableConfig = {
+	Kinds = { "Coil", "Movement", "Pet", "Cosmetic" },
+	KindNames = { Coil = "Coils", Movement = "Movement", Pet = "Pets", Cosmetic = "Looks" },
+	Slots = { "coil", "movement", "trail", "aura", "hat" },
+	MaxOwned = 99, -- of one item (spares can be traded or gifted)
+
+	BaseWalkSpeed = 16,
+	MaxWalkSpeed = 20,
+	MaxJumpBoost = 0.35, -- +35 % jump height at most
+	MinGlideFall = -12, -- studs per second: a glide never falls slower than this
+
+	Items = {
+		JumpCoil = {
+			id = "JumpCoil",
+			kind = "Coil",
+			slot = "coil",
+			displayName = "Jump Coil",
+			icon = "🌀",
+			order = 1,
+			sunbeams = 300,
+			effect = { jump = 0.15 },
+			color = { 120, 200, 255 },
+		},
+		SuperCoil = {
+			id = "SuperCoil",
+			kind = "Coil",
+			slot = "coil",
+			displayName = "Super Coil",
+			icon = "🌪️",
+			order = 2,
+			sunbeams = 2000,
+			fluff = 200,
+			effect = { jump = 0.3 },
+			color = { 190, 140, 255 },
+		},
+		SpeedShoes = {
+			id = "SpeedShoes",
+			kind = "Movement",
+			slot = "movement",
+			displayName = "Speed Shoes",
+			icon = "👟",
+			order = 1,
+			sunbeams = 500,
+			effect = { walkSpeed = 19 },
+			color = { 255, 120, 120 },
+		},
+		Glider = {
+			id = "Glider",
+			kind = "Movement",
+			slot = "movement",
+			displayName = "Cloud Glider",
+			icon = "🪁",
+			order = 2,
+			sunbeams = 1500,
+			fluff = 100,
+			effect = { glideFall = -12 },
+			color = { 255, 230, 140 },
+		},
+		PetGoldenSunny = {
+			id = "PetGoldenSunny",
+			kind = "Pet",
+			displayName = "Golden Sunny pet",
+			icon = "🌟",
+			order = 1,
+			sunbeams = 1200,
+			cloud = { type = "Sunny", variant = "Golden" },
+		},
+		PetRainbowCottonCandy = {
+			id = "PetRainbowCottonCandy",
+			kind = "Pet",
+			displayName = "Rainbow Cotton Candy pet",
+			icon = "🌈",
+			order = 2,
+			sunbeams = 3000,
+			fluff = 300,
+			cloud = { type = "CottonCandy", variant = "Rainbow" },
+		},
+		RainbowTrail = {
+			id = "RainbowTrail",
+			kind = "Cosmetic",
+			slot = "trail",
+			displayName = "Rainbow Trail",
+			icon = "🌈",
+			order = 1,
+			sunbeams = 800,
+			color = { 255, 160, 220 },
+		},
+		StarAura = {
+			id = "StarAura",
+			kind = "Cosmetic",
+			slot = "aura",
+			displayName = "Star Aura",
+			icon = "✨",
+			order = 2,
+			sunbeams = 1500,
+			color = { 255, 240, 150 },
+		},
+		CloudHat = {
+			id = "CloudHat",
+			kind = "Cosmetic",
+			slot = "hat",
+			displayName = "Cloud Hat",
+			icon = "☁️",
+			order = 3,
+			sunbeams = 600,
+			color = { 250, 250, 255 },
+		},
+		SunCrown = {
+			id = "SunCrown",
+			kind = "Cosmetic",
+			slot = "hat",
+			displayName = "Sun Crown",
+			icon = "👑",
+			order = 4,
+			robuxProduct = 0, -- off until Master creates the product
+			color = { 255, 200, 60 },
+		},
+	} :: { [string]: Item },
+}
+
+return CollectableConfig

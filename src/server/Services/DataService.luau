@@ -138,6 +138,17 @@ function DataService.update(player: Player, mutate: (DataSchema.Data) -> ()): bo
 	return true
 end
 
+-- Asks ProfileStore to save now (after a Robux purchase, D28c). Returns false
+-- if the session has ended. ProfileStore queues the write; it does not yield.
+function DataService.saveNow(player: Player): boolean
+	local session = activeSession(player)
+	if not session then
+		return false
+	end
+	session.profile:Save()
+	return true
+end
+
 -- Calls `listener(player, offlineSeconds)` each time a save finishes loading.
 function DataService.onLoaded(listener: (Player, number) -> ())
 	table.insert(loadedListeners, listener)

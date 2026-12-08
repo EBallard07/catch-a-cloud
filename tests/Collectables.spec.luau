@@ -1,0 +1,165 @@
+--!strict
+-- Gate tests for D28c (PLAN.md section 23): the shop and collectables.
+local Collectables = require("../src/shared/Collectables")
+local DataSchema = require("../src/shared/DataSchema")
+local CollectableConfig = require("../src/shared/Config/CollectableConfig")
+local DataConfig = require("../src/shared/Config/DataConfig")
+local CloudTypes = require("../src/shared/Config/CloudTypes")
+local VariantConfig = require("../src/shared/Config/VariantConfig")
+
+local cfg = CollectableConfig :: any
+local tests = {}
+local NOW = 1_800_000_000
+local CAP = DataConfig.CollectionCap
+
+local function rich()
+	local d = DataSchema.template()
+	d.currency = 100_000
+	d.fluff = 10_000
+	return d
+end
+
+local function buy(d, id)
+	local item = cfg.Items[id]
+	local ok, why = Collectables.canBuy(d, item, cfg, DataSchema.cloudCount(d), CAP)
+	if ok then
+		assert(Collectables.buy(d, item, cfg, DataSchema.addCloud, NOW, CAP), "buy failed after canBuy")
+	end
+	return ok, why
+end
+
+tests["Shop: every item is well formed and its effects stay a small edge"] = function()
+	for id, item in cfg.Items do
+		assert(item.id == id, id .. " id mismatch")
+		assert(table.find(cfg.Kinds, item.kind), id .. " bad kind")
+		assert(item.sunbeams or item.robuxProduct, id .. " has no price")
+		assert(not (item.sunbeams and item.robuxProduct), id .. " sold both ways")
+		if item.robuxProduct then
+			assert(item.kind == "Cosmetic" and not item.effect, id .. ": Robux items are looks only")
+		end
+		if item.kind == "Pet" then
+			assert(item.slot == nil and item.cloud, id .. " pet shape")
+			assert(CloudTypes[item.cloud.type], id .. " unknown cloud " .. item.cloud.type)
+			assert(table.find(VariantConfig.Order, item.cloud.variant or "Normal"), id .. " bad variant")
+		else
+			assert(table.find(cfg.Slots, item.slot), id .. " bad slot")
+		end
+		local e = item.effect
+		if e then
+			assert((e.walkSpeed or 0) <= cfg.MaxWalkSpeed, id .. " too fast")
+			assert((e.jump or 0) <= cfg.MaxJumpBoost, id .. " jumps too high")
+		end
+	end
+end
+
+tests["Shop: buying pays the price once and refuses when short"] = function()
+	local d = rich()
+	assert(buy(d, "SuperCoil"))
+	assert(d.currency == 100_000 - 2000 and d.fluff == 10_000 - 200, "wrong price taken")
+	assert(d.shop.owned.SuperCoil == 1)
+	local poor = DataSchema.template()
+	poor.currency = 299
+	local ok, why = buy(poor, "JumpCoil")
+	assert(not ok and why == "sunbeams")
+	poor.currency = 5000
+	ok, why = buy(poor, "SuperCoil")
+	assert(not ok and why == "fluff")
+	ok, why = buy(rich(), "SunCrown")
+	assert(not ok and why == "robux", "a Robux item was sold for Sunbeams")
+	ok, why = Collectables.canBuy(rich(), { id = "JumpCoil" }, cfg, 0, CAP)
+	assert(not ok and why == "unknown", "a fake item table was accepted")
+end
+
+tests["Shop: a pet becomes a cloud in the collection"] = function()
+	local d = rich()
+	assert(buy(d, "PetGoldenSunny"))
+	local found = false
+	for _, c in d.clouds do
+		if c.type == "Sunny" and c.variant == "Golden" then
+			found = true
+		end
+	end
+	assert(found, "no Golden Sunny cloud")
+	assert(d.shop.owned.PetGoldenSunny == nil, "pets are clouds, not counted items")
+	local ok, why = Collectables.canBuy(d, cfg.Items.PetGoldenSunny, cfg, CAP, CAP)
+	assert(not ok and why == "full")
+end
+
+tests["Shop: wear one item per slot, only if owned"] = function()
+	local d = rich()
+	local ok, why = Collectables.equip(d, "JumpCoil", cfg)
+	assert(not ok and why == "not_owned")
+	buy(d, "JumpCoil")
+	buy(d, "SuperCoil")
+	assert(Collectables.equip(d, "JumpCoil", cfg))
+	assert(Collectables.equip(d, "SuperCoil", cfg))
+	assert(d.shop.equipped.coil == "SuperCoil", "slot not replaced")
+	ok, why = Collectables.equip(d, "PetGoldenSunny", cfg)
+	assert(not ok and why == "no_slot")
+	assert(Collectables.unequip(d, "coil", cfg) and d.shop.equipped.coil == nil)
+	assert(not Collectables.unequip(d, "cape", cfg))
+end
+
+tests["Shop: effects add up to the capped small edge"] = function()
+	local d = rich()
+	local fx = Collectables.effects(d, cfg)
+	assert(fx.walkSpeed == cfg.BaseWalkSpeed and fx.jumpBoost == 0 and fx.glideFall == nil)
+	for _, id in { "SuperCoil", "SpeedShoes", "RainbowTrail", "CloudHat" } do
+		buy(d, id)
+		Collectables.equip(d, id, cfg)
+	end
+	fx = Collectables.effects(d, cfg)
+	assert(fx.walkSpeed == 19 and math.abs(fx.jumpBoost - 0.3) < 1e-9)
+	assert(fx.trail == "RainbowTrail" and fx.hat == "CloudHat")
+	-- a broken config can't go past the caps
+	local wild = table.clone(cfg)
+	wild.Items = table.clone(cfg.Items)
+	wild.Items.SpeedShoes = table.clone(cfg.Items.SpeedShoes)
+	wild.Items.SpeedShoes.effect = { walkSpeed = 99, jump = 5, glideFall = -1 }
+	fx = Collectables.effects(d, wild)
+	assert(fx.walkSpeed == cfg.MaxWalkSpeed and fx.jumpBoost == cfg.MaxJumpBoost)
+	assert(fx.glideFall == cfg.MinGlideFall, "glide floated too slowly")
+end
+
+tests["Shop: a Robux receipt is granted only once"] = function()
+	local d = rich()
+	assert(Collectables.recordReceipt(d, "abc"))
+	assert(not Collectables.recordReceipt(d, "abc"))
+	for i = 1, 60 do
+		Collectables.recordReceipt(d, "r" .. i)
+	end
+	assert(#d.shop.receipts == 50, "receipts not capped")
+	assert(Collectables.recordReceipt(d, "abc"), "oldest receipts should roll off")
+end
+
+tests["Shop: counts are capped and a broken shop save is repaired"] = function()
+	local d = rich()
+	local given = Collectables.grant(d, cfg.Items.CloudHat, 500, cfg, DataSchema.addCloud, NOW, CAP)
+	assert(given == cfg.MaxOwned and d.shop.owned.CloudHat == cfg.MaxOwned)
+	local fixed = Collectables.clean({
+		owned = { CloudHat = 2.7, Fake = 3, JumpCoil = -1, PetGoldenSunny = 1, SpeedShoes = 1000 },
+		equipped = { hat = "CloudHat", coil = "JumpCoil", movement = "CloudHat", trail = 7 },
+		receipts = { "a", 5, string.rep("x", 80) },
+	}, cfg)
+	assert(fixed.owned.CloudHat == 2 and fixed.owned.SpeedShoes == cfg.MaxOwned)
+	assert(fixed.owned.Fake == nil and fixed.owned.JumpCoil == nil and fixed.owned.PetGoldenSunny == nil)
+	assert(fixed.equipped.hat == "CloudHat", "kept hat lost")
+	assert(fixed.equipped.coil == nil and fixed.equipped.movement == nil and fixed.equipped.trail == nil)
+	assert(#fixed.receipts == 1)
+	local s = DataSchema.template()
+	s.shop = nil :: any
+	local loaded = DataSchema.load(s)
+	assert(loaded and loaded.shop and loaded.shop.owned, "missing shop not repaired")
+end
+
+tests["Shop: the client view shows owned and worn items, never receipts"] = function()
+	local d = rich()
+	buy(d, "CloudHat")
+	Collectables.equip(d, "CloudHat", cfg)
+	Collectables.recordReceipt(d, "secret")
+	local v = DataSchema.view(d)
+	assert(v.owned.CloudHat == 1 and v.equipped.hat == "CloudHat")
+	assert(v.receipts == nil and v.shop == nil)
+end
+
+return tests

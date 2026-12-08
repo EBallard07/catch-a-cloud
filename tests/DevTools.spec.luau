@@ -81,4 +81,20 @@ tests["Dev tools: max money and unlock everything leave a valid save"] = functio
 	assert(again == 0, "unlocking twice added clouds again")
 end
 
+tests["Dev: unlock gives one of every collectable, Robux looks too"] = function()
+	local CollectableConfig = require("../src/shared/Config/CollectableConfig")
+	local d = DataSchema.template()
+	d.shop.owned.CloudHat = 5
+	local n = DevTools.unlockCollectables(d, CollectableConfig.Items)
+	for id, item in CollectableConfig.Items do
+		if item.kind == "Pet" then
+			assert(d.shop.owned[id] == nil, id .. " pets come from unlockAll")
+		else
+			assert((d.shop.owned[id] or 0) >= 1, id .. " missing")
+		end
+	end
+	assert(d.shop.owned.CloudHat == 5, "kept count lowered")
+	assert(DevTools.unlockCollectables(d, CollectableConfig.Items) == 0 and n > 0)
+end
+
 return tests

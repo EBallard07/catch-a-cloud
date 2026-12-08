@@ -9,7 +9,12 @@
 
 local Codes = {}
 
-export type Reward = { sunbeams: number?, fluff: number?, decor: { [string]: number }? }
+export type Reward = {
+	sunbeams: number?,
+	fluff: number?,
+	decor: { [string]: number }?,
+	items: { [string]: number }?, -- D28c shop collectables (never Robux ones)
+}
 export type Code = {
 	code: string,
 	starts: number, -- UTC seconds; 0 = always started
@@ -80,8 +85,16 @@ end
 
 -- Pays the code's reward and marks it used. Call only after check passed.
 -- Sunbeams and fluff stop at `maxBalance`; decor stops at `decorMax` each.
--- Unknown decor ids are skipped.
-function Codes.redeem(data: any, c: Code, maxBalance: number, decorItems: { [string]: any }, decorMax: number)
+-- Unknown decor ids are skipped. Collectables go through `grantItem`, which
+-- the caller supplies (it knows the shop rules); without it they are skipped.
+function Codes.redeem(
+	data: any,
+	c: Code,
+	maxBalance: number,
+	decorItems: { [string]: any },
+	decorMax: number,
+	grantItem: ((data: any, id: string, count: number) -> ())?
+)
 	local r = c.reward
 	if r.sunbeams and r.sunbeams > 0 then
 		data.currency = math.min(maxBalance, data.currency + math.floor(r.sunbeams))
@@ -92,6 +105,13 @@ function Codes.redeem(data: any, c: Code, maxBalance: number, decorItems: { [str
 	for id, count in r.decor or {} do
 		if decorItems[id] and count > 0 then
 			data.island.items[id] = math.min(decorMax, (data.island.items[id] or 0) + math.floor(count))
+		end
+	end
+	if grantItem then
+		for id, count in r.items or {} do
+			if count > 0 then
+				grantItem(data, id, count)
+			end
 		end
 	end
 	data.codes[Codes.normalize(c.code) :: string] = true
@@ -114,7 +134,8 @@ end
 
 -- Checks a code list for mistakes a developer could make: duplicates, a
 -- reward with nothing in it, an end before the start. Returns the problems.
-function Codes.audit(list: { Code }, decorItems: { [string]: any }): { string }
+-- `items` (optional) is CollectableConfig.Items, to check collectable rewards.
+function Codes.audit(list: { Code }, decorItems: { [string]: any }, items: { [string]: any }?): { string }
 	local problems = {}
 	local seen = {}
 	for i, c in list do
@@ -134,6 +155,16 @@ function Codes.audit(list: { Code }, decorItems: { [string]: any }): { string }
 		for id, count in r.decor or {} do
 			if not decorItems[id] then
 				table.insert(problems, "code " .. tostring(key) .. " gives unknown decor " .. id)
+			elseif count > 0 then
+				gives = true
+			end
+		end
+		for id, count in r.items or {} do
+			local item = items and items[id]
+			if not item then
+				table.insert(problems, "code " .. tostring(key) .. " gives unknown item " .. id)
+			elseif not item.sunbeams and item.kind ~= "Pet" then
+				table.insert(problems, "code " .. tostring(key) .. " gives Robux item " .. id)
 			elseif count > 0 then
 				gives = true
 			end

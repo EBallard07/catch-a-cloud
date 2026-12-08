@@ -122,4 +122,23 @@ tests["Codes: the audit catches developer mistakes"] = function()
 	assert(#Codes.audit(LIST, DecorConfig.Items) == 0, "good list flagged")
 end
 
+tests["Codes: collectable rewards go through the shop grant, Robux ones are flagged"] = function()
+	local CollectableConfig = require("../src/shared/Config/CollectableConfig")
+	local d = fresh()
+	local got = {}
+	local c = { code = "GEAR", starts = 0, ends = 0, reward = { items = { JumpCoil = 1 } } }
+	Codes.redeem(d, c, EconomyConfig.MaxBalance, DecorConfig.Items, DecorConfig.MaxOwned, function(_, id, n)
+		got[id] = n
+	end)
+	assert(got.JumpCoil == 1 and d.codes.GEAR)
+	local list = {
+		c,
+		{ code = "CROWN", starts = 0, ends = 0, reward = { items = { SunCrown = 1 } } },
+		{ code = "NOPE", starts = 0, ends = 0, reward = { items = { Jetpack = 1 } } },
+	}
+	local problems = Codes.audit(list, DecorConfig.Items, CollectableConfig.Items)
+	-- CROWN: Robux item + gives nothing; NOPE: unknown + gives nothing
+	assert(#problems == 4, table.concat(problems, "; "))
+end
+
 return tests
