@@ -859,3 +859,95 @@ Bounce clouds and dance pads (Emile didn't pick them; easy to add later).
    most 600 parts, each critter at most 15, pets drawn only within 150 studs (at most 8), clouds
    animated only in your current world. Before Slice B, a Studio test with the phone emulator and
    several test players at once checks frame rate with every island streamed in.
+
+## 21. D26 Six big worlds (Emile 2026-12-07: "There should be at least 6-10 different worlds. Or, we could do 5-8 worlds but make them more expansive so its not as small." Choice: "6 big worlds with future updates creating more." Then: "do not ask for permission I accept all future changes. I will approve the finished product or will make changes.")
+
+**Shape.** Cloud Meadow (the hub, as now) plus five Sky Worlds. Candy Sky and Starry Night are
+rebuilt bigger; three are new: **Rainbow Falls**, **Snowglobe Hills**, **Bubble Bay**. All gentle,
+nothing scary. Adding a seventh world later must need only config, art and tests, no code changes.
+
+**Layout and streaming.**
+- World slots on a ring 1,800 studs from the hub, every 36 degrees starting at 18 (10 slots, so
+  future worlds have room). Candy Sky takes the 198-degree slot, Starry Night 342, and the new
+  worlds take 54, 126 and 270.
+- `StreamingTargetRadius` drops from 1,024 to 600, so a phone streams in only the world it is in.
+  The cloud sea and far islands are built on the client, so this doesn't change them.
+- Neighbouring worlds are 1,112 studs apart, centre to centre.
+- Trips still call `RequestStreamAroundAsync` before moving the player.
+
+**What makes a world big.**
+- A main island of radius 110, about twice the area of today's 75.
+- Three small islands (radius 35 to 45), 150 to 190 studs from the centre, joined to the main
+  island by wide cloud bridges.
+- One small island is higher up and is reached by a bounce cloud. The bounce sets the
+  character's upward speed on the client only; it stores nothing and gives no reward.
+- Budget: at most 1,200 parts per world (main island 700, small islands 120 each, bridges 140),
+  checked by the asset contract.
+
+**Content per Sky World.**
+- Two cloud types, each counting as one garden weather.
+- Five roaming clouds, up from four, spread over the main and small islands.
+- Eight critters, five on the main island and one on each small island. The Meadow keeps six.
+- One world quest, a Cloud Book page, its own sky look, and a light client-side ambience
+  (snow, bubbles or mist) that runs only in that world.
+
+New cloud types (placeholders, fluff rises with the price):
+
+| World | Cloud | Weather | Cloud | Weather |
+| --- | --- | --- | --- | --- |
+| Rainbow Falls | Mist Cloud | Rainy | Prism Cloud | Windy |
+| Snowglobe Hills | Snowflake Cloud | Windy | Cocoa Puff | Sunny |
+| Bubble Bay | Seafoam Cloud | Rainy | Coral Puff | Sunny |
+
+**Prices (placeholders, tuned from telemetry).** Candy Sky 1,500, Starry Night 4,000, Rainbow
+Falls 8,000, Snowglobe Hills 13,000, Bubble Bay 20,000 Sunbeams. Every world stays open to
+anyone who earns it in play. Nothing is paid.
+
+**Critter totals.** 6 + 5 x 8 = 46 critters. +10 Sunbeams each and +50 per finished world, 760 in
+all.
+
+**UI for many worlds.**
+- The Cloud Book tabs become a two-row grid (3 + 3).
+- The Sticker Page scrolls, with one section per world (6 or 8 stickers).
+- The hub portals go in a ring around the Shared island's edge. The builder finds five clear
+  spots; Candy Sky and Starry Night keep their two.
+
+**Data.**
+- No version bump. Six new ids are added to `CLOUD_TYPES`, `WEATHER`, `WORLD` and
+  `stats.catches`, and old saves get them through reconcile.
+- Rollout risk as in D25: a save holding a new cloud type is refused by an older server.
+  Publishing restarts every server at once, so mixed versions don't happen.
+
+**Slices** (each 20 files or fewer, committed separately, on branch `claude/six-worlds` cut from
+`claude/sky-worlds`):
+1. **C1, framework.**
+   - World slots in `WorldConfig` and the 600 streaming radius.
+   - A data-driven `tools/BuildWorlds.luau`: one theme table per world, plus the main island,
+     small islands, bridges and bounce cloud.
+   - The bounce cloud client, the two-row book tabs, the scrolling Sticker Page and the portal
+     ring search.
+   - A test that every world is complete: unique slot, rising price, look, two cloud types,
+     critters (6 in the hub, 8 elsewhere), quest and book page.
+2. **C2.** Rebuild Candy Sky and Starry Night at their slots as big worlds, add two critters to
+   each, and re-snapshot.
+3. **C3, C4, C5.** Rainbow Falls, Snowglobe Hills and Bubble Bay. Each slice adds its cloud
+   types, templates, critters, quest, look, ambience, portal and snapshot.
+4. **C6.** Phone budget pass: part counts, and the frame rate with every world built. Then a
+   Codex review of the branch, fixes and the devlog.
+
+**Checks.** All Lune tests, plus new ones: each world complete, bridge and small-island budgets,
+world travel to every slot, and falls from a bridge landing on that world's spawn. In Studio:
+travel to all five worlds, cross a bridge, use the bounce cloud, catch each new cloud, find a
+critter on a small island, see each sky look, and keep the console clean.
+
+**Edge cases.**
+- A fall from a bridge or small island returns to that world's spawn. The fall check is world
+  by world, as in D25.
+- Roaming clouds stay inside the world's own radius, which covers the small islands.
+- A player standing on a small island is still in that world for catches.
+- A bounce cloud never throws a player off the world: its strength is capped and it points up.
+
+**Not taken.**
+- Ten small worlds (Emile chose fewer, bigger ones).
+- Separate places with teleports (D25 reasons).
+- Paid world passes (no paid content until D6 to D8).
