@@ -39,6 +39,7 @@ local specs = {
 	require("./Rarity.spec"),
 	require("./Pens.spec"),
 	require("./Tow.spec"),
+	require("./Snatch.spec"),
 }
 
 local passed, failed = 0, 0

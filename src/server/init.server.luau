@@ -22,6 +22,7 @@ local order = {
 	"CatchService",
 	"PenService", -- D31: pens replace the garden
 	"TowService", -- D31 S4: caught clouds float home and dock in a pen
+	"SnatchService", -- D31 S5: soft stealing and the pen lock
 	"UpgradeService",
 	"PetService",
 	"CritterService",

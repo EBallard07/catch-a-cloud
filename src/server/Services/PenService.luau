@@ -37,6 +37,19 @@ local ctx = DataSchema.penCtx()
 
 type Result = { ok: boolean, reason: string?, paid: number? }
 
+-- pens whose cloud is out on loan (D31 S5): by player, then slot. In memory
+-- only: a paused pen earns nothing until the cloud floats home.
+type Pause = { by: string, backAt: number }
+local paused: { [Player]: { [string]: Pause } } = {}
+-- what each player's visitor pen holds right now (a borrowed cloud)
+type Visit = { entry: any, from: string, start: number, ends: number, rate: number }
+local visitors: { [Player]: Visit } = {}
+
+-- where the visitor pen and the lock button sit on every home island, from
+-- its pivot: clear of the plots, the decor slots, the sign and the spawn pad
+local VISITOR_SPOT = CFrame.new(-6, 0.25, -3)
+local LOCK_SPOT = CFrame.new(10.5, 0.25, -1.5)
+
 local CLOUD_SIZE = 4.5 -- studs across for the cloud over a pen
 local CLOUD_HEIGHT = 5.5 -- studs above the pad
 
@@ -116,7 +129,15 @@ function PenService.cloudModel(entry: any, size: number?): Model
 end
 
 -- Draws pen `slot` on `home` from the save: the pad, its glow, the cloud.
-local function drawPen(home: any, folder: Folder, slot: number, data: any, open: number, ownerId: number)
+local function drawPen(
+	home: any,
+	folder: Folder,
+	slot: number,
+	data: any,
+	open: number,
+	ownerId: number,
+	away: Pause?
+)
 	local plot = home.plots[slot]
 	if not plot then
 		return
@@ -172,7 +193,12 @@ local function drawPen(home: any, folder: Folder, slot: number, data: any, open:
 			end
 		end
 	end
-	if entry and state then
+	if entry and state and away then
+		-- borrowed (D31 S5): the pad says by whom and when it's back
+		pad:SetAttribute("Borrowed", away.by)
+		pad:SetAttribute("BackAt", away.backAt)
+		pad:SetAttribute("Pending", state.pending)
+	elseif entry and state then
 		pad:SetAttribute("Rate", Pens.rate(ctx, entry))
 		pad:SetAttribute("Pending", state.pending)
 		pad:SetAttribute("Since", state.since)
@@ -190,6 +216,75 @@ local function drawPen(home: any, folder: Folder, slot: number, data: any, open:
 	pen.Parent = folder
 end
 
+-- The visitor pen (D31 S5): where a borrowed cloud earns for its borrower.
+local function drawVisitor(home: any, folder: Folder, player: Player)
+	local old = folder:FindFirstChild("Visitor")
+	if old then
+		old:Destroy()
+	end
+	local model = Instance.new("Model")
+	model.Name = "Visitor"
+	local top = home.model:GetPivot() * VISITOR_SPOT
+	local visit = visitors[player]
+	local pad = part({
+		Name = "VisitorPad",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 5, 5),
+		CFrame = top * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 225, 240),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	}, model)
+	part({
+		Name = "Ring",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, 5.5, 5.5),
+		CFrame = top * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 140, 190),
+		Material = if visit then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	}, model)
+	model.PrimaryPart = pad
+	pad:SetAttribute("Owner", player.UserId)
+	if visit then
+		pad:SetAttribute("From", visit.from)
+		pad:SetAttribute("Start", visit.start)
+		pad:SetAttribute("Ends", visit.ends)
+		pad:SetAttribute("Rate", visit.rate)
+		local cloud = PenService.cloudModel(visit.entry)
+		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
+		local glow = Instance.new("Highlight")
+		glow.FillTransparency = 1
+		glow.OutlineColor = Color3.fromRGB(255, 140, 190)
+		glow.Parent = cloud
+		cloud.Parent = model
+	end
+	model.Parent = folder
+end
+
+-- The pen lock button (D31 S5); its state is on the player's attributes.
+local function drawLockButton(home: any, folder: Folder, player: Player)
+	if folder:FindFirstChild("LockButton") then
+		return
+	end
+	local base = home.model:GetPivot() * LOCK_SPOT
+	local button = part({
+		Name = "LockButton",
+		Size = Vector3.new(2.6, 1.2, 2.6),
+		CFrame = base * CFrame.new(0, 0.6, 0),
+		Color = Color3.fromRGB(150, 200, 255),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
+		CanQuery = true,
+		CanTouch = false,
+	}, folder)
+	button:SetAttribute("Owner", player.UserId)
+end
+
 -- Redraws every pen on the player's home island.
 function PenService.build(player: Player)
 	local home = WorldService.getHome(player) :: any
@@ -205,9 +300,12 @@ function PenService.build(player: Player)
 		folder = f
 	end
 	local open = Pens.count(PenConfig, data.island.level)
+	local away = paused[player] or {}
 	for slot = 1, PenConfig.MaxPens do
-		drawPen(home, folder :: Folder, slot, data, open, player.UserId)
+		drawPen(home, folder :: Folder, slot, data, open, player.UserId, away[tostring(slot)])
 	end
+	drawVisitor(home, folder :: Folder, player)
+	drawLockButton(home, folder :: Folder, player)
 end
 
 -- Is the player standing by their own pen `slot`?
@@ -263,6 +361,9 @@ local function onCollect(player: Player, slot: any): Result
 		if not pen then
 			return
 		end
+		if paused[player] and paused[player][key] then
+			pen.since = now() -- away: it earns nothing until it's back
+		end
 		local before = pen.pending
 		local beforeSince = pen.since
 		local amount = Pens.collect(ctx, data, slot, now())
@@ -290,6 +391,9 @@ local function onPlace(player: Player, slot: any, stack: any): Result
 	local why = guard(player, slot)
 	if why then
 		return { ok = false, reason = why }
+	end
+	if paused[player] and paused[player][tostring(slot)] then
+		return { ok = false, reason = "borrowed" } -- wait for it to float home (D31 S5)
 	end
 	if type(stack) ~= "string" or #stack > 64 then
 		return { ok = false, reason = "no_cloud" }
@@ -348,6 +452,9 @@ local function onClear(player: Player, slot: any): Result
 	if why then
 		return { ok = false, reason = why }
 	end
+	if paused[player] and paused[player][tostring(slot)] then
+		return { ok = false, reason = "borrowed" } -- wait for it to float home (D31 S5)
+	end
 	local ok, reason, paid = false, nil :: string?, 0
 	local written = DataService.update(player, function(data)
 		local cleared, why2, collected = Pens.clear(ctx, data, slot, now())
@@ -365,6 +472,55 @@ local function onClear(player: Player, slot: any): Result
 	return { ok = ok, reason = reason, paid = paid }
 end
 
+-- Pauses or resumes pen `slot` while its cloud is out on loan (D31 S5). On
+-- pause the pen keeps what it held; on resume it starts earning again from
+-- now, so the time away pays nobody but the borrower.
+function PenService.pause(player: Player, slot: string, away: Pause?)
+	local t = now()
+	local mine = paused[player] or {}
+	paused[player] = mine
+	if away and mine[slot] then
+		mine[slot] = away -- already away: only the "back at" time changes
+		PenService.build(player)
+		return
+	end
+	DataService.update(player, function(data)
+		local pen = data.pens[slot]
+		if not pen then
+			return
+		end
+		if away then
+			pen.pending = Pens.held(ctx, data, pen, t)
+		end
+		pen.since = t
+	end)
+	mine[slot] = away
+	PenService.build(player)
+end
+
+function PenService.isPaused(player: Player, slot: string): boolean
+	return paused[player] ~= nil and paused[player][slot] ~= nil
+end
+
+-- Sets (or clears, with nil) the cloud in the player's visitor pen.
+function PenService.setVisitor(player: Player, visit: Visit?)
+	visitors[player] = visit
+	PenService.build(player)
+end
+
+-- Where pen `slot` (a number) of the player's island is, for range checks.
+function PenService.padPosition(player: Player, slot: any): Vector3?
+	local home = WorldService.getHome(player) :: any
+	local n = tonumber(slot)
+	local plot = home and n and home.plots[n]
+	return plot and plot.Position
+end
+
+-- The cloud rate for a save entry (the visitor pen uses it).
+function PenService.rate(entry: any): number
+	return Pens.rate(ctx, entry)
+end
+
 function PenService.start()
 	(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
 	(Remotes.get("PlacePen") :: RemoteFunction).OnServerInvoke = onPlace;
@@ -380,6 +536,8 @@ function PenService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
+		paused[player] = nil
+		visitors[player] = nil
 	end)
 	-- an island level opens more pens: redraw now and then (cheap: six pens)
 	local levels: { [Player]: number } = {}

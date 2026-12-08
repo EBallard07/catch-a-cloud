@@ -26,6 +26,7 @@ type Session = { profile: any, active: boolean }
 
 local sessions: { [Player]: Session } = {}
 local loadedListeners: { (Player, number) -> () } = {}
+local leavingListeners: { (Player) -> () } = {}
 local messageHandler: ((Player, any, () -> ()) -> ())? = nil
 local store: any
 local dataChanged: RemoteEvent
@@ -197,6 +198,12 @@ function DataService.onMessage(handler: (Player, any, () -> ()) -> ())
 end
 
 -- Calls `listener(player, offlineSeconds)` each time a save finishes loading.
+-- Runs `listener(player)` when a player leaves, before their save ends, so
+-- in-memory state can still be written with DataService.update. Must not yield.
+function DataService.onLeaving(listener: (Player) -> ())
+	table.insert(leavingListeners, listener)
+end
+
 function DataService.onLoaded(listener: (Player, number) -> ())
 	table.insert(loadedListeners, listener)
 end
@@ -225,6 +232,13 @@ function DataService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
 		if session then
+			-- settle in-memory state (snatch loans, D31 S5) while the save is still writable
+			for _, listener in leavingListeners do
+				local ok, err = pcall(listener, player)
+				if not ok then
+					warn("[DataService] onLeaving listener failed: " .. tostring(err))
+				end
+			end
 			session.profile:EndSession() -- OnSave stamps lastSeen, then ProfileStore saves
 		end
 	end)

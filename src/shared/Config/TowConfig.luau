@@ -20,6 +20,7 @@ local TowConfig = {
 		{ 3, 3, 0.5 },
 		{ -3, 4.4, 1.2 },
 		{ 0, 5, 2 },
+		{ 0, 7.8, 2.8 }, -- a borrowed cloud (D31 S5) floats highest, on a pink rope
 	} :: { { number } },
 }
 

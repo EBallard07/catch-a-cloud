@@ -45,7 +45,13 @@ local REASONS = {
 	in_pen = "That cloud is already in a pen.",
 	cooldown = "One moment...",
 	not_ready = "Loading your save, one moment...",
+	borrowed = "That cloud is borrowed. It'll float home soon!",
 }
+
+local function clock(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
 
 local function short(n: number): string
 	if n >= 1e6 then
@@ -229,7 +235,7 @@ local function boardFor(pad: BasePart): TextLabel
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PenBoard"
-	gui.Size = UDim2.fromOffset(150, 52)
+	gui.Size = UDim2.fromScale(5, 1.7) -- studs, so far boards shrink and don't overlap
 	gui.StudsOffset = Vector3.new(0, 3, 0)
 	gui.MaxDistance = 90
 	gui.AlwaysOnTop = false
@@ -317,7 +323,14 @@ local function refreshBoards()
 			prompts[pad] = nil
 		else
 			local rate = pad:GetAttribute("Rate")
-			if type(rate) == "number" then
+			local borrowed = pad:GetAttribute("Borrowed")
+			if borrowed ~= nil then
+				-- out on loan (D31 S5): who has it and when it floats home
+				local backAt = (pad:GetAttribute("BackAt") :: number?) or nowT
+				b.label.Text =
+					string.format("Borrowed by %s\nBack in %s", tostring(borrowed), clock(backAt - nowT))
+				b.label.TextColor3 = Color3.fromRGB(255, 140, 190)
+			elseif type(rate) == "number" then
 				local pending = (pad:GetAttribute("Pending") :: number?) or 0
 				local since = (pad:GetAttribute("Since") :: number?) or nowT
 				local hold = (pad:GetAttribute("Hold") :: number?) or math.huge

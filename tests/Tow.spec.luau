@@ -72,7 +72,7 @@ tests["Tow: home is near the island centre"] = function()
 end
 
 tests["Tow: every tow has its own spot"] = function()
-	assert(#cfg.Spots >= cfg.Max, "a spot for each of the Max tows")
+	assert(#cfg.Spots >= cfg.Max + 1, "a spot for each of the Max tows and a borrowed one")
 	for i, a in cfg.Spots do
 		assert(a[2] > 2, "tow " .. i .. " floats above the pet's height")
 		for j = i + 1, #cfg.Spots do

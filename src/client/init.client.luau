@@ -16,6 +16,7 @@ local order = {
 	"GuideController",
 	"PenController", -- D31: pens replace the garden
 	"TowController", -- D31 S4: tow it home
+	"SnatchController", -- D31 S5: soft stealing and the pen lock
 	"UpgradeUI",
 	"BookUI",
 	"QuestUI",

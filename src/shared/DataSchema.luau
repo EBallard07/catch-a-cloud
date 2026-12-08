@@ -116,7 +116,7 @@ export type Data = {
 	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
-	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
+	settings: { sound: number, noSnatch: boolean? }, -- D27 S3: sound 0 all on, 1 effects only, 2 off; D31 S5: true = "Let others snatch" off
 	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
 	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
 	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
@@ -327,6 +327,9 @@ local function repair(data: any)
 	local sound = data.settings.sound
 	if sound ~= 0 and sound ~= 1 and sound ~= 2 then
 		data.settings.sound = 0
+	end
+	if data.settings.noSnatch ~= true then
+		data.settings.noSnatch = nil -- D31 S5: only an opt-out is stored
 	end
 	-- tips heard are a nicety: junk entries are dropped, never fatal (D27 S4)
 	if type(data.tips) ~= "table" then
@@ -540,7 +543,11 @@ function DataSchema.validate(data: any): (boolean, string?)
 		return false, "bad_book_pages"
 	end
 	local settings = data.settings
-	if type(settings) ~= "table" or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2) then
+	if
+		type(settings) ~= "table"
+		or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2)
+		or (settings.noSnatch ~= nil and type(settings.noSnatch) ~= "boolean")
+	then
 		return false, "bad_settings"
 	end
 	if type(data.tips) ~= "table" then

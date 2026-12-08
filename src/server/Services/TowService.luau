@@ -24,12 +24,16 @@ local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local TowService = {}
 
-type State = { list: { string }, models: { [string]: Model } }
+-- a borrowed cloud (D31 S5): the borrower tows a copy of the owner's entry
+type Borrowed = { entry: any, owner: number, model: Model? }
+type State = { list: { string }, models: { [string]: Model }, borrowed: Borrowed? }
 local states: { [Player]: State } = {}
 local folder: Folder
 
 local SNAP_DISTANCE = 60 -- a portal or respawn moves the cloud with you at once
 local ROPE_COLOUR = Color3.fromRGB(255, 250, 235)
+local BORROWED_COLOUR = Color3.fromRGB(255, 140, 190)
+local borrowedHome: ((Player) -> ())? = nil
 
 local function feed(player: Player, ...: any)
 	(Remotes.get("TowFeed") :: RemoteEvent):FireClient(player, ...)
@@ -60,6 +64,10 @@ local function clearModels(s: State)
 		m:Destroy()
 	end
 	table.clear(s.models)
+	if s.borrowed and s.borrowed.model then
+		s.borrowed.model:Destroy()
+		s.borrowed.model = nil
+	end
 end
 
 local function setSpeed(player: Player, s: State)
@@ -73,7 +81,7 @@ end
 
 -- Builds the floating cloud for tow `i`: welded, unanchored, pulled to a spot
 -- behind the root, with a rope. The owner's client runs its physics.
-local function buildOne(player: Player, root: BasePart, entry: any, i: number): Model
+local function buildOne(player: Player, root: BasePart, entry: any, i: number, rope: Color3?): Model
 	local model = PenService.cloudModel(entry, TowConfig.Size)
 	model.Name = "Tow_" .. player.UserId .. "_" .. i
 	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true) :: BasePart
@@ -112,16 +120,17 @@ local function buildOne(player: Player, root: BasePart, entry: any, i: number): 
 	turn.Responsiveness = 12
 	turn.MaxTorque = math.huge
 	turn.Parent = primary
-	local rope = Instance.new("Beam")
-	rope.Attachment0 = target
-	rope.Attachment1 = hook
-	rope.Color = ColorSequence.new(ROPE_COLOUR)
-	rope.Width0, rope.Width1 = 0.12, 0.12
-	rope.FaceCamera = true
-	rope.Segments = 12
-	rope.CurveSize0 = -1.5 -- a little slack
-	rope.LightEmission = 0.3
-	rope.Parent = primary
+	local ropeColour = rope or ROPE_COLOUR
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = target
+	beam.Attachment1 = hook
+	beam.Color = ColorSequence.new(ropeColour)
+	beam.Width0, beam.Width1 = 0.12, 0.12
+	beam.FaceCamera = true
+	beam.Segments = 12
+	beam.CurveSize0 = -1.5 -- a little slack
+	beam.LightEmission = 0.3
+	beam.Parent = primary
 	model:SetAttribute("Owner", player.UserId)
 	model:SetAttribute("Tier", entry.tier or "Common")
 	-- the attachments on the root go when the model does
@@ -155,6 +164,19 @@ local function rebuild(player: Player)
 			s.models[uid] = buildOne(player, root, entry, i)
 		end
 	end
+	local b = s.borrowed
+	if b then
+		local m = buildOne(player, root, b.entry, TowConfig.Max + 1, BORROWED_COLOUR)
+		m.Name = "Borrowed_" .. player.UserId
+		m:SetAttribute("Owner", nil)
+		m:SetAttribute("BorrowedFrom", b.owner)
+		m:SetAttribute("Borrower", player.UserId)
+		local glow = Instance.new("Highlight")
+		glow.FillTransparency = 1
+		glow.OutlineColor = BORROWED_COLOUR
+		glow.Parent = m
+		b.model = m
+	end
 end
 
 -- The tow list (S5 reads it to let others snatch a towed cloud).
@@ -174,6 +196,37 @@ function TowService.drop(player: Player, uid: string): boolean
 	setSpeed(player, s)
 	feed(player, "count", #s.list)
 	return true
+end
+
+-- The borrower starts towing a snatched cloud (D31 S5): `entry` is a copy of
+-- the owner's cloud. One at a time.
+function TowService.beginBorrowed(player: Player, entry: any, owner: number)
+	local s = stateOf(player)
+	s.borrowed = { entry = entry, owner = owner, model = nil }
+	rebuild(player)
+end
+
+-- Ends the borrowed tow (it arrived, timed out, or was taken back).
+function TowService.endBorrowed(player: Player)
+	local s = states[player]
+	if s and s.borrowed then
+		if s.borrowed.model then
+			s.borrowed.model:Destroy()
+		end
+		s.borrowed = nil
+	end
+end
+
+-- Where the borrower is (SnatchService checks the owner's take back range).
+function TowService.borrowedPosition(player: Player): Vector3?
+	local s = states[player]
+	local m = s and s.borrowed and s.borrowed.model
+	return m and m.PrimaryPart and m.PrimaryPart.Position
+end
+
+-- SnatchService listens: the borrower reached home with the borrowed cloud.
+function TowService.onBorrowedHome(callback: (Player) -> ())
+	borrowedHome = callback
 end
 
 -- Called after a catch with the new cloud's uid. Starts the tow if there's
@@ -200,11 +253,25 @@ local function check(player: Player, s: State)
 		setSpeed(player, s)
 		feed(player, "count", #s.list)
 	end
-	if #s.list == 0 then
+	if #s.list == 0 and not s.borrowed then
 		return
 	end
 	local root = rootOf(player)
 	if not root then
+		return
+	end
+	local home = WorldService.getHome(player)
+	local atHome = home ~= nil and Tow.atHome(TowConfig :: any, home.center, root.Position)
+	local b = s.borrowed
+	if b and b.model and b.model.PrimaryPart then
+		if (b.model.PrimaryPart.Position - root.Position).Magnitude > SNAP_DISTANCE then
+			b.model:PivotTo(root.CFrame * offset(TowConfig.Max + 1))
+		end
+	end
+	if b and atHome and borrowedHome then
+		borrowedHome(player) -- it ends the borrowed tow
+	end
+	if #s.list == 0 then
 		return
 	end
 	-- a portal or respawn: bring the clouds along at once
@@ -214,8 +281,7 @@ local function check(player: Player, s: State)
 			m:PivotTo(root.CFrame * offset(i))
 		end
 	end
-	local home = WorldService.getHome(player)
-	if home and Tow.atHome(TowConfig :: any, home.center, root.Position) then
+	if atHome then
 		local docked, left = PenService.dock(player, s.list)
 		local slots = {}
 		for _, slot in docked do
@@ -237,7 +303,8 @@ function TowService.start()
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("HumanoidRootPart", 10)
-			if player.Parent and #stateOf(player).list > 0 then
+			local s = stateOf(player)
+			if player.Parent and (#s.list > 0 or s.borrowed) then
 				rebuild(player) -- respawn keeps the tow
 			end
 		end)
@@ -265,7 +332,7 @@ function TowService.start()
 		while true do
 			task.wait(TowConfig.CheckEvery)
 			for player, s in states do
-				if player.Parent and #s.list > 0 then
+				if player.Parent and (#s.list > 0 or s.borrowed) then
 					local ok, err = pcall(check, player, s)
 					if not ok then
 						warn("[TowService] " .. tostring(err))
