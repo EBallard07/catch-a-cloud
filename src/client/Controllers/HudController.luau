@@ -26,6 +26,9 @@ local sunValue: TextLabel
 local fluffValue: TextLabel
 local catchButton: TextButton
 local catchPulse: UIScale
+local catchHolder: Frame
+local stackRight, stackBottom = 28, 40 -- Catch's distance from the screen edges (HUD units)
+local placeDock: () -> () = function() end -- set by buildDock
 local dock: Frame
 local menuButton: TextButton
 local dockOpen = true
@@ -137,6 +140,7 @@ local function buildCatchButton()
 	local holder = Instance.new("Frame")
 	holder.Name = "CatchPulse"
 	holder.BackgroundTransparency = 1
+	catchHolder = holder
 	holder.AnchorPoint = Vector2.new(1, 1)
 	holder.Position = UDim2.new(1, -28, 1, -40)
 	holder.Size = UDim2.fromOffset(150, 150) -- big thumb target for young players (D21)
@@ -259,6 +263,84 @@ local function buildHint()
 	pad.Parent = hint
 end
 
+-- The right-hand stack: Catch at the bottom, the Menu button above it, the
+-- dock above that. `right` and `bottom` are Catch's distance from the screen
+-- edges, in HUD units (before the HUD's UIScale).
+local function placeRightStack(right: number, bottom: number)
+	stackRight, stackBottom = right, bottom
+	catchHolder.Position = UDim2.new(1, -right, 1, -bottom)
+	menuButton.Position = UDim2.new(1, -right, 1, -(bottom + 166))
+	placeDock()
+	-- the hint sits bottom centre; on narrow screens (portrait phones) that
+	-- covers Catch, so it moves up above the Catch and Menu buttons
+	local hud = gui:FindFirstChildOfClass("UIScale")
+	local s = if hud and hud.Scale > 0 then hud.Scale else 1
+	local width = gui.AbsoluteSize.X / s
+	local hintRight = width / 2 + hint.Size.X.Offset / 2
+	local catchLeft = width - right - catchHolder.Size.X.Offset
+	if hintRight > catchLeft - 8 then
+		hint.Position = UDim2.new(0.5, 0, 1, -(bottom + 166 + menuButton.Size.Y.Offset + 10))
+	else
+		hint.Position = UDim2.new(0.5, 0, 1, -22)
+	end
+end
+
+-- D28 phone pass: on touch screens Roblox puts its jump button at the bottom
+-- right, right where Catch was, so a child could jump instead of catching.
+-- The stack moves just left of the jump button, bottoms lined up. Reads the
+-- jump button's real place, so it fits every phone and tablet.
+local function avoidJumpButton()
+	local right, bottom = 28, 40
+	local touch = player.PlayerGui:FindFirstChild("TouchGui")
+	local jump = touch and touch:FindFirstChild("JumpButton", true)
+	if
+		touch
+		and touch:IsA("ScreenGui")
+		and touch.Enabled
+		and jump
+		and jump:IsA("GuiObject")
+		and jump.Visible
+	then
+		local hud = gui:FindFirstChildOfClass("UIScale")
+		local s = if hud and hud.Scale > 0 then hud.Scale else 1
+		local size = touch.AbsoluteSize
+		local fromRight = size.X - jump.AbsolutePosition.X -- the jump button's left edge, from the right
+		local fromBottom = size.Y - (jump.AbsolutePosition.Y + jump.AbsoluteSize.Y)
+		right = fromRight / s + 12
+		bottom = math.max(16, fromBottom / s)
+	end
+	placeRightStack(right, bottom)
+end
+
+local function watchJumpButton()
+	local watched: { [Instance]: boolean } = {}
+	local function watch(inst: Instance)
+		if watched[inst] then
+			return
+		end
+		if inst.Name == "JumpButton" and inst:IsA("GuiObject") then
+			watched[inst] = true
+			inst:GetPropertyChangedSignal("AbsolutePosition"):Connect(avoidJumpButton)
+			inst:GetPropertyChangedSignal("Visible"):Connect(avoidJumpButton)
+		elseif inst.Name == "TouchGui" and inst:IsA("ScreenGui") then
+			watched[inst] = true
+			inst:GetPropertyChangedSignal("Enabled"):Connect(avoidJumpButton)
+		else
+			return
+		end
+		task.defer(avoidJumpButton)
+	end
+	local playerGui = player:WaitForChild("PlayerGui")
+	for _, d in playerGui:GetDescendants() do
+		watch(d)
+	end
+	playerGui.DescendantAdded:Connect(watch)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		task.defer(avoidJumpButton)
+	end)
+	task.defer(avoidJumpButton) -- also places the stack on screens with no touch controls
+end
+
 local function buildDock()
 	menuButton = Instance.new("TextButton")
 	menuButton.Name = "MenuButton"
@@ -281,6 +363,7 @@ local function buildDock()
 	dock.Size = UDim2.fromOffset(176, 0)
 	dock.AutomaticSize = Enum.AutomaticSize.Y
 	dock.BackgroundTransparency = 1
+	dock.ZIndex = 5 -- an open menu sits above the quest panel on small phones
 	dock.Parent = gui
 	-- D28: a grid that fills the right column top to bottom, then starts a
 	-- second column to its left when the screen is too short for one
@@ -297,26 +380,53 @@ local function buildDock()
 	-- buttons shrink a little first, then wrap into the second column
 	local fit = Instance.new("UIScale")
 	fit.Parent = dock
-	local function refit()
+	local function hudScale(): number
 		local hud = gui:FindFirstChildOfClass("UIScale")
-		local hudScale = if hud then hud.Scale else 1
-		local screen = workspace.CurrentCamera.ViewportSize.Y - 60 -- top bar and inset
-		local room = screen / hudScale - 284 - 16
+		return if hud and hud.Scale > 0 then hud.Scale else 1
+	end
+	local function buttonCount(): number
 		local n = 0
 		for _, child in dock:GetChildren() do
 			if child:IsA("GuiButton") and child.Visible then
 				n += 1
 			end
 		end
+		return n
+	end
+	-- HUD units of height between the dock's bottom and the top of the screen
+	local function roomAbove(dockBottom: number, top: number): number
+		local screen = workspace.CurrentCamera.ViewportSize.Y - 60 -- top bar and inset
+		return screen / hudScale() - dockBottom - top
+	end
+	local function refit()
+		local room = roomAbove(-dock.Position.Y.Offset, if dock:GetAttribute("Side") then 110 else 16)
+		local n = buttonCount()
 		local need = n * 52 + math.max(0, n - 1) * 12
 		fit.Scale = if need > 0 then math.clamp(room / need, 0.8, 1) else 1
 		layout.FillDirectionMaxCells = math.max(1, math.floor((room / fit.Scale + 12) / 64))
 	end
+	-- Above the Menu button when 3 or more rows fit there (most screens);
+	-- on short phones beside Catch instead, from the bottom up, below the
+	-- Sunbeam counters (D28 phone pass: one row a column ran off the screen).
+	placeDock = function()
+		local aboveBottom = stackBottom + 244
+		local rows = math.floor((roomAbove(aboveBottom, 16) + 12) / 64)
+		local side = rows < 3
+		dock:SetAttribute("Side", side)
+		if side then
+			dock.Position = UDim2.new(1, -(stackRight + 150 + 12), 1, -stackBottom)
+		else
+			dock.Position = UDim2.new(1, -stackRight, 1, -aboveBottom)
+		end
+		refit()
+	end
 	dock.ChildAdded:Connect(function()
 		task.defer(refit)
 	end)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refit)
-	task.defer(refit)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		task.defer(placeDock)
+	end)
+	task.defer(placeDock)
 end
 
 function HudController.init()
@@ -345,6 +455,7 @@ function HudController.init()
 	end
 	updateScale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	watchJumpButton()
 	-- the menu starts open on big screens and folded on phones; the viewport
 	-- size is only real after the first frame
 	setDock(true)
