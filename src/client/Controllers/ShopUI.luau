@@ -192,13 +192,17 @@ local function buildPage(kind: string, parent: Instance)
 			pic.Size = UDim2.fromScale(1, 1)
 			pic.ScaleType = Enum.ScaleType.Fit
 			pic.Image = item.image
+			pic.Visible = false
 			pic.Parent = icon
-			-- IsLoaded fires no change signal, so wait for the fetch instead
+			-- the fetch status decides, as for stickers: IsLoaded can stay false
+			-- until the row is on screen, and fires no change signal
 			task.spawn(function()
-				pcall(ContentProvider.PreloadAsync, ContentProvider, { pic })
-				if pic.IsLoaded then
-					icon.TextTransparency = 1
-				end
+				pcall(ContentProvider.PreloadAsync, ContentProvider, { pic }, function(_, status)
+					if status == Enum.AssetFetchStatus.Success then
+						pic.Visible = true
+						icon.TextTransparency = 1
+					end
+				end)
 			end)
 		end
 		local name = Instance.new("TextLabel")
