@@ -1,39 +1,48 @@
 --!strict
--- Developer tools (D28a, PLAN.md section 23): who counts as a developer, and
--- what "max money" and "unlock everything" do to a save. Pure Luau so every
--- rule is tested; DevService checks access on every call and runs these
--- inside one save update. Nothing here is a secret: the allow list itself
--- lives in ServerStorage.
+-- Developer tools (D28a, PLAN.md section 23): who may use them, and what
+-- "max money" and "unlock everything" do to a save. Pure Luau so every rule
+-- is tested; DevService checks access on every call and runs these inside one
+-- save update.
+--
+-- Access (Master, 2026-12-07): only players who type the secret developer
+-- code in the Codes box. The code lives only in the place, in the
+-- ModuleScript ServerStorage/DevCode returning { code = "...", version = 1 }
+-- (see tools/DevCode.example.luau), never in this public repo. A save keeps
+-- the version it unlocked; raising the version in the place takes access away
+-- from everyone, and removing DevCode turns the tools off.
+
+local Codes = if script then require(script.Parent.Codes) else require("./Codes")
 
 local DevTools = {}
 
-export type Access = {
-	isStudio: boolean,
-	userId: number,
-	creatorType: string, -- "User" or "Group"
-	creatorId: number,
-	groupRank: number?, -- the player's rank in the owning group (Group places only)
-	allowList: { number }?,
-}
+export type DevCode = { code: string, version: number }
 
--- True for the place's own creator (or the owning group's owner, rank 255),
--- for anyone on the allow list, and for whoever is testing in Studio.
-function DevTools.isDeveloper(a: Access): boolean
-	if a.isStudio then
-		return true
+local MIN_LENGTH = 8 -- a short code could be guessed
+
+-- Reads the place's DevCode module. Nil when it is missing or broken.
+function DevTools.devCode(raw: any): DevCode?
+	if type(raw) ~= "table" then
+		return nil
 	end
-	if a.creatorType == "User" and a.creatorId ~= 0 and a.userId == a.creatorId then
-		return true
+	local key = Codes.normalize(raw.code)
+	local version = raw.version
+	if not key or #key < MIN_LENGTH then
+		return nil
 	end
-	if a.creatorType == "Group" and (a.groupRank or 0) >= 255 then
-		return true
+	if type(version) ~= "number" or version < 1 or version ~= math.floor(version) then
+		return nil
 	end
-	for _, id in a.allowList or {} do
-		if id == a.userId then
-			return true
-		end
-	end
-	return false
+	return { code = key, version = version }
+end
+
+-- Is `typed` the developer code? Same spelling rules as other codes.
+function DevTools.isDevCode(cfg: DevCode?, typed: any): boolean
+	return cfg ~= nil and Codes.normalize(typed) == cfg.code
+end
+
+-- Did this save unlock the tools with the current code?
+function DevTools.hasAccess(data: any, cfg: DevCode?): boolean
+	return cfg ~= nil and data.devAccess == cfg.version
 end
 
 -- Sunbeams and fluff to the ceiling.

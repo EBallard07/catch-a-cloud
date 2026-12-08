@@ -246,7 +246,7 @@ end
 -- Repairs a saved island: a bad level becomes 1, unknown items and slots above
 -- the level's count are dropped, counts are clamped, and a slot never holds
 -- more of an item than the player owns. Never a reason to reject a save.
-function Island.clean(raw: any, cfg: Config, decor: Decor): State
+function Island.clean(raw: any, cfg: Config, decor: Decor, room: number?): State
 	local island = Island.template()
 	if type(raw) ~= "table" then
 		return island
@@ -256,7 +256,7 @@ function Island.clean(raw: any, cfg: Config, decor: Decor): State
 	if type(raw.items) == "table" then
 		for id, n in raw.items do
 			if type(id) == "string" and decor.Items[id] then
-				local c = count(n, decor.MaxOwned)
+				local c = count(n, decor.MaxOwned + (room or 0)) -- room: refunded trades
 				if c > 0 then
 					island.items[id] = c
 				end

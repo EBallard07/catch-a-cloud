@@ -1,15 +1,15 @@
 --!strict
 -- Developer commands (D28a, PLAN.md section 23) for the lead developer: max
 -- Sunbeams and fluff, teleport to any world, unlock everything, set the island
--- level, start a storm. Only developers (DevTools.isDeveloper: the place's
--- creator, the owning group's owner, an allow list in ServerStorage/DevList,
--- or whoever is testing in Studio) may use them. Access is worked out here on
--- the server when the player joins and checked again on every call; anyone
--- else is refused without a hint. Every use is printed and logged.
+-- level, start a storm. Only players whose save unlocked them with the
+-- secret developer code (typed in the Codes box; the code lives only in the
+-- place's ServerStorage/DevCode, see DevTools.luau) may use them. Access is
+-- worked out on the server when a save loads or the code is typed, and checked
+-- again on every call; anyone else is refused without a hint. Every use is
+-- printed and logged.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -41,33 +41,52 @@ local limiter = RateLimiter.new(2, 4)
 
 type Result = { ok: boolean, reason: string?, message: string? }
 
--- The optional allow list: a ModuleScript ServerStorage/DevList returning user ids.
-local function allowList(): { number }
-	local module = ServerStorage:FindFirstChild("DevList")
-	if module and module:IsA("ModuleScript") then
-		local ok, list = pcall(require, module)
-		if ok and type(list) == "table" then
-			return list :: { number }
-		end
+local warned = false
+
+-- The place's secret code, or nil (then nobody has the tools).
+local function devCode(): DevTools.DevCode?
+	local module = ServerStorage:FindFirstChild("DevCode")
+	if not (module and module:IsA("ModuleScript")) then
+		return nil
 	end
-	return {}
+	local ok, raw = pcall(require, module)
+	local cfg = if ok then DevTools.devCode(raw) else nil
+	if not cfg and not warned then
+		warned = true
+		warn(
+			"[DevService] ServerStorage/DevCode is broken: it needs a code of 8 or more letters and a version"
+		)
+	end
+	return cfg
 end
 
-local function checkAccess(player: Player): boolean
-	local creatorType = if game.CreatorType == Enum.CreatorType.Group then "Group" else "User"
-	local rank = nil
-	if creatorType == "Group" then
-		local ok, r = pcall(player.GetRankInGroup, player, game.CreatorId)
-		rank = if ok then r else 0
+-- Works out access from the save and tells the client whether to show the panel.
+local function refresh(player: Player)
+	local data = DataService.read(player)
+	local isDev = data ~= nil and DevTools.hasAccess(data, devCode())
+	developers[player] = isDev
+	-- the client only uses this to show the Dev panel; the server never trusts it
+	player:SetAttribute("IsDeveloper", isDev)
+end
+
+-- Called by CodeService for every typed code before the normal code list.
+-- Returns true when `typed` is the developer code (and saves the unlock).
+function DevService.tryCode(player: Player, typed: any): boolean
+	local cfg = devCode()
+	if not (cfg and DevTools.isDevCode(cfg, typed)) then
+		return false
 	end
-	return DevTools.isDeveloper({
-		isStudio = RunService:IsStudio(),
-		userId = player.UserId,
-		creatorType = creatorType,
-		creatorId = game.CreatorId,
-		groupRank = rank,
-		allowList = allowList(),
-	})
+	local version = cfg.version
+	local ok = DataService.update(player, function(data)
+		data.devAccess = version
+	end)
+	if not ok then
+		return false
+	end
+	refresh(player)
+	print(string.format("[Dev] %s (%d) unlocked developer tools with the code", player.Name, player.UserId))
+	Telemetry.event(player, "Dev_unlock_code")
+	return true
 end
 
 function DevService.isDeveloper(player: Player): boolean
@@ -176,15 +195,13 @@ end
 function DevService.start()
 	local remote = Remotes.get("DevCommand") :: RemoteFunction
 	remote.OnServerInvoke = onCommand
-	local function added(player: Player)
-		local isDev = checkAccess(player)
-		developers[player] = isDev
-		-- the client only uses this to show the Dev panel; the server never trusts it
-		player:SetAttribute("IsDeveloper", isDev)
-	end
-	Players.PlayerAdded:Connect(added)
+	DataService.onLoaded(function(player)
+		refresh(player)
+	end)
 	for _, player in Players:GetPlayers() do
-		task.spawn(added, player)
+		if DataService.isLoaded(player) then
+			task.spawn(refresh, player)
+		end
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		developers[player] = nil

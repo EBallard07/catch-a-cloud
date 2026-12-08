@@ -2,6 +2,7 @@
 local Island = require("../src/shared/Island")
 local IslandConfig = require("../src/shared/Config/IslandConfig")
 local DecorConfig = require("../src/shared/Config/DecorConfig")
+local Transfer = require("../src/shared/Transfer")
 local DataSchema = require("../src/shared/DataSchema")
 local Intro = require("../src/shared/Intro")
 local DecorShapes = require("../src/shared/DecorShapes")
@@ -116,7 +117,9 @@ tests["Island save: new saves start at level 1; broken islands are repaired, nev
 	local b, err = DataSchema.load(broken)
 	assert(b, "rejected: " .. tostring(err))
 	assert(b.island.level == 10 and b.island.hearts == 0)
-	assert(b.island.items.Junk == nil and b.island.items.Fountain == DecorConfig.MaxOwned)
+	assert(
+		b.island.items.Junk == nil and b.island.items.Fountain == DecorConfig.MaxOwned + Transfer.REFUND_ROOM
+	)
 	local lamps = Island.placedCount(b.island, "Lamp")
 	assert(lamps == 2, "more lamps placed than owned: " .. lamps)
 	assert(b.island.decor["50"] == nil and b.island.decor.x == nil, "bad slots kept")

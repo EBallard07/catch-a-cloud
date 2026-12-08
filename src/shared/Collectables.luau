@@ -96,7 +96,7 @@ function Collectables.grant(
 		return given
 	end
 	local have = data.shop.owned[item.id] or 0
-	local after = math.min(cfg.MaxOwned, have + count)
+	local after = math.max(have, math.min(cfg.MaxOwned, have + count))
 	data.shop.owned[item.id] = after
 	return after - have
 end
@@ -185,9 +185,10 @@ function Collectables.recordReceipt(data: any, purchaseId: string): boolean
 	return true
 end
 
--- Repairs a save's shop: known items only, whole counts 1..MaxOwned, worn
+-- Repairs a save's shop: known items only, whole counts 1..MaxOwned (plus
+-- `room`, for refunded trades), worn
 -- items owned and in their own slot, receipts as strings (newest 50).
-function Collectables.clean(raw: any, cfg: any): Shop
+function Collectables.clean(raw: any, cfg: any, room: number?): Shop
 	local out = Collectables.template()
 	if type(raw) ~= "table" then
 		return out
@@ -196,7 +197,7 @@ function Collectables.clean(raw: any, cfg: any): Shop
 		for id, n in raw.owned do
 			local item = cfg.Items[id]
 			if item and item.kind ~= "Pet" and type(n) == "number" and n >= 1 then
-				out.owned[id] = math.min(cfg.MaxOwned, math.floor(n))
+				out.owned[id] = math.min(cfg.MaxOwned + (room or 0), math.floor(n))
 			end
 		end
 	end

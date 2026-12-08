@@ -139,7 +139,11 @@ function CodesUI.start()
 		redeem.Text = "..."
 		local remote = Remotes.get("RedeemCode") :: RemoteFunction
 		local ok, answer = pcall(remote.InvokeServer, remote, box.Text)
-		if ok and type(answer) == "table" and answer.ok then
+		if ok and type(answer) == "table" and answer.ok and answer.dev then
+			result.Text = "Developer tools unlocked! Look for the Dev button."
+			HudController.showFeedback("Developer tools unlocked", C.Mint)
+			box.Text = ""
+		elseif ok and type(answer) == "table" and answer.ok then
 			local got = describe(answer.reward)
 			result.Text = "You got " .. got .. "!"
 			HudController.showFeedback("Code redeemed: " .. got, C.Mint)

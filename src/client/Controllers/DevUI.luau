@@ -1,6 +1,6 @@
 --!strict
--- The Dev panel (D28a): developer tools for the lead developer. Shown only
--- when the server sets the player's IsDeveloper attribute; every button calls
+-- The Dev panel (D28a): developer tools. Shown only when the server sets the
+-- player's IsDeveloper attribute (after the secret developer code was typed); every button calls
 -- DevCommand, which the server checks again, so showing the panel grants
 -- nothing by itself. Plain on purpose: Codex designs the game's UI look.
 

@@ -113,6 +113,7 @@ export type Data = {
 	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
 	social: Social.State, -- D27 S6 today's waters and Hearts given to other islands
 	codes: { [string]: boolean }, -- D28b limited-time codes already redeemed (normalized)
+	devAccess: number, -- D28a the developer code version this save unlocked; 0 = none
 	shop: Collectables.Shop, -- D28c owned and worn collectables, granted Robux receipts
 	outbox: { [string]: Transfer.Entry }, -- D28d gifts and trades on their way out (see Transfer.luau)
 	received: { string }, -- D28d transfer ids already received, newest 200
@@ -167,6 +168,7 @@ function DataSchema.template(): Data
 		island = Island.template(),
 		social = Social.template(),
 		codes = {},
+		devAccess = 0,
 		shop = Collectables.template(),
 		outbox = {},
 		received = {},
@@ -304,10 +306,12 @@ local function repair(data: any)
 			end
 		end
 	end
-	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any) -- D27 S5
+	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any, Transfer.REFUND_ROOM) -- D27 S5
 	data.social = Social.clean(data.social) -- D27 S6
 	data.codes = Codes.clean(data.codes) -- D28b
-	data.shop = Collectables.clean(data.shop, CollectableConfig) -- D28c
+	local dev = data.devAccess
+	data.devAccess = if type(dev) == "number" and dev >= 0 and dev == math.floor(dev) then dev else 0 -- D28a
+	data.shop = Collectables.clean(data.shop, CollectableConfig, Transfer.REFUND_ROOM) -- D28c
 	-- D28d: a broken outbox entry gives its items back, never drops them
 	local outbox, orphans = Transfer.cleanOutbox(data.outbox, DataSchema.transferConfig())
 	data.outbox = outbox
@@ -319,7 +323,8 @@ local function repair(data: any)
 			DataSchema.transferConfig(),
 			DataSchema.addCloud,
 			os.time(),
-			DataConfig.CollectionCap
+			DataConfig.CollectionCap,
+			true
 		)
 	end
 	data.questsDone = cleanCount(data.questsDone)
@@ -489,6 +494,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.codes) ~= "table" then
 		return false, "bad_codes"
+	end
+	if not isCount(data.devAccess) then
+		return false, "bad_dev"
 	end
 	if
 		type(data.shop) ~= "table"

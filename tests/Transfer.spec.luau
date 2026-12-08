@@ -236,4 +236,38 @@ tests["Transfer: a bundle that would pass a cap is refused before anything moves
 	assert(not ok and why == "items_full")
 end
 
+tests["Refund: an aborted trade gives everything back even if the space was filled"] = function()
+	local d = save()
+	d.shop.owned.CloudHat = 99
+	d.island.items.Lamp = 99
+	local e = Transfer.take(
+		d,
+		{ clouds = { uidOf(d, "Rainy", nil) }, decor = { Lamp = 5 }, items = { CloudHat = 3 } },
+		"t9",
+		2,
+		"trade",
+		NOW
+	)
+	assert(e and d.shop.owned.CloudHat == 96 and d.island.items.Lamp == 94)
+	-- the sender fills the freed space before the trade aborts
+	d.shop.owned.CloudHat = 99
+	d.island.items.Lamp = 99
+	while DataSchema.addCloud(d, "Sunny", NOW, CAP, nil) do
+	end
+	local clouds = DataSchema.cloudCount(d)
+	assert(Transfer.refund(d, "t9", cfg, DataSchema.addCloud, NOW, CAP))
+	assert(d.shop.owned.CloudHat == 102, "refunded items were trimmed at the cap")
+	assert(d.island.items.Lamp == 104, "refunded decor was trimmed at the cap")
+	assert(DataSchema.cloudCount(d) == clouds + 1, "the refunded cloud was lost")
+	-- the next load keeps the counts over the cap
+	local loaded = assert(DataSchema.load(d))
+	assert(
+		loaded.shop.owned.CloudHat == 102 and loaded.island.items.Lamp == 104,
+		"a reload trimmed the refund"
+	)
+	-- and getting more never takes any away
+	assert(Transfer.capAdd(102, 1, 99) == 102, "capAdd took items away")
+	assert(Transfer.capAdd(50, 70, 99) == 99)
+end
+
 return tests

@@ -7,32 +7,34 @@ local CloudTypes = require("../src/shared/Config/CloudTypes")
 
 local tests = {}
 
-local function access(over: { [string]: any }): any
-	local a =
-		{ isStudio = false, userId = 5, creatorType = "User", creatorId = 7, groupRank = nil, allowList = {} }
-	for k, v in over do
-		a[k] = v
-	end
-	return a
-end
-
-tests["Dev access: only the creator, the group owner, the allow list or Studio"] = function()
-	assert(not DevTools.isDeveloper(access({})), "a random player got dev tools")
-	assert(DevTools.isDeveloper(access({ userId = 7 })), "the creator was refused")
-	assert(DevTools.isDeveloper(access({ isStudio = true })), "Studio testing was refused")
-	assert(DevTools.isDeveloper(access({ allowList = { 3, 5 } })), "the allow list was ignored")
+tests["Dev access: only the secret code from the place unlocks the tools"] = function()
+	assert(DevTools.devCode(nil) == nil, "no DevCode module gave access")
+	assert(DevTools.devCode({ code = "short", version = 1 }) == nil, "a short code was accepted")
+	assert(DevTools.devCode({ code = "LongEnoughCode", version = 0 }) == nil, "version 0 was accepted")
 	assert(
-		not DevTools.isDeveloper(access({ creatorType = "Group", groupRank = 254 })),
-		"a group admin got owner tools"
+		DevTools.devCode({ code = "LongEnoughCode", version = 1.5 }) == nil,
+		"a broken version was accepted"
 	)
+	local cfg = DevTools.devCode({ code = "Sky Secret 42", version = 2 })
+	assert(cfg and cfg.code == "SKYSECRET42" and cfg.version == 2, "a good code was refused")
+	assert(DevTools.isDevCode(cfg, "skysecret42"), "the code is not case-insensitive like other codes")
+	assert(DevTools.isDevCode(cfg, " Sky-Secret 42 "), "spaces and dashes broke the code")
+	assert(not DevTools.isDevCode(cfg, "SKYSECRET4"), "a near miss unlocked the tools")
+	assert(not DevTools.isDevCode(cfg, 42), "a number unlocked the tools")
+	assert(not DevTools.isDevCode(nil, "SKYSECRET42"), "no code in the place still unlocked")
+	local data = DataSchema.template()
+	assert(data.devAccess == 0, "a new save starts with the tools")
+	assert(not DevTools.hasAccess(data, cfg), "a new save has the tools")
+	data.devAccess = 2
+	assert(DevTools.hasAccess(data, cfg), "an unlocked save lost the tools")
 	assert(
-		DevTools.isDeveloper(access({ creatorType = "Group", groupRank = 255 })),
-		"the group owner was refused"
+		not DevTools.hasAccess(data, DevTools.devCode({ code = "Sky Secret 42", version = 3 })),
+		"raising the version did not take access away"
 	)
-	assert(
-		not DevTools.isDeveloper(access({ creatorId = 0, userId = 0 })),
-		"an unsaved place gave everyone tools"
-	)
+	assert(not DevTools.hasAccess(data, nil), "removing DevCode did not turn the tools off")
+	data.devAccess = -1
+	local fixed = assert(DataSchema.load(data))
+	assert(fixed.devAccess == 0, "a broken devAccess was kept")
 end
 
 tests["Dev tools: max money and unlock everything leave a valid save"] = function()

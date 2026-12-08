@@ -36,6 +36,9 @@ Transfer.MAX_EACH = 10 -- of one decor or collectable, per side
 Transfer.MAX_OUTBOX = 20
 Transfer.MAX_RECEIVED = 200
 Transfer.ROOM = 40 -- receiving may go this far past the collection cap, so nothing is lost
+-- A refund gives everything back even past a cap (the sender may have filled
+-- the freed space meanwhile); saves keep up to this much past an item cap.
+Transfer.REFUND_ROOM = Transfer.MAX_OUTBOX * Transfer.MAX_EACH
 
 function Transfer.emptyOffer(): Offer
 	return { clouds = {}, decor = {}, items = {} }
@@ -250,24 +253,34 @@ function Transfer.take(data: any, offer: Offer, id: string, to: number, kind: st
 	return entry
 end
 
+-- Adds `n` to `have` up to `max`, never taking away what is already over it.
+function Transfer.capAdd(have: number, n: number, max: number): number
+	return math.max(have, math.min(max, have + n))
+end
+
 -- Adds a bundle's contents to `data` (receiving, or getting items back).
--- Counts stop at their caps; clouds may go Transfer.ROOM past `cap`.
+-- Receiving: counts stop at their caps (Transfer.fits checked first) and
+-- clouds may go Transfer.ROOM past `cap`. A refund (`refund` true) is never
+-- trimmed: it gives back what the player owned before.
 function Transfer.add(
 	data: any,
 	b: Bundle,
 	cfg: Config,
 	addCloud: (any, string, number, number, string?) -> string?,
 	now: number,
-	cap: number
+	cap: number,
+	refund: boolean?
 )
+	local cloudCap = if refund then math.huge else cap + Transfer.ROOM
+	local room = if refund then Transfer.REFUND_ROOM else 0
 	for _, c in b.clouds do
-		addCloud(data, c.type, now, cap + Transfer.ROOM, c.variant)
+		addCloud(data, c.type, now, cloudCap, c.variant)
 	end
 	for id, n in b.decor do
-		data.island.items[id] = math.min(cfg.decorMax, (data.island.items[id] or 0) + n)
+		data.island.items[id] = Transfer.capAdd(data.island.items[id] or 0, n, cfg.decorMax + room)
 	end
 	for id, n in b.items do
-		data.shop.owned[id] = math.min(cfg.itemMax, (data.shop.owned[id] or 0) + n)
+		data.shop.owned[id] = Transfer.capAdd(data.shop.owned[id] or 0, n, cfg.itemMax + room)
 	end
 end
 
@@ -299,7 +312,7 @@ function Transfer.refund(data: any, id: string, cfg: Config, addCloud: any, now:
 		return false
 	end
 	data.outbox[id] = nil
-	Transfer.add(data, entry.bundle, cfg, addCloud, now, cap)
+	Transfer.add(data, entry.bundle, cfg, addCloud, now, cap, true)
 	return true
 end
 

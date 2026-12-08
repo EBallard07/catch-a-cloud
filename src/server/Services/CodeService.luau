@@ -3,7 +3,8 @@
 -- Codes box; the server looks it up in ServerStorage/CodeList (a ModuleScript
 -- only the place holds, never the public repo; see tools/CodeList.example.luau),
 -- checks it with Codes.luau and pays the reward in one save update. Five tries
--- a minute per player, so codes can't be guessed by brute force.
+-- a minute per player, so codes can't be guessed by brute force. The secret
+-- developer code goes through the same box and limit (DevService.tryCode).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,7 @@ local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local DevService = require(script.Parent:WaitForChild("DevService"))
 local IslandService = require(script.Parent:WaitForChild("IslandService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -30,7 +32,7 @@ local CodeService = {}
 local limiter = RateLimiter.new(5 / 60, 5)
 local warned = false
 
-type Result = { ok: boolean, reason: string?, reward: Codes.Reward? }
+type Result = { ok: boolean, reason: string?, reward: Codes.Reward?, dev: boolean? }
 
 local function codeList(): { Codes.Code }
 	local module = ServerStorage:FindFirstChild("CodeList")
@@ -71,6 +73,10 @@ local function onRedeem(player: Player, typed: any): Result
 	local data = DataService.read(player)
 	if not data then
 		return { ok = false, reason = "not_ready" }
+	end
+	-- the secret developer code is checked first; a wrong guess looks like any unknown code
+	if DevService.tryCode(player, typed) then
+		return { ok = true, dev = true }
 	end
 	local list = codeList()
 	local now = os.time()

@@ -104,7 +104,8 @@ function Codes.redeem(
 	end
 	for id, count in r.decor or {} do
 		if decorItems[id] and count > 0 then
-			data.island.items[id] = math.min(decorMax, (data.island.items[id] or 0) + math.floor(count))
+			local have = data.island.items[id] or 0
+			data.island.items[id] = math.max(have, math.min(decorMax, have + math.floor(count)))
 		end
 	end
 	if grantItem then
