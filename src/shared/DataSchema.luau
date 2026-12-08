@@ -7,6 +7,8 @@
 -- missing fields, repairs small numeric problems, validates the result, and
 -- only then hands it back. Any failure returns nil and a reason instead.
 
+local Intro = if script then require(script.Parent.Intro) else require("./Intro")
+
 local DataSchema = {}
 
 DataSchema.VERSION = 1
@@ -92,6 +94,7 @@ export type Data = {
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
 	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
 	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
+	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
 }
 
 export type Migration = (data: any) -> any
@@ -139,6 +142,7 @@ function DataSchema.template(): Data
 		critters = {},
 		settings = { sound = 0 },
 		tips = {},
+		intro = { step = 1, progress = 0 },
 	}
 end
 
@@ -259,6 +263,20 @@ local function repair(data: any)
 		end
 	end
 	data.tips = keptTips
+	-- the guided opening (D27 S4b): a broken value ends it, and a player who
+	-- already has catches before it started (an older save) skips it
+	data.intro = Intro.clean(data.intro)
+	if data.intro.step == 1 and data.intro.progress == 0 and type(data.stats) == "table" then
+		local catches = data.stats.catches
+		if type(catches) == "table" then
+			for _, n in catches do
+				if type(n) == "number" and n > 0 then
+					data.intro = { step = #Intro.STEPS + 1, progress = 0 }
+					break
+				end
+			end
+		end
+	end
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -398,6 +416,10 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.tips) ~= "table" then
 		return false, "bad_tips"
+	end
+	local intro = data.intro
+	if type(intro) ~= "table" or not isCount(intro.step) or not isCount(intro.progress) or intro.step < 1 then
+		return false, "bad_intro"
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
@@ -576,6 +598,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		critters = deepCopy(data.critters),
 		settings = deepCopy(data.settings),
 		tips = deepCopy(data.tips),
+		intro = deepCopy(data.intro),
 	}
 end
 

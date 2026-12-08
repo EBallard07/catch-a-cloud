@@ -161,8 +161,16 @@ function Garden.assign(data: any, index: any, assign: any, plants: Plants): (boo
 end
 
 -- Harvests a grown plant. Returns the Sunbeams paid, or nil and a reason. The
--- cloud stays on the plot for the next seed.
-function Garden.harvest(data: any, index: any, plants: Plants, maxBalance: number): (number?, string?)
+-- cloud stays on the plot for the next seed. A Giant plant (D27 S4b, rolled by
+-- the server) pays `giantMultiplier` times the reward.
+function Garden.harvest(
+	data: any,
+	index: any,
+	plants: Plants,
+	maxBalance: number,
+	giant: boolean?,
+	giantMultiplier: number?
+): (number?, string?)
 	local plot = plotAt(data, index)
 	if not plot or not plot.seed then
 		return nil, "no_seed"
@@ -174,7 +182,8 @@ function Garden.harvest(data: any, index: any, plants: Plants, maxBalance: numbe
 	if plot.growth < 1 then
 		return nil, "not_ready"
 	end
-	local balance = Economy.addToBalance(data.currency, plant.reward, maxBalance)
+	local reward = if giant then plant.reward * (giantMultiplier or 3) else plant.reward
+	local balance = Economy.addToBalance(data.currency, reward, maxBalance)
 	if balance == nil then
 		return nil, "bad_balance"
 	end
@@ -182,13 +191,57 @@ function Garden.harvest(data: any, index: any, plants: Plants, maxBalance: numbe
 	data.stats.harvests += 1
 	plot.seed = nil
 	plot.growth = 0
-	return plant.reward, nil
+	return reward, nil
+end
+
+-- Growth from playing (D27 S4b): every catch gives each planted, unripe plot
+-- `amount` growth, or `matchAmount` when the caught cloud brings the plant's
+-- weather. No cloud needs to sit on the plot. Returns the plot numbers that grew.
+function Garden.boost(
+	data: any,
+	weather: string?,
+	plants: Plants,
+	amount: number,
+	matchAmount: number
+): { number }
+	local grew = {}
+	for i, plot in data.plots do
+		local plant = plot.seed and plants[plot.seed]
+		if plant and plot.unlocked and plot.growth < 1 then
+			local add = if weather ~= nil and plant.weather == weather then matchAmount else amount
+			plot.growth = math.min(1, plot.growth + add)
+			table.insert(grew, i)
+		end
+	end
+	return grew
+end
+
+-- Watering a growing plant by tapping it (D27 S4b). The once-every-few-seconds
+-- limit per plant lives in GardenService. Returns true if the plant grew.
+function Garden.water(data: any, index: any, plants: Plants, amount: number): (boolean, string?)
+	local plot = plotAt(data, index)
+	if not plot or not plot.seed or not plants[plot.seed] then
+		return false, "no_seed"
+	end
+	if plot.growth >= 1 then
+		return false, "ready"
+	end
+	plot.growth = math.min(1, plot.growth + amount)
+	return true, nil
 end
 
 -- Grows every plot that has a seed and a cloud of the matching weather.
 -- `speed` multiplies growth (1 = normal; growth upgrades raise it). Returns
--- true if any plot changed.
-function Garden.grow(data: any, seconds: number, plants: Plants, speed: number): boolean
+-- true if any plot changed. Before a save's first harvest a starter plant grows
+-- in `firstSeconds` with no cloud needed (D27 S4b), so the first harvest lands
+-- inside the first two minutes.
+function Garden.grow(
+	data: any,
+	seconds: number,
+	plants: Plants,
+	speed: number,
+	firstSeconds: number?
+): boolean
 	if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
 		return false
 	end
@@ -196,7 +249,11 @@ function Garden.grow(data: any, seconds: number, plants: Plants, speed: number):
 	for _, plot in data.plots do
 		local plant = plot.seed and plants[plot.seed]
 		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
-		if plant and brings(cloud, plant.weather) and plot.growth < 1 then
+		local first = firstSeconds ~= nil and plant and plant.starter and data.stats.harvests == 0
+		if plant and plot.growth < 1 and first then
+			plot.growth = math.min(1, plot.growth + seconds / (firstSeconds :: number))
+			changed = true
+		elseif plant and brings(cloud, plant.weather) and plot.growth < 1 then
 			plot.growth = math.min(1, plot.growth + seconds / plant.growSeconds * speed)
 			changed = true
 		end

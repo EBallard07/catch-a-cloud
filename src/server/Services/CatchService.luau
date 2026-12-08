@@ -20,6 +20,8 @@ local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
+local GardenService = require(script.Parent:WaitForChild("GardenService"))
+local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local StormService = require(script.Parent:WaitForChild("StormService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -50,6 +52,16 @@ type PlayerState = {
 
 local states: { [Player]: PlayerState } = {}
 local STYLE = "Track" -- D27: everyone catches with Track; Ring was removed
+
+-- True if this save has never caught a cloud (D27 S4b: that catch is Golden).
+local function firstCatch(data: any): boolean
+	for _, n in data.stats.catches do
+		if n > 0 then
+			return false
+		end
+	end
+	return true
+end
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -112,6 +124,10 @@ local function grant(
 	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant)
 	-- a caught roaming cloud poofs and comes back somewhere else (D27)
 	CloudService.caught(cloud)
+	-- growing by playing (D27 S4b): every catch, starters too, grows the garden
+	-- and counts toward the guided opening
+	GardenService.boost(player, cloud.cloudType)
+	IntroService.record(player, "catch", 1)
 	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
 	if not cloud.isStarter then
 		QuestService.record(player, "catch", { cloudType = cloud.cloudType, variant = challenge.variant }, 1)
@@ -171,7 +187,8 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 		cloudId = cloudId,
 		cloud = cloud,
 		style = STYLE,
-		variant = CloudService.variantOf(cloud),
+		-- a player's very first catch is always Golden (D27 S4b): a big first moment
+		variant = CloudService.variantOf(cloud) or (if data and firstCatch(data) then "Golden" else nil),
 		startTime = t + CatchConfig.LeadIn,
 		seed = math.random(1, 2 ^ 30),
 		-- the starter cloud wobbles less and has a bigger net so the first catch is easy

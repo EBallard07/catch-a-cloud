@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local Intro = require(Shared:WaitForChild("Intro"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
@@ -87,9 +88,32 @@ end
 -- opens or folds it.
 local folded = false
 local lastList: { any } = {}
+local introStep: any = nil -- the guided opening step shown instead of quests (D27 S4b)
+local introProgress = 0
+
+local function drawIntro(step: any, progress: number)
+	for i, row in rows do
+		row.Visible = i == 1
+	end
+	local row = rows[1]
+	local title = row:FindFirstChild("Title") :: TextLabel
+	local reward = row:FindFirstChild("Reward") :: TextLabel
+	local track = row:FindFirstChild("Track") :: Frame
+	title.Text = step.text
+	reward.Text = "+" .. step.reward
+	local fill = track:FindFirstChild("Fill") :: Frame
+	fill.Size = UDim2.fromScale(math.clamp(progress / step.goal, 0, 1), 1)
+	fill.Visible = progress > 0
+	local count = track:FindFirstChild("Count") :: TextLabel
+	count.Text = string.format("%d/%d", progress, step.goal)
+end
 
 local function draw(list: { any })
 	lastList = list
+	if introStep then
+		drawIntro(introStep, introProgress)
+		return
+	end
 	for i, row in rows do
 		local entry = list[i]
 		local def = entry and Quests.def(cfg, entry.id)
@@ -110,10 +134,11 @@ local function draw(list: { any })
 	end
 end
 
-local function celebrate(reward: number)
+local function celebrate(reward: number, what: string?)
 	toastToken += 1
 	local token = toastToken
-	toast.Text = if reward > 0 then string.format("Quest done! +%d Sunbeams", reward) else "Quest done!"
+	local done = (what or "Quest") .. " done!"
+	toast.Text = if reward > 0 then string.format("%s +%d Sunbeams", done, reward) else done
 	toast.TextTransparency = 0
 	toast.Visible = true
 	task.delay(2.5, function()
@@ -194,13 +219,22 @@ function QuestUI.start()
 	build()
 	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
 	dataChanged.OnClientEvent:Connect(function(view)
-		if type(view) == "table" and type(view.quests) == "table" then
-			draw(view.quests)
+		if type(view) ~= "table" then
+			return
 		end
+		introStep = Intro.current(view.intro)
+		introProgress = if type(view.intro) == "table" and type(view.intro.progress) == "number"
+			then view.intro.progress
+			else 0
+		draw(if type(view.quests) == "table" then view.quests else lastList)
 	end)
 	local questDone = Remotes.get("QuestDone") :: RemoteEvent
 	questDone.OnClientEvent:Connect(function(_id: any, reward: any)
 		celebrate(if type(reward) == "number" then reward else 0)
+	end)
+	local introDone = Remotes.get("IntroStep") :: RemoteEvent
+	introDone.OnClientEvent:Connect(function(_id: any, reward: any)
+		celebrate(if type(reward) == "number" then reward else 0, "Step")
 	end)
 end
 

@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,6 +18,8 @@ local GardenConfig = require(Shared.Config:WaitForChild("GardenConfig"))
 local PlantTypes = require(Shared.Config:WaitForChild("PlantTypes"))
 
 local HudController = require(script.Parent:WaitForChild("HudController"))
+local EffectsController = require(script.Parent:WaitForChild("EffectsController"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local GardenController = {}
 
@@ -25,6 +28,7 @@ local view: any = nil
 local prompts: { [number]: ProximityPrompt } = {}
 local openPlot: number? = nil
 local busy = false
+local homeModel: Model? = nil
 
 local panel: Frame
 local title: TextLabel
@@ -49,6 +53,57 @@ local REASON_TEXT = {
 	has_cloud = "That plot already has its cloud.",
 	not_ready_plant = "Not ready yet.",
 }
+
+-- The top of a plot on the player's own island, for effects.
+local function plotTop(index: number): Vector3?
+	local home = homeModel
+	local plots = home and home:FindFirstChild("Plots")
+	local part = plots and plots:FindFirstChild("Plot_" .. index)
+	if part and part:IsA("BasePart") then
+		return part.Position + Vector3.new(0, part.Size.Y / 2 + 1.5, 0)
+	end
+	return nil
+end
+
+-- A catch grew these plots (D27 S4b): a little cloud puff flies from the
+-- player to each one and pops into sparkles there.
+local function flyPuffs(indices: { number })
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	for n, index in indices do
+		local goal = plotTop(index)
+		if goal then
+			task.delay(n * 0.12, function()
+				local puff = Instance.new("Part")
+				puff.Shape = Enum.PartType.Ball
+				puff.Size = Vector3.one * 1.4
+				puff.Color = Color3.fromRGB(255, 255, 255)
+				puff.Material = Enum.Material.SmoothPlastic
+				puff.Anchored = true
+				puff.CanCollide = false
+				puff.CanQuery = false
+				puff.CanTouch = false
+				puff.CastShadow = false
+				puff.Position = root.Position + Vector3.new(0, 3, 0)
+				puff.Parent = Workspace
+				local fly = TweenService:Create(
+					puff,
+					TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+					{ Position = goal, Size = Vector3.one * 0.6 }
+				)
+				fly.Completed:Once(function()
+					puff:Destroy()
+					EffectsController.burst(goal, Color3.fromRGB(150, 230, 170), 12)
+				end)
+				fly:Play()
+			end)
+		end
+	end
+	SoundController.play("swish", 0.7)
+end
 
 local function sortedPlants(): { any }
 	local list = {}
@@ -107,10 +162,27 @@ local function call(remoteName: string, ...: any)
 	if not ok or type(result) ~= "table" then
 		HudController.showFeedback("Something went wrong. Try again.", SOFT)
 	elseif result.ok then
+		local index = select(1, ...)
+		local top = if type(index) == "number" then plotTop(index) else nil
 		if remoteName == "Harvest" and result.reward then
-			HudController.showFeedback(string.format("Harvested! +%d Sunbeams", result.reward), GOOD, 2.5)
+			-- harvest is a moment (D27 S4b): coins burst out; a Giant plant bounces bigger
+			if result.giant then
+				HudController.showFeedback(string.format("GIANT plant! +%d Sunbeams", result.reward), GOOD, 3)
+				SoundController.play("levelUp")
+			else
+				HudController.showFeedback(string.format("Harvested! +%d Sunbeams", result.reward), GOOD, 2.5)
+			end
+			if top then
+				EffectsController.burst(top, Color3.fromRGB(255, 210, 80), if result.giant then 60 else 28)
+				EffectsController.floatText(top, string.format("+%d", result.reward), GOOD)
+			end
 			closePanel()
+		elseif remoteName == "WaterPlant" and top then
+			EffectsController.burst(top, Color3.fromRGB(120, 200, 255), 10)
+			SoundController.play("giggle", 0.6)
 		end
+	elseif remoteName == "WaterPlant" and result.reason == "watered" then
+		return -- tapping again too soon just does nothing
 	else
 		local reason = if remoteName == "Harvest" and result.reason == "not_ready"
 			then "not_ready_plant"
@@ -173,21 +245,25 @@ local function drawPanel()
 		addButton(string.format("Harvest  +%d Sunbeams", plant.reward), true, function()
 			call("Harvest", index)
 		end)
-	elseif plot.cloudType ~= plant.weather then
-		local free = view.freeClouds[plant.weather] or 0
-		if free > 0 then
-			status.Text = string.format("Needs a %s cloud to grow. You have %d free.", plant.weather, free)
-			addButton("Add a " .. plant.weather .. " cloud", true, function()
-				call("AssignCloud", index, true)
-			end)
-		else
-			status.Text = string.format("Needs a %s cloud. Catch one in the sky!", plant.weather)
-		end
 	else
-		status.Text = string.format("Growing: %d%%", math.floor(plot.growth * 100))
-		addButton("Take the cloud off", true, function()
-			call("AssignCloud", index, false)
+		-- growing by playing (D27 S4b): catches and taps grow it; a cloud on the plot
+		-- also grows it slowly while the player is away
+		status.Text = string.format("Growing: %d%%. Catch clouds or water it!", math.floor(plot.growth * 100))
+		addButton("Water it", true, function()
+			call("WaterPlant", index)
 		end)
+		if plot.cloudType ~= plant.weather then
+			local free = view.freeClouds[plant.weather] or 0
+			if free > 0 then
+				addButton("Add a " .. plant.weather .. " cloud", true, function()
+					call("AssignCloud", index, true)
+				end)
+			end
+		else
+			addButton("Take the cloud off", true, function()
+				call("AssignCloud", index, false)
+			end)
+		end
 	end
 	panel.Visible = true
 end
@@ -201,10 +277,8 @@ local function promptText(plot: any): string
 		return "Plant"
 	elseif plot.growth >= 1 then
 		return "Harvest"
-	elseif plot.cloudType ~= plant.weather then
-		return "Add cloud"
 	end
-	return "Check"
+	return "Water"
 end
 
 local function refreshPrompts()
@@ -252,6 +326,9 @@ local function setupPrompts(home: Model)
 				if plot and plot.seed and plot.growth >= 1 then
 					call("Harvest", index) -- one tap to harvest, no panel
 				else
+					if plot and plot.seed then
+						task.spawn(call, "WaterPlant", index) -- a tap waters a growing plant (D27 S4b)
+					end
 					local upgrades = HudController.getGui():FindFirstChild("UpgradePanel")
 					if upgrades and upgrades:IsA("GuiObject") then
 						upgrades.Visible = false -- one panel at a time
@@ -344,6 +421,13 @@ function GardenController.start()
 		end
 	end)
 
+	local boost = Remotes.get("GardenBoost") :: RemoteEvent
+	boost.OnClientEvent:Connect(function(indices)
+		if type(indices) == "table" then
+			flyPuffs(indices)
+		end
+	end)
+
 	-- the server hands out home islands and they stream in over time; watch for ours
 	local homes = Workspace:WaitForChild("World"):WaitForChild("Homes")
 	local current: Model? = nil
@@ -351,6 +435,7 @@ function GardenController.start()
 		local home = findHome()
 		if home and home ~= current then
 			current = home
+			homeModel = home
 			setupPrompts(home)
 		end
 	end

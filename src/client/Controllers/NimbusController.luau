@@ -260,6 +260,16 @@ function NimbusController.start()
 		end
 		last = view
 	end)
+	-- the guided opening (D27 S4b): Nimbus cheers each step and says the next one
+	local introStep = Remotes.get("IntroStep") :: RemoteEvent
+	introStep.OnClientEvent:Connect(function(_id: any, _reward: any, nextText: any)
+		hopUp(1.2)
+		if type(nextText) == "string" then
+			say("Yay! Next: " .. nextText, 4.5)
+		else
+			say("You did it! Now try the Sky Quests!", 4.5)
+		end
+	end)
 	local questDone = Remotes.get("QuestDone") :: RemoteEvent
 	questDone.OnClientEvent:Connect(function()
 		NimbusController.cheer(true)

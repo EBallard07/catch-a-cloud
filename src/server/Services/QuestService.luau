@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Quests = require(Shared:WaitForChild("Quests"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Intro = require(Shared:WaitForChild("Intro"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
@@ -37,6 +38,11 @@ end
 -- variant), "harvest", "plant" or "drop". Callers leave starter clouds out.
 function QuestService.record(player: Player, event: string, info: Quests.Info?, amount: number?)
 	if not DataService.isLoaded(player) then
+		return
+	end
+	-- Sky Quests start once the guided opening is done (D27 S4b)
+	local current = DataService.read(player)
+	if current and not Intro.isDone(current.intro) then
 		return
 	end
 	local finished: { Quests.Done } = {}

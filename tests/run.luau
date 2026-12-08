@@ -27,6 +27,7 @@ local specs = {
 	require("./CloudNames.spec"),
 	require("./SoundConfig.spec"),
 	require("./Nimbus.spec"),
+	require("./GrowByPlaying.spec"),
 }
 
 local passed, failed = 0, 0

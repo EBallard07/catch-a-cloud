@@ -16,6 +16,7 @@ local order = {
 	"EconomyService",
 	"CloudService",
 	"QuestService",
+	"IntroService",
 	"StormService",
 	"DropService",
 	"CatchService",

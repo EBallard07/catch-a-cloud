@@ -27,6 +27,9 @@ local DEFINITIONS = {
 	SetPet = "RemoteFunction", -- client -> server: (kind "Type:Variant" | nil) -> { ok, reason? } (D25)
 	FindCritter = "RemoteFunction", -- client -> server: (critterId) -> { ok, reason?, reward?, islandDone? } (D25)
 	SetSound = "RemoteFunction", -- client -> server: (mode 0 | 1 | 2) -> { ok, reason?, mode? } (D27 S3)
+	WaterPlant = "RemoteFunction", -- client -> server: (plotIndex) -> { ok, reason? } tap a growing plant (D27 S4b)
+	GardenBoost = "RemoteEvent", -- server -> one client: ({ plotIndex }) a catch grew these plots (D27 S4b)
+	IntroStep = "RemoteEvent", -- server -> one client: (stepId, reward, nextText?) an intro step is done (D27 S4b)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 
