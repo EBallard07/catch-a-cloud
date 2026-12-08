@@ -20,6 +20,7 @@ local specs = {
 	require("./Activities.spec"),
 	require("./Worlds.spec"),
 	require("./WorldPages.spec"),
+	require("./PetsCritters.spec"),
 }
 
 local passed, failed = 0, 0

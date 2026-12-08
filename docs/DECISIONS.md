@@ -148,6 +148,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-07 | D25 built in three slices on branch claude/sky-worlds, all checks and Studio playtests passing (awaiting Emile's review; not pushed, place not saved). Choices made while building: a pet is saved as a cloud kind ("CottonCandy:Golden") instead of a uid, because the client view never carries uids; critters live in their own folder, Workspace/World/Critters/<worldId>, so the island snapshots stay untouched; the critter find range on the server is 12 studs (10 planned) to allow for lag; Candy Sky and Starry Night looks avoid every property the Cloud Storm changes. Still open: a real-phone frame-rate test with several players. |
 | 2026-12-07 | Emile: "build the rest without askijng for approval I will approve at the end or make changes." Ciel builds slices A1, A2 and B of D25 without stopping; pushes and place saves still wait for his yes. |
 | 2026-12-07 | Emile approved PLAN.md section 20 with the Codex review taken in ("Plan OK, build it"). Slice A1 build starts on claude/sky-worlds. |
 | 2026-12-07 | Emile: "there isnt much to do in the game add different worlds and anything that would entertain kids." He chose "Sky islands, same server (Recommended)" and the extras "Cloud pet follows you" and "Hide-and-seek critters". Ciel wrote D25 and PLAN.md section 20 on branch claude/sky-worlds; it changes D17 (worlds opened with earned Sunbeams), so the build waits for his OK on the plan. |
