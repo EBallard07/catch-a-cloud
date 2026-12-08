@@ -216,4 +216,24 @@ tests["Transfer: clouds offered by kind skip planted ones"] = function()
 	assert(why == "too_many")
 end
 
+tests["Transfer: a bundle that would pass a cap is refused before anything moves"] = function()
+	local d = save()
+	d.island.items.Lamp = cfg.decorMax - 1
+	local ok, why = Transfer.fits(d, { clouds = {}, decor = { Lamp = 3 }, items = {} }, nil, cfg)
+	assert(not ok and why == "decor_full", "overflow would have been lost")
+	assert(Transfer.fits(d, { clouds = {}, decor = { Lamp = 1 }, items = {} }, nil, cfg))
+	-- in a trade, what you give away makes room first
+	assert(
+		Transfer.fits(
+			d,
+			{ clouds = {}, decor = { Lamp = 3 }, items = {} },
+			{ clouds = {}, decor = { Lamp = 2 }, items = {} },
+			cfg
+		)
+	)
+	d.shop.owned.CloudHat = cfg.itemMax
+	ok, why = Transfer.fits(d, { clouds = {}, decor = {}, items = { CloudHat = 1 } }, nil, cfg)
+	assert(not ok and why == "items_full")
+end
+
 return tests

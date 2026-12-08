@@ -197,6 +197,27 @@ function Transfer.bundleOf(data: any, offer: Offer): Bundle
 	return b
 end
 
+-- Would `incoming` fit in `data` once `outgoing` (its own offer, or nil) has
+-- left? Counts can't pass their caps, and receiving never trims, so a
+-- transfer that doesn't fit must be refused before anything is prepared.
+-- Returns true, or false and "decor_full" or "items_full". (Clouds are
+-- checked by the caller against the collection cap.)
+function Transfer.fits(data: any, incoming: Bundle, outgoing: Offer?, cfg: Config): (boolean, string?)
+	for id, n in incoming.decor do
+		local have = (data.island.items[id] or 0) - (if outgoing then outgoing.decor[id] or 0 else 0)
+		if have + n > cfg.decorMax then
+			return false, "decor_full"
+		end
+	end
+	for id, n in incoming.items do
+		local have = (data.shop.owned[id] or 0) - (if outgoing then outgoing.items[id] or 0 else 0)
+		if have + n > cfg.itemMax then
+			return false, "items_full"
+		end
+	end
+	return true, nil
+end
+
 -- How many clouds a bundle brings.
 function Transfer.cloudsIn(b: Bundle): number
 	return #b.clouds

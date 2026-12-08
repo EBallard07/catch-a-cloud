@@ -7,7 +7,8 @@
 --
 -- Robux: looks-only cosmetics with a developer product id in
 -- CollectableConfig (0 = off). ProcessReceipt is only hooked once at least one
--- id is set, grants once per receipt (saved), then asks ProfileStore to save.
+-- id is set, grants once per receipt, and reports PurchaseGranted only after
+-- that save has landed.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -263,7 +264,11 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 	if not (written and granted) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	DataService.saveNow(player)
+	-- only say "granted" once the receipt and the item are saved; if the save
+	-- doesn't land, Roblox asks again and the saved receipt id stops a repeat
+	if not DataService.saveAndWait(player, 20) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
 	Telemetry.event(player, "Robux_" .. item.id)
 	ShopService.apply(player)
 	return Enum.ProductPurchaseDecision.PurchaseGranted

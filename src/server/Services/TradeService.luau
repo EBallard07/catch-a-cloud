@@ -253,6 +253,11 @@ local function onGiftAnswer(player: Player, id: any, accept: any): Result
 	if not roomFor(receiverData, 0, #offer.clouds) then
 		return { ok = false, reason = "full" }
 	end
+	local fits, full = Transfer.fits(receiverData, Transfer.bundleOf(giverData, offer), nil, cfg())
+	if not fits then
+		tell(giver, "notice", player.DisplayName .. " can't carry any more of that.")
+		return { ok = false, reason = full }
+	end
 	-- prepare
 	local entry
 	local written = DataService.update(giver, function(d)
@@ -371,6 +376,13 @@ local function execute(t: Trade)
 	end
 	if not (roomFor(da, #oa.clouds, #ob.clouds) and roomFor(db, #ob.clouds, #oa.clouds)) then
 		finish(t, "The trade stopped: a cloud collection would be too full.")
+		return
+	end
+	if
+		not Transfer.fits(da, Transfer.bundleOf(db, ob), oa, cfg())
+		or not Transfer.fits(db, Transfer.bundleOf(da, oa), ob, cfg())
+	then
+		finish(t, "The trade stopped: one of you can't carry any more of something in it.")
 		return
 	end
 	if not together(a, b) then
