@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
@@ -22,7 +21,9 @@ local INK = Color3.fromRGB(60, 64, 90)
 local GREY = Color3.fromRGB(225, 222, 214)
 local MUTED = Color3.fromRGB(150, 148, 160)
 
-local ENTRIES = Variants.bookEntries(VariantConfig :: any, DataSchema.CLOUD_TYPES)
+-- the Meadow page only until the book gets one page per world (D25 slice A2)
+local MEADOW_TYPES = { "Sunny", "Rainy", "Windy" }
+local ENTRIES = Variants.bookEntries(VariantConfig :: any, MEADOW_TYPES)
 
 local book: { [string]: number } = {}
 local panel: Frame
@@ -165,7 +166,7 @@ local function build()
 		local head = label(grid, variant, INK)
 		head.LayoutOrder = nextOrder()
 	end
-	for _, cloudType in DataSchema.CLOUD_TYPES do
+	for _, cloudType in MEADOW_TYPES do
 		local def = CloudTypes[cloudType]
 		local name = label(grid, def and def.id or cloudType, INK)
 		name.LayoutOrder = nextOrder()

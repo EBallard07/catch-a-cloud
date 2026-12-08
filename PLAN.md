@@ -726,3 +726,136 @@ Decided: everyone in the server when a storm clears is paid, including late join
 moment for young players, not a contest). Noted, not changed now: Sunbeam income now outpaces
 the few things to spend it on (upgrades total about 1,070); a new sink is a later decision.
 Rejected: shipping only quests first; Emile asked for more to do.
+
+## 20. D25 Sky Worlds, cloud pets, critter hunt (Emile 2026-12-07: "there isnt much to do in the game add different worlds and anything that would entertain kids." Choices: "Sky islands, same server (Recommended)"; extras "Cloud pet follows you" and "Hide-and-seek critters". Plan awaits his OK.)
+
+**Why.** Players finish the 9 upgrades and the 9-entry Cloud Book fast, then have nowhere new to
+go. Sunbeam income also outpaces spending (upgrades total about 1,070; Codex flagged it in D24).
+New worlds give places to explore and a big, earnable thing to save up for. Pets and critters are
+for younger players: something cute that is theirs, and something to look for.
+
+**Changes D17.** D17 said no content is gated. Worlds are opened with Sunbeams, earned in play
+(never Robux), so this is the D17 option C idea for new areas only. The hub keeps all three
+original clouds, the garden, quests, drops and storms, so a new player is never walled off.
+
+### Slice A: Sky Worlds (the Sunbeam sink)
+
+1. **Two new worlds**, floating islands about 700 studs from the hub, beyond the cloud sea and the
+   far islands (230 to 430 studs), at the hub's height. You can see them in the distance.
+   - **Candy Sky** (opens for 1,500 Sunbeams): pink and mint island, lollipop trees, sprinkles.
+     Clouds: Cotton Candy (gardens as Sunny, 4 fluff) and Bubblegum (as Rainy, 6 fluff).
+   - **Starry Night** (opens for 4,000 Sunbeams): deep blue island, glowing mushrooms and lanterns,
+     night sky while you are there. Clouds: Moon Cloud (as Windy, 8 fluff) and Star Puff
+     (as Sunny, 10 fluff, the hardest ring).
+   - Prices are placeholders in `WorldConfig`, raised after the Codex review (see below). Aim:
+     Candy Sky in a player's first or second session, Starry Night after a few hours.
+2. **Getting there.** A rainbow portal arch on the hub per world, and a portal home in each world.
+   Walk into a portal: if the world is open, the server moves you there (and asks streaming to
+   load it first); if not, a small card shows "Candy Sky: 1,500 Sunbeams" with Open and Not now.
+   The card shows only when the player walks into the portal, never by itself (D8 spirit, no
+   pressure prompts). Falling off a world returns you to that world's spawn, not home.
+3. **New clouds** carry a `world` and a `weather` field. A Cotton Candy cloud can grow Sun Melons
+   (weather Sunny), so the garden keeps working with every cloud. Each world spawns its own clouds
+   around its own island with the existing spawn bands. Golden and Rainbow variants work on them.
+4. **Cloud Book pages.** One page per world (Meadow, Candy Sky, Starry Night). The book grows from
+   9 to 21 entries (7 cloud types x Normal, Golden, Rainbow). The +100 completion bonus becomes per
+   page and pays when a catch fills that page. Players who already filled the Meadow page are not
+   paid again, because that page can't be "filled" by a new entry.
+5. **Quests** get an optional `world`. Quests for a world you haven't opened are never rolled. Two
+   new ones: "Catch 3 Cotton Candy clouds" and "Catch 2 Star Puffs".
+6. **World look.** `WorldLook` (client) swaps Lighting and Atmosphere when the server sets the
+   player's `World` attribute: pastel pink for Candy Sky, night for Starry Night, the D22 look for
+   the hub. Storms still run on the hub only; a storm counts catches from every world.
+
+**Save data (D5).** New fields, added to old saves by reconcile, no version bump:
+`worlds = { [worldId] = true }` (the hub is always open and never stored), `pet = nil`,
+`critters = {}`, `bookPages = {}` (see the Codex review, item 4). `CLOUD_TYPES` gains the four new ids; `stats.catches` gains them by reconcile.
+Unknown world ids are dropped on load.
+
+**Server rules.** `WorldService` owns which world each player is in (attribute `World`).
+`UnlockWorld(worldId)` pays and opens in one `DataService.update`, refused if already open, the
+id is unknown or the balance is short. `BeginCatch` refuses a cloud in a world the player hasn't
+opened, so nobody catches across worlds by being moved there some other way. Portals are checked
+on the server by distance (no client teleport).
+
+### Slice B: Cloud pets and the critter hunt
+
+7. **Cloud pet.** A "Pet" button on the HUD opens a list of clouds you own; tap one
+   and a small copy floats beside you, bobs, and puffs when you jump. Tap "No pet" to put it
+   away. Cosmetic only: no bonus. The server checks you own that cloud uid and saves it as `pet`;
+   it sets a `PetCloud` attribute ("CottonCandy:Golden") on the player, and every client draws
+   the pets it can see (at most 8, simple parts, no physics). A pet uid the save no longer holds
+   is cleared on load.
+8. **Critter hunt.** Six small sky animals hidden on each island (18 in all): a bunny on a cloud
+   ledge, a duck by the pond, a sleepy cat under a lollipop tree, an owl on a lantern, and so on.
+   Walk up to one: it hops, a heart pops, and it goes into your Sticker Page. +10 Sunbeams the
+   first time for each, +50 for each finished island. Critters are hand-placed in Studio under
+   `World/<island>/Critters`, built from parts by `tools/BuildCritters.luau`. The server checks
+   distance (10 studs) and pays once per critter id. Found critters show a small check to that
+   player only.
+
+### Build, files and checks
+
+- **Place edits (need a place save, Emile's yes):** the two islands, four portals and 18 critters,
+  built by tools in `tools/` from parts and placed in Studio, snapshot into `assets/World` like D18.
+- **Slice A files (about 19):** new `WorldConfig`, `Worlds.luau` (pure), `PortalController`,
+  `WorldLook`, `WorldUnlockUI`, `tools/BuildWorlds.luau`, `tests/Worlds.spec.luau`; changed
+  `CloudTypes`, `DataSchema`, `Remotes`, `WorldService`, `CloudService`, `CatchService`,
+  `Variants`, `VariantConfig`, `BookUI`, `Quests`, `ActivityConfig`, `tests/run.luau`,
+  `docs/DECISIONS.md`, this file, plus the asset snapshot.
+- **Slice B files (about 12):** new `Pets.luau`, `Critters.luau` (pure), `PetController`,
+  `PetUI`, `CritterService`, `CritterController`, `StickerUI`, `tools/BuildCritters.luau`,
+  tests; changed `DataSchema`, `Remotes`, `HudController`.
+- Each slice stays at or under 20 files (CIEL limit), one PR each. With the review changes below,
+  Slice A splits in two if needed: A1 worlds, portals, clouds and server rules; A2 book pages,
+  quest filtering and the world look.
+- **Tests (Lune):** unlock pays once and refuses short balances and unknown ids; portal rules;
+  quests skip locked worlds; book pages and per-page bonus (no repeat pay for a filled page);
+  schema reconcile of old saves, bad `worlds`, `pet` and `critters` data rejected or cleaned; pet
+  must be an owned uid; critter pays once and page bonus once.
+- **Studio:** walk into a locked portal (card), open Candy Sky with test Sunbeams, travel both
+  ways, catch a Cotton Candy cloud, grow a Sun Melon with it, fall off and land on the world
+  spawn, night look in Starry Night, a pet follows and puffs, find a critter twice (pays once),
+  console clean, frame rate with all islands loaded.
+
+**Edge cases.** Player in a world when they leave: next join starts at home as now. Storm in
+progress while in a world: the banner still shows; catches count. A world model missing or
+misplaced: the startup check warns and that world's portal stays shut. Streaming: the server
+calls `RequestStreamAroundAsync` before moving a player. A `pet` uid that is not in `clouds` is cleared on load.
+Balance at MaxBalance: critter rewards stop like every other payout.
+
+**Not taken.** Separate places with teleports (splits friends, cross-place saves). Paid world
+passes (nothing paid until D6 to D8). Pets that give bonuses (pay to win later, unfair now).
+Bounce clouds and dance pads (Emile didn't pick them; easy to add later).
+
+**Codex review (2026-12-07) and what changed.** Verdict "needs attention", 8 findings, all taken:
+1. *Falls are hub-only.* `WorldService` has one `FallReset` plane and always sends players home.
+   Falls become world-aware: the server keeps each player's current world, the height check uses
+   that world's island, and both fall paths send the player to that world's spawn. A fall during
+   a portal move is ignored until the move finishes.
+2. *Cross-world catches.* A "world is open" check is not enough when the client moves its own
+   character. `BeginCatch` and the grant both require the cloud's world to equal the player's
+   server-kept current world, which changes only through a server-checked portal.
+3. *Spawning is single-centre.* Every cloud record gets a `world` id; `WorldConfig` gives each
+   world its own centre, radius and spawn counts. Budget: hub 7 roaming clouds as now, 4 per new
+   world, 15 in all, plus starters. Variants pick from all roaming clouds with the same caps.
+   The client animates only clouds in the player's current world.
+4. *Book bonus would pay twice.* New saved field `bookPages = { [pageId] = true }`. On load, a
+   save whose old 9-entry book is full gets `bookPages.Meadow = true`. A page bonus pays only on
+   the change from not done to done.
+5. *Quests can't see worlds.* `Quests.clean`, `fill` and the replacement take an eligibility
+   check (the player's open worlds). Saved quests for a locked world are cleaned and re-rolled
+   on load, after the world data is reconciled.
+6. *Schema rollout.* The template lists the four new catch counters with zeros and validation
+   accepts the new cloud ids. Risk: a save holding a new cloud would be rejected by an older
+   server still running during an update. When this is published, all servers restart onto the
+   new version (Emile's step when he publishes). Old-save fixtures are added to the tests.
+7. *Prices weren't grounded.* Estimate, not measured: an active player now earns about 40 to 60
+   Sunbeams a minute (quests 20 to 45 each, storms 50, drops up to 15 a minute, harvests 12 to
+   90), so 300 would take about 6 minutes. Prices raised to 1,500 and 4,000. The Telemetry
+   economy events already log every Sunbeam source; the first playtests measure the real rate
+   and the prices get tuned to it.
+8. *Phone performance checked too late.* Budgets set before the art is built: each new island at
+   most 600 parts, each critter at most 15, pets drawn only within 150 studs (at most 8), clouds
+   animated only in your current world. Before Slice B, a Studio test with the phone emulator and
+   several test players at once checks frame rate with every island streamed in.
