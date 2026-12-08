@@ -19,6 +19,7 @@ local order = {
 	"StormController",
 	"DropController",
 	"PortalController",
+	"WorldLookController",
 }
 local loaded = {}
 for _, name in order do

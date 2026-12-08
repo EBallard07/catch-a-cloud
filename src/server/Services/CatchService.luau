@@ -89,6 +89,7 @@ type SubmitResult = {
 	bookBonus: number?, -- Sunbeams for a new Cloud Book entry (D23)
 	newEntry: boolean?,
 	bookComplete: boolean?,
+	bookPage: string?, -- D25: the world page the entry is on
 }
 
 -- Applies a passed challenge. Fails with "not_ready" if the save could not be
@@ -131,6 +132,7 @@ local function grant(
 		bookBonus = reward.bookBonus,
 		newEntry = reward.newEntry,
 		bookComplete = reward.bookComplete,
+		bookPage = reward.bookPage,
 	}
 end
 

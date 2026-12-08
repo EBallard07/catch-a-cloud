@@ -23,6 +23,16 @@ DataSchema.WEATHER = {
 	MoonCloud = "Windy",
 	StarPuff = "Sunny",
 } :: { [string]: string }
+-- the Sky World each cloud type lives in (D25); must match CloudTypes, a test checks
+DataSchema.WORLD = {
+	Sunny = "Meadow",
+	Rainy = "Meadow",
+	Windy = "Meadow",
+	CottonCandy = "CandySky",
+	Bubblegum = "CandySky",
+	MoonCloud = "StarryNight",
+	StarPuff = "StarryNight",
+} :: { [string]: string }
 DataSchema.VARIANTS = { "Golden", "Rainbow" } -- D23; a cloud with no variant is "Normal"
 
 local CLOUD_TYPE_SET = {}
@@ -51,6 +61,7 @@ export type Data = {
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
 	worlds: { [string]: boolean }, -- D25 Sky Worlds opened with Sunbeams (the hub is never stored)
+	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
 }
 
 export type Migration = (data: any) -> any
@@ -88,6 +99,7 @@ function DataSchema.template(): Data
 		quests = {},
 		questsDone = 0,
 		worlds = {},
+		bookPages = {},
 	}
 end
 
@@ -150,6 +162,23 @@ local function repair(data: any)
 	if type(data.book) == "table" then
 		for key, n in data.book do
 			data.book[key] = cleanCount(n)
+		end
+		-- a page whose entries are all caught is finished, so its bonus can never pay
+		-- again; this marks Meadow done for books filled before pages existed (D25)
+		if type(data.bookPages) == "table" then
+			for world, entries in DataSchema.bookPageEntries() do
+				local full = true
+				for _, key in entries do
+					local n = data.book[key]
+					if type(n) ~= "number" or n <= 0 then
+						full = false
+						break
+					end
+				end
+				if full then
+					data.bookPages[world] = true
+				end
+			end
 		end
 	end
 	data.questsDone = cleanCount(data.questsDone)
@@ -271,7 +300,33 @@ function DataSchema.validate(data: any): (boolean, string?)
 			return false, "bad_worlds"
 		end
 	end
+	if type(data.bookPages) ~= "table" then
+		return false, "bad_book_pages"
+	end
+	for key, done in data.bookPages do
+		if type(key) ~= "string" or #key > 32 or done ~= true then
+			return false, "bad_book_pages"
+		end
+	end
 	return true, nil
+end
+
+-- Every Cloud Book page: world id -> its entries ("Sunny:Golden", ...), each
+-- cloud type of that world in Normal and every variant. Pure, for repair and tests;
+-- the server and BookUI build the same pages from CloudTypes and VariantConfig.
+function DataSchema.bookPageEntries(): { [string]: { string } }
+	local pages: { [string]: { string } } = {}
+	for _, cloudType in DataSchema.CLOUD_TYPES do
+		local world = DataSchema.WORLD[cloudType]
+		if world then
+			pages[world] = pages[world] or {}
+			table.insert(pages[world], cloudType .. ":Normal")
+			for _, variant in DataSchema.VARIANTS do
+				table.insert(pages[world], cloudType .. ":" .. variant)
+			end
+		end
+	end
+	return pages
 end
 
 -- The garden weather of a cloud type, or nil for an unknown type.
@@ -411,6 +466,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		book = deepCopy(data.book),
 		quests = deepCopy(data.quests),
 		worlds = deepCopy(data.worlds),
+		bookPages = deepCopy(data.bookPages),
 	}
 end
 

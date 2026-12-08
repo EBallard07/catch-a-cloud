@@ -19,6 +19,7 @@ local specs = {
 	require("./Quests.spec"),
 	require("./Activities.spec"),
 	require("./Worlds.spec"),
+	require("./WorldPages.spec"),
 }
 
 local passed, failed = 0, 0
