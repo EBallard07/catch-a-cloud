@@ -282,14 +282,19 @@ local function buildDock()
 	dock.AutomaticSize = Enum.AutomaticSize.Y
 	dock.BackgroundTransparency = 1
 	dock.Parent = gui
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 12)
+	-- D28: a grid that fills the right column top to bottom, then starts a
+	-- second column to its left when the screen is too short for one
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.fromOffset(176, 52)
+	layout.CellPadding = UDim2.fromOffset(12, 12)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.FillDirection = Enum.FillDirection.Vertical
+	layout.StartCorner = Enum.StartCorner.TopRight
 	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	layout.Parent = dock
-	-- the dock shrinks to fit the space above the Menu button, however many
-	-- windows add a button to it (D27 S5); it grows up from its bottom corner
+	dock.AutomaticSize = Enum.AutomaticSize.XY
+	-- buttons shrink a little first, then wrap into the second column
 	local fit = Instance.new("UIScale")
 	fit.Parent = dock
 	local function refit()
@@ -304,7 +309,8 @@ local function buildDock()
 			end
 		end
 		local need = n * 52 + math.max(0, n - 1) * 12
-		fit.Scale = if need > 0 then math.clamp(room / need, 0.6, 1) else 1
+		fit.Scale = if need > 0 then math.clamp(room / need, 0.8, 1) else 1
+		layout.FillDirectionMaxCells = math.max(1, math.floor((room / fit.Scale + 12) / 64))
 	end
 	dock.ChildAdded:Connect(function()
 		task.defer(refit)

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 
 local Controllers = script.Parent
@@ -42,6 +43,12 @@ local function describe(r: any): string
 	end
 	for id, count in r.decor or {} do
 		local item = DecorConfig.Items[id]
+		if item and count > 0 then
+			table.insert(parts, string.format("%d %s", count, item.displayName))
+		end
+	end
+	for id, count in r.items or {} do
+		local item = (CollectableConfig :: any).Items[id]
 		if item and count > 0 then
 			table.insert(parts, string.format("%d %s", count, item.displayName))
 		end

@@ -44,6 +44,7 @@ local function button(
 	onTap: () -> ()
 ): TextButton
 	local b = Instance.new("TextButton")
+	b.Name = (string.gsub(text, "[^%w]", ""))
 	b.LayoutOrder = order
 	b.Size = UDim2.new(1, 0, 0, 40)
 	b.TextSize = 18

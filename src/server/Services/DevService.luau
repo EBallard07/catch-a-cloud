@@ -138,7 +138,9 @@ commands.island = function(player, level)
 end
 
 commands.storm = function()
-	StormService.forceStart()
+	if not StormService.forceStart() then
+		return { ok = false, reason = "a storm is already on" }
+	end
 	return { ok = true, message = "A storm starts now" }
 end
 

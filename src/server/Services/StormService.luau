@@ -244,9 +244,14 @@ local function runStorm()
 	Workspace:SetAttribute("StormActive", false)
 end
 
--- Starts a storm at the next tick (D28a developer command).
-function StormService.forceStart()
+-- Starts a storm at the next tick (D28a developer command). Does nothing
+-- while one is on, so a request can't queue a second storm behind it.
+function StormService.forceStart(): boolean
+	if active then
+		return false
+	end
 	devForce = true
+	return true
 end
 
 function StormService.start()
