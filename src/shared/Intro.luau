@@ -23,6 +23,8 @@ Intro.STEPS = {
 		doneBy = "harvest",
 	},
 	{ id = "harvest", event = "harvest", goal = 1, reward = 15, text = "Pick your plant!" },
+	-- the first four steps pay for island level 2 (IslandConfig), so the goal shows at once (D27 S5)
+	{ id = "island", event = "island", goal = 1, reward = 20, text = "Grow your island!" },
 } :: { Step }
 
 function Intro.isDone(state: any): boolean
@@ -62,6 +64,23 @@ function Intro.record(state: State, event: string, amount: number): (number, Ste
 	state.step += 1
 	state.progress = 0
 	return step.reward, step
+end
+
+-- Moves past every step the player has already done some other way (for
+-- example an island grown before the intro asked for it), paying each one, so
+-- the intro never asks for something that is now much harder. Returns the
+-- reward and the last step skipped, if any.
+function Intro.skipDone(state: State, alreadyDone: (Step) -> boolean): (number, Step?)
+	local paid, last = 0, nil :: Step?
+	local step = Intro.current(state)
+	while step and alreadyDone(step) do
+		paid += step.reward
+		last = step
+		state.step += 1
+		state.progress = 0
+		step = Intro.current(state)
+	end
+	return paid, last
 end
 
 -- A whole-number step from 1 to one past the last, else done (a broken save

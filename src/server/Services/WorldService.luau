@@ -518,6 +518,13 @@ local function release(player: Player)
 			visual:Destroy()
 		end
 	end
+	-- a freed island goes back to its plain size (D27 S5 grown land and decor)
+	for _, name in { "IslandGrowth", "IslandDecor" } do
+		local extra = home.model:FindFirstChild(name)
+		if extra then
+			extra:Destroy()
+		end
+	end
 end
 
 function WorldService.start()

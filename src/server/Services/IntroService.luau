@@ -30,6 +30,14 @@ function IntroService.record(player: Player, event: string, amount: number?)
 	local paid, finished = 0, nil :: Intro.Step?
 	DataService.update(player, function(data)
 		local reward, step = Intro.record(data.intro, event, amount or 1)
+		if step then
+			-- an island grown early already counts for the last step (D27 S5)
+			local more, skipped = Intro.skipDone(data.intro, function(s)
+				return s.id == "island" and data.island.level >= 2
+			end)
+			reward += more
+			step = skipped or step
+		end
 		finished = step
 		if reward > 0 then
 			local balance = Economy.addToBalance(data.currency, reward, EconomyConfig.MaxBalance)

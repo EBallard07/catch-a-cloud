@@ -28,6 +28,7 @@ local specs = {
 	require("./SoundConfig.spec"),
 	require("./Nimbus.spec"),
 	require("./GrowByPlaying.spec"),
+	require("./Island.spec"),
 }
 
 local passed, failed = 0, 0

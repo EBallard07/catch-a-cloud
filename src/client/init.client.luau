@@ -28,6 +28,7 @@ local order = {
 	"PetUI",
 	"CritterController",
 	"StickerUI",
+	"IslandUI",
 }
 local loaded = {}
 for _, name in order do

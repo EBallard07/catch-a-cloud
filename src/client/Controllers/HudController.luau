@@ -288,6 +288,29 @@ local function buildDock()
 	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	layout.Parent = dock
+	-- the dock shrinks to fit the space above the Menu button, however many
+	-- windows add a button to it (D27 S5); it grows up from its bottom corner
+	local fit = Instance.new("UIScale")
+	fit.Parent = dock
+	local function refit()
+		local hud = gui:FindFirstChildOfClass("UIScale")
+		local hudScale = if hud then hud.Scale else 1
+		local screen = workspace.CurrentCamera.ViewportSize.Y - 60 -- top bar and inset
+		local room = screen / hudScale - 284 - 16
+		local n = 0
+		for _, child in dock:GetChildren() do
+			if child:IsA("GuiButton") and child.Visible then
+				n += 1
+			end
+		end
+		local need = n * 52 + math.max(0, n - 1) * 12
+		fit.Scale = if need > 0 then math.clamp(room / need, 0.6, 1) else 1
+	end
+	dock.ChildAdded:Connect(function()
+		task.defer(refit)
+	end)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refit)
+	task.defer(refit)
 end
 
 function HudController.init()

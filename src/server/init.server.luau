@@ -25,6 +25,7 @@ local order = {
 	"PetService",
 	"CritterService",
 	"SettingsService",
+	"IslandService",
 }
 
 local loaded = {}

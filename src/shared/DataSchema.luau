@@ -8,6 +8,13 @@
 -- only then hands it back. Any failure returns nil and a reason instead.
 
 local Intro = if script then require(script.Parent.Intro) else require("./Intro")
+local Island = if script then require(script.Parent.Island) else require("./Island")
+local IslandConfig = if script
+	then require(script.Parent.Config.IslandConfig)
+	else require("./Config/IslandConfig")
+local DecorConfig = if script
+	then require(script.Parent.Config.DecorConfig)
+	else require("./Config/DecorConfig")
 
 local DataSchema = {}
 
@@ -95,6 +102,7 @@ export type Data = {
 	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
 	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
 	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
+	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
 }
 
 export type Migration = (data: any) -> any
@@ -143,6 +151,7 @@ function DataSchema.template(): Data
 		settings = { sound = 0 },
 		tips = {},
 		intro = { step = 1, progress = 0 },
+		island = Island.template(),
 	}
 end
 
@@ -277,6 +286,7 @@ local function repair(data: any)
 			end
 		end
 	end
+	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any) -- D27 S5
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
 		for _, quest in data.quests do
@@ -420,6 +430,17 @@ function DataSchema.validate(data: any): (boolean, string?)
 	local intro = data.intro
 	if type(intro) ~= "table" or not isCount(intro.step) or not isCount(intro.progress) or intro.step < 1 then
 		return false, "bad_intro"
+	end
+	local island = data.island
+	if
+		type(island) ~= "table"
+		or not isCount(island.level)
+		or island.level < 1
+		or not isCount(island.hearts)
+		or type(island.decor) ~= "table"
+		or type(island.items) ~= "table"
+	then
+		return false, "bad_island"
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
@@ -599,6 +620,9 @@ function DataSchema.view(data: Data): { [string]: any }
 		settings = deepCopy(data.settings),
 		tips = deepCopy(data.tips),
 		intro = deepCopy(data.intro),
+		island = deepCopy(data.island),
+		islandScore = Island.score(data, IslandConfig :: any, DecorConfig :: any),
+		catchTotal = Island.totalCatches(data),
 	}
 end
 

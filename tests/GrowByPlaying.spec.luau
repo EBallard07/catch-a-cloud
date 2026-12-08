@@ -100,6 +100,8 @@ tests["Intro: steps go one at a time and pay once"] = function()
 	Intro.record(state, "catch", 5)
 	assert(Intro.current(state).id == "harvest", "extra catches spilled over")
 	Intro.record(state, "harvest", 1)
+	assert(Intro.current(state).id == "island")
+	Intro.record(state, "island", 1)
 	assert(Intro.isDone(state))
 	assert(Intro.record(state, "catch", 1) == 0, "paid after done")
 end
@@ -109,7 +111,7 @@ tests["Intro: picking the first plant early finishes the grow step and the harve
 	local paid, step = Intro.record(state, "harvest", 1)
 	assert(paid == 10 + 15, "paid " .. paid)
 	assert(step and step.id == "harvest", "last step " .. tostring(step and step.id))
-	assert(Intro.isDone(state))
+	assert(Intro.current(state).id == "island")
 end
 
 tests["Intro: the whole intro pays enough to matter and stays short"] = function()
@@ -143,6 +145,21 @@ tests["Intro save: new players start at step 1; old players and broken saves ski
 	local m = DataSchema.load(mid)
 	assert(m and m.intro.step == 3 and m.intro.progress == 1, "progress not clamped below the goal")
 	assert(DataSchema.view(fresh).intro ~= nil, "view lacks intro")
+end
+
+tests["Intro: a step already done another way is skipped and paid, never asked again"] = function()
+	local state = { step = 1, progress = 0 }
+	local islandDone = function(s)
+		return s.id == "island"
+	end
+	local paid, last = Intro.skipDone(state, islandDone)
+	assert(paid == 0 and last == nil and state.step == 1, "skipped a step not yet done")
+	state.step = #Intro.STEPS -- the island step
+	paid, last = Intro.skipDone(state, islandDone)
+	assert(last and last.id == "island" and paid == last.reward)
+	assert(Intro.isDone(state), "intro did not finish")
+	paid = Intro.skipDone(state, islandDone)
+	assert(paid == 0, "paid twice")
 end
 
 return tests
