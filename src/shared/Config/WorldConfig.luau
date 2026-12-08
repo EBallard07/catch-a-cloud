@@ -40,7 +40,7 @@ export type World = {
 
 local WorldConfig = {
 	Hub = "Meadow",
-	Order = { "Meadow", "CandySky", "StarryNight" },
+	Order = { "Meadow", "CandySky", "StarryNight", "RainbowFalls", "SnowglobeHills", "BubbleBay" },
 	Worlds = {
 		Meadow = {
 			id = "Meadow",
@@ -90,6 +90,69 @@ local WorldConfig = {
 				sea = rgb(120, 128, 200),
 			},
 			ambience = "fireflies",
+		},
+		RainbowFalls = {
+			id = "RainbowFalls",
+			displayName = "Rainbow Falls",
+			price = 8000,
+			order = 4,
+			tagline = "Mist Clouds and Prism Clouds play in the rainbow spray!",
+			slot = 2, -- 54 degrees
+			accent = rgb(120, 200, 255),
+			look = {
+				lighting = {
+					ClockTime = 10.5,
+					Ambient = rgb(140, 150, 160),
+					OutdoorAmbient = rgb(160, 175, 185),
+					ColorShift_Top = rgb(230, 245, 255),
+				},
+				atmosphere = { Color = rgb(225, 240, 255), Decay = rgb(190, 220, 245), Haze = 2.2 },
+				tint = rgb(240, 248, 255),
+				sea = rgb(230, 242, 255),
+			},
+			ambience = "mist",
+		},
+		SnowglobeHills = {
+			id = "SnowglobeHills",
+			displayName = "Snowglobe Hills",
+			price = 13000,
+			order = 5,
+			tagline = "Snowflake Clouds and Cocoa Puffs drift over the snow!",
+			slot = 4, -- 126 degrees
+			accent = rgb(190, 225, 255),
+			look = {
+				lighting = {
+					ClockTime = 13,
+					Ambient = rgb(150, 160, 176),
+					OutdoorAmbient = rgb(176, 186, 204),
+					ColorShift_Top = rgb(235, 245, 255),
+				},
+				atmosphere = { Color = rgb(230, 238, 250), Decay = rgb(200, 214, 236), Haze = 1.8 },
+				tint = rgb(240, 246, 255),
+				sea = rgb(240, 246, 255),
+			},
+			ambience = "snow",
+		},
+		BubbleBay = {
+			id = "BubbleBay",
+			displayName = "Bubble Bay",
+			price = 20000,
+			order = 6,
+			tagline = "Seafoam Clouds and Coral Puffs bob above the bay!",
+			slot = 8, -- 270 degrees
+			accent = rgb(90, 220, 210),
+			look = {
+				lighting = {
+					ClockTime = 14.5,
+					Ambient = rgb(110, 150, 160),
+					OutdoorAmbient = rgb(130, 176, 186),
+					ColorShift_Top = rgb(190, 250, 245),
+				},
+				atmosphere = { Color = rgb(180, 236, 240), Decay = rgb(120, 200, 214), Haze = 1.4 },
+				tint = rgb(226, 250, 250),
+				sea = rgb(170, 232, 236),
+			},
+			ambience = "bubbles",
 		},
 	} :: { [string]: World },
 

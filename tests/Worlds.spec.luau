@@ -75,7 +75,12 @@ tests["Worlds: every cloud type has a placed world and a garden weather"] = func
 		assert(def.weather == "Sunny" or def.weather == "Rainy" or def.weather == "Windy", id .. " weather")
 		assert(table.find(DataSchema.CLOUD_TYPES, id), id .. " missing from CLOUD_TYPES")
 	end
-	assert(#DataSchema.CLOUD_TYPES == 7, "7 cloud types")
+	-- three Meadow types plus two for every Sky World (D26), from the config
+	local wanted = 3 + 2 * (#cfg.Order - 1)
+	assert(
+		#DataSchema.CLOUD_TYPES == wanted,
+		string.format("%d cloud types, wants %d", #DataSchema.CLOUD_TYPES, wanted)
+	)
 	local candy = Worlds.cloudTypesIn(CloudTypes :: any, "CandySky")
 	assert(#candy == 2 and candy[1] == "Bubblegum" and candy[2] == "CottonCandy", "Candy Sky clouds")
 	local meadow = Worlds.cloudTypesIn(CloudTypes :: any, "Meadow")

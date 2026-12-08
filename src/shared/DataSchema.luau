@@ -12,7 +12,21 @@ local DataSchema = {}
 DataSchema.VERSION = 1
 DataSchema.PLOT_COUNT = 6
 DataSchema.STARTING_PLOTS = 3
-DataSchema.CLOUD_TYPES = { "Sunny", "Rainy", "Windy", "CottonCandy", "Bubblegum", "MoonCloud", "StarPuff" }
+DataSchema.CLOUD_TYPES = {
+	"Sunny",
+	"Rainy",
+	"Windy",
+	"CottonCandy",
+	"Bubblegum",
+	"MoonCloud",
+	"StarPuff",
+	"MistCloud",
+	"PrismCloud",
+	"Snowflake",
+	"CocoaPuff",
+	"Seafoam",
+	"CoralPuff",
+}
 -- the garden weather each cloud type brings (D25); must match CloudTypes, a test checks
 DataSchema.WEATHER = {
 	Sunny = "Sunny",
@@ -22,6 +36,12 @@ DataSchema.WEATHER = {
 	Bubblegum = "Rainy",
 	MoonCloud = "Windy",
 	StarPuff = "Sunny",
+	MistCloud = "Rainy",
+	PrismCloud = "Windy",
+	Snowflake = "Windy",
+	CocoaPuff = "Sunny",
+	Seafoam = "Rainy",
+	CoralPuff = "Sunny",
 } :: { [string]: string }
 -- the Sky World each cloud type lives in (D25); must match CloudTypes, a test checks
 DataSchema.WORLD = {
@@ -32,6 +52,12 @@ DataSchema.WORLD = {
 	Bubblegum = "CandySky",
 	MoonCloud = "StarryNight",
 	StarPuff = "StarryNight",
+	MistCloud = "RainbowFalls",
+	PrismCloud = "RainbowFalls",
+	Snowflake = "SnowglobeHills",
+	CocoaPuff = "SnowglobeHills",
+	Seafoam = "BubbleBay",
+	CoralPuff = "BubbleBay",
 } :: { [string]: string }
 DataSchema.VARIANTS = { "Golden", "Rainbow" } -- D23; a cloud with no variant is "Normal"
 
@@ -93,6 +119,12 @@ function DataSchema.template(): Data
 				Bubblegum = 0,
 				MoonCloud = 0,
 				StarPuff = 0,
+				MistCloud = 0,
+				PrismCloud = 0,
+				Snowflake = 0,
+				CocoaPuff = 0,
+				Seafoam = 0,
+				CoralPuff = 0,
 			},
 			harvests = 0,
 		},

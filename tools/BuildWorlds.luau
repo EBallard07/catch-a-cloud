@@ -114,6 +114,16 @@ local function block(parent, name, cf, size, color, material)
 	})
 end
 
+-- an ellipsoid: a block drawn as a stretched sphere (a Ball part is always
+-- round, whatever its Size)
+local function blob(parent, name, cf, size, color, material)
+	local p = block(parent, name, cf, size, color, material)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
 local function deco(p)
 	p.CanCollide = false
 	p.CanQuery = false
@@ -494,6 +504,357 @@ function RECIPES.telescope(parent, at, rng)
 	m.Parent = parent
 end
 
+-- Rainbow Falls
+-- the landmark: a stone cliff with a glassy waterfall, a pool and a rainbow
+function RECIPES.waterfall(parent, at, _rng, pal, _i, state)
+	local m = Instance.new("Model")
+	m.Name = "Waterfall"
+	local face = CFrame.lookAt(at, at + state.toHub) -- the front faces the spawn side
+	local stone = rgb(150, 160, 176)
+	block(m, "Cliff", face * CFrame.new(0, 11, 6), Vector3.new(26, 22, 8), stone, Enum.Material.Slate)
+	block(m, "CliffTop", face * CFrame.new(0, 22.5, 5), Vector3.new(30, 2, 11), pal.top, pal.topMaterial)
+	for _, sx in { -1, 1 } do
+		block(
+			m,
+			"CliffSide",
+			face * CFrame.new(sx * 14, 7, 4) * CFrame.Angles(0, sx * 0.3, 0),
+			Vector3.new(6, 14, 7),
+			stone,
+			Enum.Material.Slate
+		)
+	end
+	local fall = deco(
+		block(
+			m,
+			"Fall",
+			face * CFrame.new(0, 11.5, 1.6),
+			Vector3.new(10, 21, 0.8),
+			rgb(170, 220, 255),
+			Enum.Material.Glass
+		)
+	)
+	fall.Transparency = 0.25
+	local pool = deco(
+		disc(
+			m,
+			"Pool",
+			at + Vector3.new(0, 0.12, 0) + state.toHub * 5,
+			0.2,
+			18,
+			rgb(150, 210, 255),
+			Enum.Material.Glass
+		)
+	)
+	pool.Transparency = 0.2
+	for k = 0, 4 do
+		local a = math.rad(-60 + k * 30)
+		deco(
+			ball(
+				m,
+				"Foam",
+				(face * CFrame.new(math.sin(a) * 5, 0.6, -1 - math.cos(a) * 2)).Position,
+				2.4,
+				rgb(250, 252, 255)
+			)
+		)
+	end
+	local mist = Instance.new("ParticleEmitter")
+	mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	mist.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	mist.Transparency = NumberSequence.new(0.7, 1)
+	mist.Rate = 4
+	mist.Lifetime = NumberRange.new(2, 3)
+	mist.Speed = NumberRange.new(1, 2)
+	mist.Size = NumberSequence.new(3, 7)
+	mist.Parent = pool
+	-- the rainbow over the pool
+	for band, colour in RAINBOW do
+		local r = 17 - band * 1.1
+		local chord = 2 * r * math.sin(math.pi / 18) * 1.15
+		for k = 0, 8 do
+			local a = math.pi * (k + 0.5) / 9
+			local cf = face * CFrame.new(math.cos(a) * r, math.sin(a) * r, -4) * CFrame.Angles(0, 0, a)
+			deco(block(m, "Rainbow", cf, Vector3.new(1, chord, 0.6), colour, Enum.Material.Neon))
+		end
+	end
+	m.Parent = parent
+end
+
+function RECIPES.fern(parent, at, rng, pal)
+	local m = Instance.new("Model")
+	m.Name = "Fern"
+	local green = pal.greens[rng:NextInteger(1, #pal.greens)]
+	local turn = rng:NextNumber(0, math.pi * 2)
+	for k = 0, 4 do
+		local a = turn + k * math.pi * 2 / 5
+		local cf = CFrame.new(at)
+			* CFrame.Angles(0, a, 0)
+			* CFrame.new(0, 1.4, -1.6)
+			* CFrame.Angles(math.rad(50), 0, 0)
+		deco(block(m, "Leaf", cf, Vector3.new(0.9, 0.2, 4), green))
+	end
+	m.Parent = parent
+end
+
+function RECIPES.reeds(parent, at, rng, pal)
+	local m = Instance.new("Model")
+	m.Name = "Reeds"
+	for _ = 1, 3 do
+		local h = rng:NextNumber(4, 6.5)
+		local p = at + Vector3.new(rng:NextNumber(-0.8, 0.8), 0, rng:NextNumber(-0.8, 0.8))
+		deco(disc(m, "Reed", p + Vector3.new(0, h / 2, 0), h, 0.3, pal.greens[1]))
+		deco(disc(m, "Tail", p + Vector3.new(0, h + 0.5, 0), 1.2, 0.6, rgb(150, 100, 70)))
+	end
+	m.Parent = parent
+end
+
+function RECIPES.mossRock(parent, at, rng)
+	local d = rng:NextNumber(3, 6)
+	local cf = CFrame.new(at + Vector3.new(0, d * 0.25, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	blob(parent, "MossRock", cf, Vector3.new(d * 1.2, d * 0.7, d), rgb(130, 160, 130), Enum.Material.Slate)
+end
+
+function RECIPES.flower(parent, at, rng, pal, i)
+	local h = rng:NextNumber(1.6, 3)
+	local m = Instance.new("Model")
+	m.Name = "Flower"
+	deco(disc(m, "Stem", at + Vector3.new(0, h / 2, 0), h, 0.25, pal.greens[1]))
+	deco(ball(m, "Bloom", at + Vector3.new(0, h + 0.4, 0), 1.2, pal.blooms[(i % #pal.blooms) + 1]))
+	m.Parent = parent
+end
+
+-- a shallow pool with two lily pads (Rainbow Falls) or a rock pool (Bubble Bay)
+function RECIPES.pond(parent, at, rng, pal)
+	local m = Instance.new("Model")
+	m.Name = "Pond"
+	local d = rng:NextNumber(9, 13)
+	local water =
+		deco(disc(m, "Water", at + Vector3.new(0, 0.1, 0), 0.2, d, rgb(150, 210, 255), Enum.Material.Glass))
+	water.Transparency = 0.2
+	for _ = 1, 2 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local padAt = at + Vector3.new(math.cos(a) * d * 0.25, 0.25, math.sin(a) * d * 0.25)
+		deco(disc(m, "Lily", padAt, 0.15, 2.2, pal.greens[#pal.greens]))
+	end
+	m.Parent = parent
+end
+
+function RECIPES.petal(parent, at, rng, pal)
+	local cf = CFrame.new(at + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	deco(block(parent, "Petal", cf, Vector3.new(0.6, 0.2, 0.6), pal.blooms[rng:NextInteger(1, #pal.blooms)]))
+end
+
+-- Snowglobe Hills
+-- the landmark: a giant snowglobe players can walk into, with a house and a tree inside
+function RECIPES.snowglobe(parent, at, _rng, pal, _i, state)
+	local m = Instance.new("Model")
+	m.Name = "Snowglobe"
+	disc(m, "Base", at + Vector3.new(0, 1.5, 0), 3, 34, rgb(150, 100, 70), Enum.Material.Wood)
+	disc(m, "Band", at + Vector3.new(0, 3.2, 0), 0.6, 35, rgb(255, 210, 90), Enum.Material.Metal)
+	local dome =
+		deco(ball(m, "Dome", at + Vector3.new(0, 14, 0), 30, rgb(220, 240, 255), Enum.Material.Glass))
+	dome.Transparency = 0.7
+	dome.CastShadow = false
+	local face = CFrame.lookAt(at, at + state.toHub)
+	block(m, "House", face * CFrame.new(5, 6.5, 3), Vector3.new(7, 6, 6), rgb(230, 90, 90))
+	block(
+		m,
+		"Roof",
+		face * CFrame.new(5, 9.8, 3) * CFrame.Angles(0, 0, math.rad(45)),
+		Vector3.new(5.4, 5.4, 6.6),
+		pal.top,
+		pal.topMaterial
+	)
+	block(m, "Door", face * CFrame.new(5, 5, -0.05), Vector3.new(1.8, 3.2, 0.2), rgb(120, 80, 60))
+	local treeAt = (face * CFrame.new(-6, 3.5, 2)).Position
+	disc(m, "Trunk", treeAt + Vector3.new(0, 1.5, 0), 3, 1.4, rgb(120, 80, 60))
+	for tier = 1, 3 do
+		disc(m, "Pine", treeAt + Vector3.new(0, 2 + tier * 2.6, 0), 2.6, 9 - tier * 2.2, rgb(60, 140, 90))
+	end
+	ball(m, "Star", treeAt + Vector3.new(0, 11.4, 0), 1.4, rgb(255, 220, 90), Enum.Material.Neon)
+	local snow = Instance.new("ParticleEmitter")
+	snow.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	snow.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	snow.Rate = 18
+	snow.Lifetime = NumberRange.new(3, 4)
+	snow.Speed = NumberRange.new(2, 4)
+	snow.SpreadAngle = Vector2.new(60, 60)
+	snow.EmissionDirection = Enum.NormalId.Bottom
+	snow.Size = NumberSequence.new(0.35)
+	snow.Parent = dome
+	m.Parent = parent
+end
+
+function RECIPES.pine(parent, at, rng, pal)
+	local h = rng:NextNumber(0.8, 1.3)
+	local m = Instance.new("Model")
+	m.Name = "Pine"
+	disc(m, "Trunk", at + Vector3.new(0, 1.5 * h, 0), 3 * h, 1.2 * h, rgb(120, 80, 60))
+	for tier = 1, 3 do
+		local y = (2 + tier * 2.8) * h
+		local d = (10 - tier * 2.4) * h
+		disc(m, "Pine", at + Vector3.new(0, y, 0), 2.8 * h, d, pal.pines[rng:NextInteger(1, #pal.pines)])
+		deco(
+			disc(
+				m,
+				"Snow",
+				at + Vector3.new(0, y + 1.5 * h, 0),
+				0.4,
+				d * 0.8,
+				rgb(250, 252, 255),
+				Enum.Material.Snow
+			)
+		)
+	end
+	m.Parent = parent
+end
+
+function RECIPES.snowman(parent, at, rng)
+	local m = Instance.new("Model")
+	m.Name = "Snowman"
+	local face = CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	local white = rgb(250, 252, 255)
+	ball(m, "Base", at + Vector3.new(0, 2, 0), 4.4, white, Enum.Material.Snow)
+	ball(m, "Middle", at + Vector3.new(0, 5, 0), 3.4, white, Enum.Material.Snow)
+	ball(m, "Head", at + Vector3.new(0, 7.4, 0), 2.6, white, Enum.Material.Snow)
+	block(m, "Carrot", face * CFrame.new(0, 7.4, -1.6), Vector3.new(0.4, 0.4, 1.4), rgb(255, 140, 50))
+	disc(m, "Hat", at + Vector3.new(0, 9.2, 0), 1.6, 1.8, rgb(50, 50, 60))
+	disc(m, "Brim", at + Vector3.new(0, 8.5, 0), 0.25, 2.8, rgb(50, 50, 60))
+	block(m, "Scarf", face * CFrame.new(0, 6.3, 0), Vector3.new(2.8, 0.5, 2.8), rgb(230, 60, 70))
+	m.Parent = parent
+end
+
+function RECIPES.present(parent, at, rng, pal, i)
+	local m = Instance.new("Model")
+	m.Name = "Present"
+	local sz = rng:NextNumber(1.6, 2.8)
+	local cf = CFrame.new(at + Vector3.new(0, sz / 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	block(m, "Box", cf, Vector3.one * sz, pal.gifts[(i % #pal.gifts) + 1])
+	local ribbon = rgb(255, 245, 230)
+	deco(block(m, "Ribbon", cf, Vector3.new(sz + 0.05, sz + 0.05, 0.3), ribbon))
+	deco(block(m, "Ribbon", cf, Vector3.new(0.3, sz + 0.05, sz + 0.05), ribbon))
+	m.Parent = parent
+end
+
+function RECIPES.snowball(parent, at, rng)
+	local d = rng:NextNumber(0.6, 1.2)
+	deco(ball(parent, "Snowball", at + Vector3.new(0, 0.3, 0), d, rgb(250, 252, 255), Enum.Material.Snow))
+end
+
+-- Bubble Bay
+-- the landmark: a striped lighthouse with a glowing lamp
+function RECIPES.lighthouse(parent, at, _rng, _pal, _i, state)
+	local m = Instance.new("Model")
+	m.Name = "Lighthouse"
+	disc(m, "Rock", at + Vector3.new(0, 1, 0), 2, 18, rgb(150, 150, 160), Enum.Material.Slate)
+	for k = 0, 4 do
+		local stripe = if k % 2 == 0 then rgb(250, 250, 252) else rgb(230, 70, 70)
+		disc(m, "Tower", at + Vector3.new(0, 4 + k * 4, 0), 4, 10 - k * 0.9, stripe)
+	end
+	disc(m, "Deck", at + Vector3.new(0, 22.4, 0), 0.8, 9, rgb(60, 60, 70))
+	local lamp = ball(m, "Lamp", at + Vector3.new(0, 25, 0), 4.4, rgb(255, 236, 150), Enum.Material.Neon)
+	disc(m, "Cap", at + Vector3.new(0, 27.6, 0), 1.2, 6, rgb(230, 70, 70))
+	ball(m, "Tip", at + Vector3.new(0, 28.8, 0), 1.6, rgb(230, 70, 70))
+	if state.lights < 14 then
+		light(lamp, lamp.Color, 40, 2)
+		state.lights += 1
+	end
+	m.Parent = parent
+end
+
+function RECIPES.coral(parent, at, rng, pal, i)
+	local m = Instance.new("Model")
+	m.Name = "Coral"
+	local colour = pal.corals[(i % #pal.corals) + 1]
+	local h = rng:NextNumber(5, 8)
+	disc(m, "Stem", at + Vector3.new(0, h / 2, 0), h, 1.4, colour)
+	for _ = 1, 3 do
+		local bh = rng:NextNumber(3.5, 5.5)
+		local tilt = CFrame.new(at + Vector3.new(0, h * 0.6, 0))
+			* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+			* CFrame.Angles(math.rad(35), 0, 0)
+			* CFrame.new(0, bh / 2, 0)
+		block(m, "Branch", tilt, Vector3.new(1.1, bh, 1.1), colour)
+		ball(m, "Tip", (tilt * CFrame.new(0, bh / 2, 0)).Position, 1.8, colour)
+	end
+	m.Parent = parent
+end
+
+function RECIPES.seaweed(parent, at, rng, pal)
+	local m = Instance.new("Model")
+	m.Name = "Seaweed"
+	local green = pal.greens[rng:NextInteger(1, #pal.greens)]
+	local phase = rng:NextNumber(0, math.pi * 2)
+	for k = 0, 4 do
+		local sway = math.sin(phase + k * 1.1) * 0.7
+		local cf = CFrame.new(at + Vector3.new(sway, 1.3 + k * 2.4, 0)) * CFrame.Angles(0, phase, sway * 0.4)
+		deco(block(m, "Leaf", cf, Vector3.new(1.2, 2.6, 0.35), green))
+	end
+	m.Parent = parent
+end
+
+function RECIPES.shell(parent, at, rng, pal, i)
+	local d = rng:NextNumber(1.8, 3)
+	local colour = pal.corals[(i % #pal.corals) + 1]:Lerp(Color3.new(1, 1, 1), 0.5)
+	local cf = CFrame.new(at + Vector3.new(0, d * 0.2, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	blob(parent, "Shell", cf, Vector3.new(d, d * 0.5, d * 0.8), colour)
+end
+
+function RECIPES.starfish(parent, at, rng, pal)
+	local m = Instance.new("Model")
+	m.Name = "Starfish"
+	local colour = pal.corals[rng:NextInteger(1, #pal.corals)]
+	local turn = rng:NextNumber(0, math.pi * 2)
+	local base = at + Vector3.new(0, 0.2, 0)
+	deco(ball(m, "Middle", base, 0.9, colour))
+	for k = 0, 4 do
+		local cf = CFrame.new(base) * CFrame.Angles(0, turn + k * math.pi * 2 / 5, 0) * CFrame.new(0, 0, -0.8)
+		deco(block(m, "Arm", cf, Vector3.new(0.45, 0.25, 1.4), colour))
+	end
+	m.Parent = parent
+end
+
+-- a round leafy tree (Rainbow Falls)
+function RECIPES.tree(parent, at, rng, pal)
+	local h = rng:NextNumber(6, 10)
+	local m = Instance.new("Model")
+	m.Name = "Tree"
+	disc(m, "Trunk", at + Vector3.new(0, h / 2, 0), h, 1.4, rgb(140, 100, 70))
+	local green = pal.greens[rng:NextInteger(1, #pal.greens)]
+	ball(m, "Leaves", at + Vector3.new(0, h + 2, 0), 8, green)
+	ball(m, "Leaves", at + Vector3.new(1.8, h + 0.4, 1), 5.5, green:Lerp(Color3.new(1, 1, 1), 0.12))
+	m.Parent = parent
+end
+
+-- a striped beach umbrella (Bubble Bay)
+function RECIPES.umbrella(parent, at, rng, pal, i)
+	local m = Instance.new("Model")
+	m.Name = "Umbrella"
+	disc(m, "Pole", at + Vector3.new(0, 3.5, 0), 7, 0.4, rgb(250, 250, 252))
+	local tilt = CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15))
+	blob(
+		m,
+		"Canopy",
+		CFrame.new(at + Vector3.new(0, 7, 0)) * tilt,
+		Vector3.new(9, 2.4, 9),
+		pal.corals[(i % #pal.corals) + 1]
+	)
+	local towel = deco(
+		block(
+			m,
+			"Towel",
+			CFrame.new(at + Vector3.new(2.5, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0),
+			Vector3.new(3, 0.2, 5),
+			pal.corals[((i + 2) % #pal.corals) + 1]
+		)
+	)
+	towel.CastShadow = false
+	m.Parent = parent
+end
+
+function RECIPES.pearl(parent, at, rng)
+	deco(ball(parent, "Pearl", at + Vector3.new(0, 0.25, 0), rng:NextNumber(0.4, 0.7), rgb(250, 246, 255)))
+end
 -- Themes -----------------------------------------------------------------
 -- palette: island colours, bridge, bounce; decor: { recipe, count, where,
 -- min share, max share } where "main" is the main island, "isles" each
@@ -534,6 +895,7 @@ local THEMES = {
 		},
 	},
 	StarryNight = {
+		landmarkOut = 30, -- the moon stands toward the far edge
 		palette = {
 			top = rgb(76, 70, 140),
 			rim = rgb(150, 140, 220),
@@ -559,7 +921,118 @@ local THEMES = {
 			{ "speck", 10, "isles", 0.05, 0.9 },
 		},
 	},
+	RainbowFalls = {
+		landmarkOut = 40, -- the waterfall stands on the far side, facing the spawn
+		landmarkKeep = 20,
+		palette = {
+			top = rgb(150, 220, 140),
+			topMaterial = Enum.Material.Grass,
+			rim = rgb(240, 250, 255),
+			layers = { rgb(150, 170, 190), rgb(130, 150, 175), rgb(110, 130, 160), rgb(130, 150, 175) },
+			isleTop = rgb(170, 230, 150),
+			deck = rgb(240, 248, 255),
+			rail = rgb(200, 230, 255),
+			puff = rgb(250, 252, 255),
+			bounce = rgb(180, 140, 255),
+			bounceRim = rgb(230, 215, 255),
+			blooms = {
+				rgb(255, 120, 140),
+				rgb(255, 190, 90),
+				rgb(255, 240, 110),
+				rgb(120, 200, 255),
+				rgb(200, 150, 255),
+			},
+			greens = { rgb(90, 180, 90), rgb(120, 200, 100) },
+		},
+		decor = {
+			{ "waterfall", 1, "landmark" },
+			{ "fern", 18, "main", 0.15, 0.92 },
+			{ "fern", 2, "isles", 0.2, 0.75 },
+			{ "reeds", 10, "main", 0.2, 0.9 },
+			{ "tree", 10, "main", 0.3, 0.9 },
+			{ "tree", 1, "isles", 0.3, 0.6 },
+			{ "mossRock", 12, "main", 0.2, 0.95 },
+			{ "mossRock", 1, "isles", 0.3, 0.7 },
+			{ "flower", 40, "main", 0.1, 0.95 },
+			{ "flower", 5, "isles", 0.1, 0.85 },
+			{ "pond", 3, "main", 0.35, 0.75 },
+			{ "petal", 90, "main", 0.05, 0.97 },
+			{ "petal", 10, "isles", 0.05, 0.9 },
+		},
+	},
+	SnowglobeHills = {
+		landmarkKeep = 20, -- the snowglobe is wide
+		palette = {
+			top = rgb(248, 250, 255),
+			topMaterial = Enum.Material.Snow,
+			rim = rgb(220, 235, 255),
+			layers = { rgb(200, 215, 240), rgb(180, 200, 232), rgb(160, 182, 220), rgb(180, 200, 232) },
+			isleTop = rgb(240, 246, 255),
+			deck = rgb(255, 255, 255),
+			rail = rgb(200, 225, 255),
+			puff = rgb(240, 246, 255),
+			bounce = rgb(140, 200, 255),
+			bounceRim = rgb(220, 236, 255),
+			glows = { rgb(170, 220, 255), rgb(200, 240, 255), rgb(150, 200, 255) },
+			pines = { rgb(60, 140, 90), rgb(50, 120, 80), rgb(80, 160, 100) },
+			gifts = { rgb(230, 60, 70), rgb(60, 170, 90), rgb(70, 130, 230), rgb(255, 200, 60) },
+		},
+		decor = {
+			{ "snowglobe", 1, "landmark" },
+			{ "pine", 16, "main", 0.3, 0.92 },
+			{ "pine", 1, "isles", 0.3, 0.7 },
+			{ "snowman", 4, "main", 0.3, 0.85 },
+			{ "snowman", 1, "isles", 0.2, 0.6 },
+			{ "present", 12, "main", 0.25, 0.9 },
+			{ "present", 2, "isles", 0.2, 0.8 },
+			{ "crystals", 8, "main", 0.25, 0.94 },
+			{ "lantern", 8, "main", 0.3, 0.9 },
+			{ "snowball", 70, "main", 0.05, 0.97 },
+			{ "snowball", 8, "isles", 0.05, 0.9 },
+		},
+	},
+	BubbleBay = {
+		palette = {
+			top = rgb(250, 232, 190),
+			topMaterial = Enum.Material.Sand,
+			rim = rgb(190, 245, 235),
+			layers = { rgb(120, 210, 220), rgb(90, 180, 210), rgb(70, 150, 200), rgb(90, 180, 210) },
+			isleTop = rgb(255, 240, 205),
+			deck = rgb(220, 250, 245),
+			rail = rgb(120, 220, 210),
+			puff = rgb(235, 252, 250),
+			bounce = rgb(255, 140, 130),
+			bounceRim = rgb(255, 210, 200),
+			corals = {
+				rgb(255, 120, 110),
+				rgb(255, 170, 90),
+				rgb(255, 130, 190),
+				rgb(180, 130, 255),
+				rgb(255, 220, 120),
+			},
+			greens = { rgb(70, 190, 120), rgb(110, 210, 140) },
+		},
+		decor = {
+			{ "lighthouse", 1, "landmark" },
+			{ "coral", 16, "main", 0.2, 0.92 },
+			{ "coral", 2, "isles", 0.2, 0.75 },
+			{ "seaweed", 14, "main", 0.2, 0.92 },
+			{ "umbrella", 6, "main", 0.3, 0.85 },
+			{ "umbrella", 1, "isles", 0.2, 0.5 },
+			{ "seaweed", 1, "isles", 0.2, 0.7 },
+			{ "shell", 20, "main", 0.1, 0.95 },
+			{ "shell", 3, "isles", 0.1, 0.85 },
+			{ "starfish", 10, "main", 0.15, 0.95 },
+			{ "starfish", 1, "isles", 0.2, 0.8 },
+			{ "pond", 2, "main", 0.35, 0.75 },
+			{ "pearl", 70, "main", 0.05, 0.97 },
+			{ "pearl", 8, "isles", 0.05, 0.9 },
+		},
+	},
 }
+
+-- scatter recipes: tiny, may overlap anything, keep nothing clear
+local SMALL = { sprinkle = true, speck = true, petal = true, snowball = true, pearl = true }
 
 -- Building ---------------------------------------------------------------
 
@@ -623,6 +1096,10 @@ local function buildWorld(parent, id, theme)
 	keepOut(keep, spawnAt, 11)
 	keepOut(keep, centre + toHub * HOME_R, 12)
 	keepOut(keep, centre, 15) -- the landmark
+	local landmarkAt = centre + outward * (theme.landmarkOut or 0)
+	if theme.landmarkKeep then
+		keepOut(keep, landmarkAt, theme.landmarkKeep) -- a wide landmark keeps decor further off
+	end
 
 	-- small islands, bridges and the bounce cloud
 	local bridges = Instance.new("Folder")
@@ -654,15 +1131,14 @@ local function buildWorld(parent, id, theme)
 
 	-- decor
 	local decor = folderIn(model, "Decor")
-	local state = { lights = 0, side = toHub:Cross(Vector3.yAxis).Unit }
+	local state = { lights = 0, side = toHub:Cross(Vector3.yAxis).Unit, toHub = toHub }
 	for _, entry in theme.decor do
 		local recipe, count, where, minS, maxS = entry[1], entry[2], entry[3], entry[4], entry[5]
 		local make = RECIPES[recipe]
 		assert(make, "no decor recipe " .. tostring(recipe))
-		local small = recipe == "sprinkle" or recipe == "speck"
+		local small = SMALL[recipe] == true
 		if where == "landmark" then
-			local at = if recipe == "moon" then centre + outward * 30 else centre
-			make(decor, at, rng, pal, 1, state)
+			make(decor, landmarkAt, rng, pal, 1, state)
 		else
 			local targets = {}
 			if where == "main" then
@@ -741,6 +1217,12 @@ local CLOUD_LOOKS = {
 	Bubblegum = { slot = 2, body = rgb(196, 240, 226), puff = rgb(220, 250, 240), mark = "bubble" },
 	MoonCloud = { slot = 3, body = rgb(180, 190, 255), puff = rgb(205, 212, 255), mark = "moon" },
 	StarPuff = { slot = 4, body = rgb(255, 226, 120), puff = rgb(255, 238, 160), mark = "star" },
+	MistCloud = { slot = 5, body = rgb(226, 236, 248), puff = rgb(240, 246, 255), mark = "mist" },
+	PrismCloud = { slot = 6, body = rgb(230, 220, 255), puff = rgb(242, 236, 255), mark = "prism" },
+	Snowflake = { slot = 7, body = rgb(236, 246, 255), puff = rgb(250, 252, 255), mark = "flake" },
+	CocoaPuff = { slot = 8, body = rgb(214, 176, 146), puff = rgb(236, 210, 186), mark = "mug" },
+	Seafoam = { slot = 9, body = rgb(190, 245, 235), puff = rgb(220, 252, 246), mark = "foam" },
+	CoralPuff = { slot = 10, body = rgb(255, 192, 174), puff = rgb(255, 216, 204), mark = "coral" },
 }
 
 local MARKS = {}
@@ -793,6 +1275,78 @@ function MARKS.star(add, _body, top)
 	end
 end
 
+function MARKS.mist(add, _body, top)
+	for k = 0, 2 do
+		local b = add(
+			"Mist",
+			top * CFrame.new(-1.4 + k * 1.4, 0.8 + (k % 2) * 0.4, 0),
+			Vector3.one * (1.4 - k * 0.2),
+			rgb(150, 190, 230),
+			Enum.PartType.Ball,
+			Enum.Material.Glass
+		)
+		b.Transparency = 0.4
+	end
+end
+
+function MARKS.prism(add, _body, top)
+	for k, colour in RAINBOW do
+		add(
+			"Prism",
+			top * CFrame.new(0, 0.9, 0) * CFrame.Angles(0, 0, math.rad(-50 + k * 16)) * CFrame.new(0, 0.9, 0),
+			Vector3.new(0.3, 1.6, 0.3),
+			colour,
+			nil,
+			Enum.Material.Neon
+		)
+	end
+end
+
+function MARKS.flake(add, _body, top)
+	for k = 0, 2 do
+		add(
+			"Flake",
+			top * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.rad(k * 60)),
+			Vector3.new(0.25, 2.2, 0.25),
+			rgb(170, 220, 255),
+			nil,
+			Enum.Material.Neon
+		)
+	end
+end
+
+function MARKS.mug(add, _body, top)
+	add("Mug", top * CFrame.new(1.4, 0.8, 0), Vector3.new(1.2, 1.4, 1.2), rgb(230, 70, 70))
+	add("Cocoa", top * CFrame.new(1.4, 1.55, 0), Vector3.new(1, 0.15, 1), rgb(120, 70, 40))
+	add("Handle", top * CFrame.new(2.15, 0.8, 0), Vector3.new(0.3, 0.8, 0.3), rgb(230, 70, 70))
+end
+
+function MARKS.foam(add, _body, top)
+	for k = 0, 2 do
+		local b = add(
+			"Foam",
+			top * CFrame.new(-0.9 + k * 0.9, 0.7 + k * 0.5, 0),
+			Vector3.one * (0.7 + k * 0.25),
+			rgb(210, 245, 255),
+			Enum.PartType.Ball,
+			Enum.Material.Glass
+		)
+		b.Transparency = 0.35
+	end
+end
+
+function MARKS.coral(add, _body, top)
+	local colour = rgb(255, 110, 100)
+	add("Coral", top * CFrame.new(0, 0.9, 0), Vector3.new(0.4, 1.8, 0.4), colour)
+	for _, s in { -1, 1 } do
+		add(
+			"Coral",
+			top * CFrame.new(s * 0.5, 1.2, 0) * CFrame.Angles(0, 0, math.rad(-s * 40)),
+			Vector3.new(0.35, 1.2, 0.35),
+			colour
+		)
+	end
+end
 local function cloudTemplates(ids)
 	local clouds = Templates.Clouds
 	local base = clouds:FindFirstChild("Rainy")
