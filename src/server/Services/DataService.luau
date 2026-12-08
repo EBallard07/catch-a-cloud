@@ -26,6 +26,7 @@ type Session = { profile: any, active: boolean }
 
 local sessions: { [Player]: Session } = {}
 local loadedListeners: { (Player, number) -> () } = {}
+local messageHandler: ((Player, any, () -> ()) -> ())? = nil
 local store: any
 local dataChanged: RemoteEvent
 
@@ -109,6 +110,13 @@ local function onPlayerAdded(player: Player)
 		task.spawn(listener, player, offline)
 	end
 	sendView(player)
+	-- D28d: gifts and trades arrive as ProfileStore messages, kept in the
+	-- profile until handled, even across servers and while offline
+	profile:MessageHandler(function(message, processed)
+		if messageHandler and session.active then
+			messageHandler(player, message, processed)
+		end
+	end)
 end
 
 -- True once the player's save is loaded and its session is still active.
@@ -136,6 +144,56 @@ function DataService.update(player: Player, mutate: (DataSchema.Data) -> ()): bo
 	end
 	sendView(player)
 	return true
+end
+
+-- Asks ProfileStore to save now (after a Robux purchase, D28c). Returns false
+-- if the session has ended. ProfileStore queues the write; it does not yield.
+function DataService.saveNow(player: Player): boolean
+	local session = activeSession(player)
+	if not session then
+		return false
+	end
+	session.profile:Save()
+	return true
+end
+
+-- Saves now and waits until the write has landed (D28d: a gift or trade only
+-- goes on once the giver's save without the items is safely stored). False if
+-- the session ended or no save landed within `timeout` seconds.
+function DataService.saveAndWait(player: Player, timeout: number): boolean
+	local session = activeSession(player)
+	if not session then
+		return false
+	end
+	local landed = false
+	local conn = session.profile.OnAfterSave:Connect(function()
+		landed = true
+	end)
+	session.profile:Save()
+	local deadline = os.clock() + timeout
+	while not landed and os.clock() < deadline and session.active do
+		task.wait(0.1)
+	end
+	conn:Disconnect()
+	return landed and session.active
+end
+
+-- Leaves `message` in another player's profile (ProfileStore:MessageAsync):
+-- it waits there until their server handles it. Yields. False on failure.
+function DataService.sendMessage(userId: number, message: any): boolean
+	local ok, sent = pcall(function()
+		return store:MessageAsync(DataConfig.KeyPrefix .. userId, message)
+	end)
+	if not ok then
+		warn("[DataService] message to " .. userId .. " failed: " .. tostring(sent))
+	end
+	return ok and sent == true
+end
+
+-- Who handles arriving messages: handler(player, message, processed). The
+-- handler must call processed() once the message is safely applied.
+function DataService.onMessage(handler: (Player, any, () -> ()) -> ())
+	messageHandler = handler
 end
 
 -- Calls `listener(player, offlineSeconds)` each time a save finishes loading.

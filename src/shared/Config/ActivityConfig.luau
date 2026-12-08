@@ -103,14 +103,25 @@ local ActivityConfig = {
 		HeightAboveGround = 2.5,
 	},
 	Storm = {
+		-- D28e: the hub storm boss. The Storm King hangs over the plaza's
+		-- StormArena; storm clouds circle it and every catch of one is a hit.
 		EverySeconds = 8 * 60, -- about this long between storms (D10, Ciel's call)
 		Jitter = 0.25, -- each wait is EverySeconds times (1 - Jitter) to (1 + Jitter)
 		FirstDelaySeconds = 3 * 60, -- the first storm comes sooner, so new servers see one
-		LastsSeconds = 90,
-		GoalBase = 6,
-		GoalPerPlayer = 4,
-		GoalMax = 30,
-		Reward = 50, -- Sunbeams to every player in the server when the goal is reached
+		LastsSeconds = 120,
+		HPPerPlayer = 3, -- hits needed per player in the server
+		HPMin = 6,
+		HPMax = 40,
+		OrbitClouds = 6, -- storm clouds circling at once (a caught one comes back)
+		OrbitRadius = 26, -- studs from the arena centre
+		CloudHeight = 12, -- studs above the arena floor
+		KingHeight = 34,
+		CloudType = "Rainy", -- the model and the cloud a catch adds (stand-in until Codex's StormCloud)
+		RespawnSeconds = 2,
+		Reward = 60, -- Sunbeams to each player who hit the King, when it is driven off
+		RewardFluff = 20,
+		PrizeChance = 0.25, -- chance per win of the storm-only Storm Aura, for players without one
+		Prize = "StormAura",
 	},
 }
 

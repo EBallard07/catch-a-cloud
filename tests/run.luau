@@ -22,6 +22,18 @@ local specs = {
 	require("./WorldPages.spec"),
 	require("./PetsCritters.spec"),
 	require("./SixWorlds.spec"),
+	require("./CloudSpots.spec"),
+	require("./UiMath.spec"),
+	require("./CloudNames.spec"),
+	require("./SoundConfig.spec"),
+	require("./Nimbus.spec"),
+	require("./GrowByPlaying.spec"),
+	require("./Island.spec"),
+	require("./Social.spec"),
+	require("./DevTools.spec"),
+	require("./Codes.spec"),
+	require("./Collectables.spec"),
+	require("./Transfer.spec"),
 }
 
 local passed, failed = 0, 0

@@ -29,14 +29,27 @@ type Tracked = {
 	variant: string?,
 	glow: Highlight?,
 	pillar: Part?,
+	-- D27 S4 living clouds: eyes that blink, which way the face points, and how
+	-- much the cloud is paying attention to the player (0 to 1)
+	eyes: { SpecialMesh },
+	faceAngle: number?,
+	nextBlink: number,
+	look: number,
+	phase: number,
 }
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds" -- ships with every client
 local BOB = 0.5 -- studs; display only, the catch range uses positionOf
+local LOOK_RANGE = 30 -- studs: a cloud this close turns to look at the player (D27 S4)
+local BLINK_TIME = 0.12 -- seconds the eyes stay shut
 local PILLAR_HEIGHT = 160
 local CREAM = Color3.fromRGB(255, 250, 238)
 
 local tracked: { [string]: Tracked } = {}
+-- D27: clouds move, so effects listen for a cloud leaving and arriving nearby
+local leftListeners: { (Vector3, string?) -> () } = {}
+local arrivedListeners: { (Vector3, string?) -> () } = {}
+local NEARBY = 150 -- studs; further away a removal may just be streaming, so no puff
 local follower: Model? = nil
 local player = Players.LocalPlayer
 
@@ -166,16 +179,55 @@ local function track(model: Instance)
 	then
 		return
 	end
+	-- the face points from the pivot toward the eyes (D27 S4); clouds without
+	-- Eye parts (Sunny is one mesh) still turn and bob but never blink
+	local eyes = {}
+	local eyeSum = Vector3.zero
+	local pivot = model:GetPivot()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == "Eye" then
+			-- eyes are Ball parts, which keep a round Size: a sphere mesh can squash
+			local mesh = d:FindFirstChildOfClass("SpecialMesh")
+			if not mesh then
+				local made = Instance.new("SpecialMesh")
+				made.MeshType = Enum.MeshType.Sphere
+				made.Parent = d
+				mesh = made
+			end
+			table.insert(eyes, mesh :: SpecialMesh)
+			eyeSum += pivot:PointToObjectSpace(d.Position)
+		end
+	end
+	local faceAngle = nil
+	if #eyes > 0 and Vector2.new(eyeSum.X, eyeSum.Z).Magnitude > 0.01 then
+		faceAngle = math.atan2(eyeSum.X, eyeSum.Z)
+	end
 	tracked[id] = {
 		model = model,
 		params = CloudPath.params(seed, radius, speed),
 		home = home :: Vector3,
 		spawnTime = spawnTime,
 		hiddenUntil = 0,
+		eyes = eyes,
+		faceAngle = faceAngle,
+		nextBlink = os.clock() + 1 + math.random() * 4,
+		look = 0,
+		phase = math.random() * math.pi * 2,
 	}
 	local t = tracked[id]
 	addSparkles(model)
 	applyVariant(t)
+	-- a cloud that just appeared nearby (a move, D27) gets a little sparkle
+	if Workspace:GetServerTimeNow() - spawnTime < 3 then
+		local here = CloudVisualController.positionOf(id)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if here and root and root:IsA("BasePart") and (here - root.Position).Magnitude < NEARBY then
+			local cloudType = model:GetAttribute("CloudType")
+			for _, listener in arrivedListeners do
+				task.spawn(listener, here, if type(cloudType) == "string" then cloudType else nil)
+			end
+		end
+	end
 	model:GetAttributeChangedSignal("Variant"):Connect(function()
 		if tracked[id] == t then
 			applyVariant(t)
@@ -242,6 +294,17 @@ function CloudVisualController.onCaught(id: string, hideSeconds: number)
 	follower = copy
 end
 
+-- Calls `listener(position, cloudType)` when a visible cloud near the player
+-- poofs away (it moved, D27).
+function CloudVisualController.onLeft(listener: (Vector3, string?) -> ())
+	table.insert(leftListeners, listener)
+end
+
+-- Calls `listener(position, cloudType)` when a cloud appears near the player.
+function CloudVisualController.onArrived(listener: (Vector3, string?) -> ())
+	table.insert(arrivedListeners, listener)
+end
+
 function CloudVisualController.start()
 	local folder = Workspace:WaitForChild("Clouds")
 	folder.ChildAdded:Connect(track)
@@ -251,6 +314,17 @@ function CloudVisualController.start()
 	folder.ChildRemoved:Connect(function(child)
 		local id = child:GetAttribute("CloudId")
 		local t = if type(id) == "string" then tracked[id] else nil
+		-- a visible cloud leaving close by moved (D27): puff where it was
+		if t and type(id) == "string" and CloudVisualController.isVisible(id) then
+			local here = CloudVisualController.positionOf(id)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if here and root and root:IsA("BasePart") and (here - root.Position).Magnitude < NEARBY then
+				local cloudType = child:GetAttribute("CloudType")
+				for _, listener in leftListeners do
+					task.spawn(listener, here, if type(cloudType) == "string" then cloudType else nil)
+				end
+			end
+		end
 		if t and t.pillar then
 			t.pillar:Destroy()
 		end
@@ -261,6 +335,9 @@ function CloudVisualController.start()
 
 	RunService.RenderStepped:Connect(function(dt)
 		local serverNow = Workspace:GetServerTimeNow()
+		local clock = os.clock()
+		local rootPart = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local playerPos = if rootPart and rootPart:IsA("BasePart") then rootPart.Position else nil
 		local here = player:GetAttribute("World") or "Meadow"
 		for id, t in tracked do
 			if t.hiddenUntil > 0 and serverNow >= t.hiddenUntil then
@@ -273,10 +350,30 @@ function CloudVisualController.start()
 			end
 			local pos = CloudVisualController.positionOf(id)
 			if pos then
-				local bob = Vector3.yAxis * math.sin(serverNow * 1.6 + t.params.px) * BOB
-				t.model:PivotTo(
-					CFrame.new(pos + bob) * CFrame.Angles(0, math.sin(serverNow * 0.3 + t.params.px) * 0.4, 0)
-				)
+				-- living clouds (D27 S4): close by, a cloud turns to look at the
+				-- player and bobs faster, as if excited; it blinks now and then
+				local near = playerPos ~= nil and (playerPos - pos).Magnitude < LOOK_RANGE
+				t.look += ((if near then 1 else 0) - t.look) * math.min(1, dt * 3)
+				t.phase += dt * (1.6 + 2.4 * t.look)
+				local bob = Vector3.yAxis * math.sin(t.phase) * BOB * (1 + 0.6 * t.look)
+				local yaw = math.sin(serverNow * 0.3 + t.params.px) * 0.4
+				local face = t.faceAngle
+				if face and playerPos and t.look > 0.01 then
+					local to = playerPos - pos
+					local want = math.atan2(to.X, to.Z) - face
+					local diff = (want - yaw + math.pi) % (2 * math.pi) - math.pi
+					yaw += diff * t.look
+				end
+				t.model:PivotTo(CFrame.new(pos + bob) * CFrame.Angles(0, yaw, 0))
+				if #t.eyes > 0 and clock >= t.nextBlink then
+					local shut = clock - t.nextBlink < BLINK_TIME
+					for _, mesh in t.eyes do
+						mesh.Scale = if shut then Vector3.new(1, 0.15, 1) else Vector3.one
+					end
+					if not shut then
+						t.nextBlink = clock + 2 + math.random() * 4
+					end
+				end
 				-- Rainbow (D23): colours cycle slowly; the pillar stands on the cloud
 				-- and hides while this player can't catch it again
 				if t.variant == "Rainbow" then

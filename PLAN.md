@@ -984,3 +984,328 @@ critter on a small island, see each sky look, and keep the console clean.
 - Also changed while reading the code: small islands sit 185 to 200 studs out (radius 35 to
   40), so each bridge spans about 40 studs. The world looks, the ambience and the cloud
   template list move into config, so a new world needs no code.
+
+## 22. D27 Sky Island: a goal, a soul and each other (Emile 2026-12-07)
+
+**Emile's words.** "I want everyone to use the Track. cloud location should be randomized. There
+should be a clear goal for the game. There should be a way players can interact with each other
+(like trading, or something else). The game looks boring a soulless at the moment and that needs
+to be changed." Choices: goal "Grow the best sky island", island growth "Levels + decor slots
+(Recommended)", social "Trading", "Giant team clouds" and "Gifts and garden visits", sound "Yes,
+add sound (Recommended)" (lifts the D21 sound hold; free Roblox library audio only, no uploads).
+Standing order: "do not ask for permission I accept all future changes."
+
+**What is wrong today (looked first).** Players alternate Ring and Track by join order and the
+owner sees a Ring/Track switch. Every cloud spawns once at server start at evenly spaced angles and
+never moves, so its spot is learned in a minute. There is no end goal, only a loop. The only shared
+thing is the storm bar. The catch, the core moment, is a grey box with a white dot: the player never
+sees the cloud. No sound, no music, no character, no story, and the HUD covers half the screen.
+Home islands are 37.5 studs wide, 8 of them 64 studs apart around the hub: no room to grow.
+
+### Slices (each ends with all checks, a Studio playtest and a commit of 20 files or fewer)
+
+**S1 Track for everyone.** D15 closes as Track. Remove Ring: `CatchConfig.Styles`, the join-order
+split (`DevAccess.styleForJoin`, the `CatchStyle` attribute), `SubmitRing`, the ring branch of
+`MinigameUI` and `CatchController`, the Ring/Track switch, ring maths and specs. `BeginCatch` takes
+only a cloud id. Telemetry keeps the style field ("Track") so old and new events line up.
+
+**S2 Random clouds.** Pure `src/shared/CloudSpots.luau`: random points across a world's islands
+(any island, any angle, distance inside the type's band, kept 20 studs from other clouds and out of
+spawn and portal zones), seeded so tests can check it. CloudService: start clouds at random spots;
+each roaming cloud lives a random 70 to 150 s, then poofs (client puff and fade) and reappears at a
+new random spot (new record, new id). A caught roaming cloud poofs 1.5 s after the catch and
+reappears elsewhere 3 to 6 s later, so the sky keeps changing and rare clouds are a race (catches
+were per player; this makes them per cloud, a change to the prototype flag noted in DECISIONS).
+Starter clouds stay put. A challenge keeps a snapshot of its cloud's record, so anyone mid-catch
+when the cloud moves still finishes against the path they saw; a cloud with a variant keeps it until
+it moves. Cloud count per world is unchanged.
+
+**S2b UI overhaul (Emile, mid-build: "improve the UI as well so it is not as plain and boring").**
+Today every panel is a flat cream box with dark text, buttons are plain rectangles, and nothing
+moves. Ciel's calls, built as one shared kit so every later slice uses it:
+- New client module `src/client/UiKit.luau`: a candy-sky palette (sky blue to lilac gradients,
+  sunshine yellow, bubblegum pink, mint), panels with a soft gradient, a thick white outline and a
+  coloured header ribbon with an icon; chunky 3D buttons (darker bottom edge, press-down squash,
+  hover grow, a tap sound once S3 lands); pill counters with an icon bubble; progress bars with a
+  shine stripe; pop-in and pop-out tweens (scale + fade, 0.18 s, no flashing).
+- Icons are emoji in round coloured bubbles (built-in text, no uploads): sun for Sunbeams, cloud
+  for fluff, book, paw for pets, sticker star, up-arrow for upgrades, house for the island, gift,
+  handshake for trades.
+- HUD redo: wallet becomes two pill counters at the top left that bounce and count up when they
+  change; Sky Quests become a compact card with icons and a ribbon; the right-hand buttons fold
+  into one round Menu button that fans out icon buttons; the CATCH button gets a cloud icon, a
+  gentle idle pulse when a cloud is in range, and a ring that fills while the catch runs; feedback
+  lines become toasts that slide in with an icon.
+- Restyle every existing window (Cloud Book, Upgrades, Pets, Stickers, world unlock card, storm
+  bar) to the kit. Phone check: every tap target at least 44 points (fixes the 27-point tabs and
+  Close buttons from the open list).
+- *Readable names (Emile: "names are also hard to read and get blocked").* Every floating label
+  (portal world names and prices, home island signs, plot labels, critter badges, float text)
+  goes through one `UiKit.nameTag`: a rounded pill with a dark translucent backing, a bold
+  outlined font, size kept readable by distance (a fixed pixel size with a max distance),
+  `AlwaysOnTop` so walls, trees and arches never cut it, and `LightInfluence = 0` so night worlds
+  don't dim it. Portal tags sit above the arch top, not inside it; tags fade out past 160 studs so
+  the sky isn't cluttered.
+- Files: UiKit (new), HudController, QuestUI, BookUI, UpgradeUI, PetUI, StickerUI, PortalController
+  (unlock card and name tags), GardenService (plot labels), CritterController (badges), EffectsController, StormController (bar), CatchController (toasts). Pure layout maths stays testable
+  in `src/shared/UiMath.luau` (+spec: count-up steps, fan-out positions, 44-point minimum).
+
+**S3 Soul, part 1: the catch and sound.** The Track panel shows the real cloud (a ViewportFrame
+clone of its model, face included) wobbling on the same CatchMath path, and the net is a drawn
+hoop. While netted the cloud squishes and its eyes widen; on success it spins into the net with a
+"pop", sparkles and the cloud's name ("Caught: Mo the Moon Cloud"); on a miss it puffs a raspberry
+and drifts off. New `SoundController` + `src/shared/Config/SoundConfig.luau`: catch chime, net
+swish, cloud giggle, miss puff, level up fanfare, coin tick, UI tap, and soft looping music per world
+(free Roblox library audio found with Studio's asset search; IDs in config; a missing ID is skipped
+silently). A sound button cycles Music+SFX / SFX only / off, saved in a new `settings` field.
+
+**S4 Soul, part 2: Nimbus and living clouds.** Nimbus, a small friendly cloud spirit built from
+parts (white puffs, big eyes, rosy cheeks), lives on your island and floats beside you at home. It
+greets you, gives one tip at a time from a short list (first catch, first plant, island level up,
+a trade request, a Giant Cloud), cheers on level ups, and never nags (each tip shown once, then
+only on request by tapping Nimbus). Roaming clouds blink, turn to look at a nearby player, bob
+faster when you get close, and each catchable cloud has a name from a per-type list. HUD tidy:
+the right-side buttons fold into one Menu button; quests fold to a single line on phones.
+
+**S4b The first five minutes, and growing by playing (Emile, mid-build: "the start of the game is
+pretty boring as well. waiting for the plants to grow is not compelling for the younger
+audience.").** Today plants take 2, 5 and 10 minutes with nothing to do but wait, and the first
+minute is "walk to a cloud, catch it". Ciel's calls:
+- *Growth comes from playing, not waiting.* Every catch you make sends a little rain or sun puff
+  flying from the cloud to each of your planted plots (+25 % growth each, matching weather +40 %),
+  with a visible sprout jump. Tapping a growing plant waters it (+8 %, a sparkle and a giggle,
+  once per plant every 4 s). Timed growth stays as a slow background (offline growth unchanged),
+  but a player who keeps catching harvests in about a minute. First plant on a new save grows in
+  20 s with nothing else needed, so the first harvest lands inside the first two minutes.
+- *Harvest is a moment.* The plant pops, Sunbeam coins burst out and fly to the wallet with a coin
+  tick; rare chance (1 in 8) of a "Giant" plant that pays triple and bounces.
+- *A guided opening instead of random quests.* Nimbus meets you at spawn: "Your island is tiny! Let's
+  catch clouds to make it grow!" Five steps, one at a time, each with a light trail and a cheer:
+  catch a cloud, plant a seed, catch two more and watch it grow, harvest, grow your island to
+  level 2. Island level 2 is priced so these five steps pay for it (about 4 minutes), so the island
+  visibly grows in the first session. Then normal Sky Quests start. Saved as `intro` (step number),
+  skipped for players who already have catches.
+- *Something happens right away.* A starter Golden cloud at spawn for the very first catch only,
+  and the first catch gives a free decor item (a little lamp) placed on your island by Nimbus.
+- Files: Garden pure (+spec, catch and water boosts), GardenService, GardenController, PlantTypes,
+  Intro pure (+spec), IntroController, QuestService (holds quests until the intro ends),
+  DataSchema (`intro`, validated 0..6).
+
+**S5 The goal: grow the best sky island.**
+- *Where islands live.* The 8 home islands move from the hub ring (radius 84) to their own ring at
+  radius 700, about 530 studs apart (a place edit, saved with the place). The hub gets a Home
+  portal; each island gets a Hub portal (the D25 portal system). Falls send you to your own island.
+- *Levels 1 to 10* (`src/shared/Island.luau` pure, `src/shared/Config/IslandConfig.luau`). Each
+  level costs Sunbeams + fluff and needs a total catch count (placeholders, level 2 = 300 Sunbeams,
+  20 fluff, 15 catches, rising to level 10 = 25,000 Sunbeams, 900 fluff, 600 catches). Every level
+  adds land: a generated ring of soft island blobs (server-built from the save, seeded by the
+  island slot, so it is the same every visit), plus 2 or 3 new decor slots. Level 5 adds a pond and
+  waterfall, level 8 a second floating tier with a bridge, level 10 the Sky Palace.
+- *Decor slots.* A glowing slot on your island; tap it, pick an owned item (lamps, fountain,
+  rainbow arch, swing, treehouse, cloud statue, flower arch, lighthouse, cloud whale topiary...),
+  or clear it. Items are bought with Sunbeams in the island shop, won from Giant Clouds or given
+  as gifts. Built from parts by `tools/BuildDecor.luau` into `ReplicatedStorage/Templates/Decor`.
+- *Your clouds live there.* Up to 12 of your caught clouds (rarest first) float and bob around your
+  island, cosmetic only, so a visitor sees your collection.
+- *Island Score* = level x 100 + decor points + 5 per unique Cloud Book entry + Hearts. Shown on a
+  sign at your island and on a hub board of the top islands in the server; the leaderboard column
+  changes from Clouds to Island.
+- Save: new `island = { level, decor = { [slot] = itemId }, items = { [itemId] = count }, hearts }`,
+  added by reconcile (no version bump), validated (unknown items dropped, slots above the level's
+  count cleared, counts clamped).
+
+**S6 Visits, watering, Hearts and gifts.** A Visit list (Menu) shows every player in the server with
+their island level; tapping teleports you to their island's arrival pad (the same portal travel
+code). At someone else's island you can water each grown-in-progress plot once per visit-day
+(+10 % growth to their plot, +3 Sunbeams to you, at most 20 waters a day per visitor, server
+checked), and give the island one Heart per day (shown on their sign, counted in the score). Gifts:
+from the Menu, give one of your clouds (not one on a plot or your pet) or one decor item to a player
+in the server; they see "Sam sent you a Golden Sunny Cloud!" with Accept or No thanks; declined or
+timed-out gifts come back. Gifts are rate limited (one per 20 s, 30 a day).
+
+**S7 Trading.** Walk up to a player and tap Trade (or pick them in the Visit list). They get a request
+(Accept / No; requests can be turned off in settings; one request per player per 30 s). Trade window:
+each side offers up to 4 clouds and up to 4 decor items (no Sunbeams or fluff, so nothing can be
+"sold"), both sides see both offers live with rarity tags, and any change resets both Ready marks
+and starts a 3 s lock before Ready can be pressed again. Both Ready, then both Confirm, and the
+server re-checks both saves (items still owned, not on a plot or set as pet, both collections have
+room, both sessions active) and runs the durable two-phase hand-off in the Codex section below. Leaving, falling, a portal trip or 90 s idle cancels the trade. Every trade is logged to
+Telemetry (who, what) so a scam report can be checked. Trades only move things earned for free.
+
+**S8 Giant team clouds.** About every 6 min (randomised) a Giant Cloud (3x size, its world's
+colours, slow drift) appears in a world with at least one player, announced to that world:
+"A Giant Cloud! Catch it together!". Anyone near it starts a team Track catch; each successful
+Track adds one "pull" to a shared bar. Goal = 2 pulls per player in that world (min 3, max 16) in
+75 s. Cleared: everyone who pulled gets Sunbeams + fluff and a Giant Cloud prize (a decor item,
+a new one if they lack any). Missed: "It floated away. Next time!", no penalty. A solo player can
+clear it alone with the minimum goal. Studio-only `GiantForce` attribute starts one for tests.
+
+**S9 Finish.** Phone emulator pass (portrait and landscape), frame budget check (generated island
+parts per island capped at about 400; only islands within streaming radius render), Codex branch
+review, fixes, logs, handoff.
+
+### Data flow (new parts)
+Catch granted -> CatchService -> EconomyService (as now) -> CloudService.relocateLater(cloud).
+Island level up / decor set -> IslandService validates with `Island.luau` in one
+`DataService.update` -> sends the view -> IslandBuilder (server) rebuilds that island's Growth
+folder -> clients see it. Trade -> TradeService holds the session in memory, both clients get
+`TradeFeed` updates, the swap uses `DataService.updateTwo(a, b, fn)` (new: checks both sessions,
+runs fn on both data tables without yielding, sends both views). Gifts reuse the same pair update.
+
+### Edge cases
+Cloud moves mid-catch (snapshot). Player trades away a cloud that is on a plot or their pet
+(refused at offer time and again at swap). Trade partner leaves (cancel, nothing moved). Collection
+full (trade refused with a reason). Gift to someone whose save is not loaded (refused). Visiting an
+island whose owner leaves (you are sent back to the hub). Island owner below a slot's level after a
+config change (decor kept in `items`, slot cleared). Old saves (reconcile adds `island`, `settings`).
+Two players join and get the same island slot (WorldService already assigns one owner per home).
+A player with no island slot free (9th player): plays from the hub; their island data is kept and
+shown when a slot frees up (8 is the server size today, so set MaxPlayers to 8 in place settings).
+
+### Files (by slice, about 60 in all; each commit 20 or fewer)
+S1: CatchConfig, CatchService, CatchMath (+spec), DevAccess (+YoungAudience spec), Remotes,
+CatchController, MinigameUI, Telemetry. S2: CloudSpots (new, +spec), CloudService, CatchService,
+CloudVisualController, CloudTypes. S3: SoundConfig, SoundController (new), MinigameUI,
+EffectsController, DataSchema (+spec), HudController. S4: Nimbus (new pure tips module + spec),
+NimbusController, CloudVisualController, HudController, CloudNames config. S5: Island (+spec),
+IslandConfig, IslandService, IslandBuilder, IslandUI, tools/BuildDecor.luau, tools/MoveHomes.luau,
+WorldService, InventoryService, DataSchema. S6: SocialService, VisitUI, GiftUI, Social pure (+spec).
+S7: Trade pure (+spec), TradeService, TradeUI, DataService (updateTwo). S8: Giant pure (+spec),
+GiantService, GiantController. Plus Remotes, init files, tests/run, this file, DECISIONS.
+
+### How to test
+Lune: no Ring code paths left; CloudSpots stays on islands, keeps spacing and bands, avoids spawn
+zones, is deterministic; Island level costs, slot counts, score maths, decor validation, old saves
+gain `island`; Trade state machine (offer limits, change resets Ready and lock, both confirm, swap
+re-check refuses plot/pet/missing/full, cancel moves nothing); gift accept/decline/timeout returns
+the item; water and Heart daily caps; Giant goal scaling and payout to pullers only. Studio
+(MCP, two test players via the Server/Client models where possible): catch with Track only; watch
+clouds relocate after catches and timers; a catch that started before a relocation still lands;
+level an island to 3 with a dev grant, place decor, see it rebuilt on rejoin; visit, water, Heart;
+gift and trade between two players; force a Giant Cloud and clear it; sound plays and mutes;
+console clean; phone emulator screenshots of the catch, the island and the trade window.
+
+### Not taken
+Free build mode (Emile chose slots). Trading Sunbeams or fluff (lets kids be "bought"). Stealing.
+Paid decor or paid luck (project rules; D6 stays open). Global (cross-server) leaderboards: a
+later step, needs an OrderedDataStore and its own check.
+
+### Codex adversarial review (2026-12-07): needs attention, 4 findings, all taken
+1. *Relocation vs an in-flight catch (high).* The challenge stores the cloud record itself
+   (`challenge.cloud`), and range checks, the grant and the reward all read that record, never a
+   fresh lookup by id. Relocation always makes a new record with a new id (ids never reused), so a
+   catch can't be paid against the wrong cloud. Test: start a catch, relocate, submit, still paid.
+2. *Trades and gifts are not crash-atomic across two profiles (high).* Transfers become a durable,
+   idempotent two-phase hand-off instead of "one step then save":
+   - *Prepare.* In one non-yielding pass, each giver's items leave their save and go into
+     `outbox[transferId] = { to, items, state = "prepared" }` (the items exist only there now).
+     Both profiles are saved (`Profile:Save()`), and the server waits for both.
+   - *Commit.* A record `Transfer_<id>` in a small DataStore `Transfers` is set to "committed" with
+     `UpdateAsync` (only if not already "aborted"). Then each outbox is sent to the other player as a
+     ProfileStore message (`ProfileStore:MessageAsync`, stored in their profile even if they leave)
+     and marked "sent".
+   - *Receive.* `Profile:MessageHandler` adds the items once, keyed by transferId (a bounded
+     `received` list stops a repeat from paying twice), then marks the message processed.
+   - *Recovery on every load.* A "prepared" outbox entry checks `Transfer_<id>`: committed -> send
+     it; missing -> write "aborted" (only if not committed) and give the items back; aborted -> give
+     them back. A "sent" entry is cleared. So a crash at any point either completes both sides or
+     returns both sides' items; nothing is duplicated or lost.
+   - Gifts are one-sided: prepare (outbox + save), message, receive; the recipient's Accept is asked
+     before prepare, and a declined gift is never prepared. Recovery resends a prepared gift.
+   - Pure `src/shared/Transfer.luau` holds the decisions (what recovery does for each state, dedupe)
+     so Lune tests every crash point. Trades and gifts are never called "atomic" in UI or docs.
+3. *Reconcile-only rollout (medium).* `DataSchema.repair` fully rebuilds `island`, `settings`,
+   `outbox` and `received`: level an integer 1..10, hearts an integer >= 0, decor only on slots that
+   exist at that level and only items in config, item counts integers 0..99, settings sound one of
+   three values, outbox entries well-formed (bad ones returned to the owner's items, never dropped),
+   `received` capped at 200 ids. `validate` rejects anything else, and each rule has a spec.
+4. *Home move vs PersistentPerPlayer streaming (medium).* The persistent home stays only the small
+   core (pad, plots, sign). Generated growth goes in `Workspace/World/IslandGrowth/Slot_<n>` as
+   separate Atomic models that stream normally (never persistent). Budget: at most 350 generated
+   parts and 12 floating clouds per level-10 island; at 530 studs apart a player streams their own
+   island plus at most two neighbours, so about 1,100 parts from islands at worst. Checked in Studio
+   by counting a client's streamed parts with three level-10 islands, then on the phone emulator.
+
+### Needs Emile's named yes at the end
+Saving the place (homes moved, new portals, decor templates), pushing the branch, opening the PR.
+Setting MaxPlayers is a place setting, included in the place save.
+
+## 23. D28 The Grand Sky Plaza, codes, developer tools, Codex builds the art (Master 2026-12-07)
+
+Master: "one huge central island where players can meet up, meet new people, buy cosmetics and
+collectables (coils, movement items, pets, etc.), trade pets and other in game collectables, and
+where players would fight the cloud storm. Nimbus the cloud should only be visible by the player it
+is talking to and should be exclusive for each player. there also should be special limited time
+codes to help players with progression and as the lead developer I should have access to developer
+commands in game that can give me infinite money/currency, teleportation between worlds, and access
+to all collectables and items. Make sure before settling on any model to defer that task to chatgpt.
+I will have codex connect to blender to create the models ... Claude Code's job is coding and
+developing aspects of the game. Codex will create the worlds and models used for the gameplay. This
+includes but is not limited to: Worlds, clouds, pets, what the UI looks like, icons, and more."
+Choices: shop "Sunbeams + Robux cosmetics"; coils "Small edge"; storm "Hub storm boss".
+
+### Who builds what
+- *Codex (via Blender) builds every model and visual design:* the plaza and all worlds, clouds,
+  pets, collectables, decor, Nimbus, the UI look and icons. Claude never settles a model; any shape
+  Claude builds in code (decor shapes, island growth blobs, Nimbus parts, the score board) is a
+  *stand-in* that the game drops as soon as Codex's template with the agreed name exists.
+- *Claude builds the code:* rules, saves, services, remotes, UI behaviour, tests, and the asset
+  contract (names, pivots, sizes, tags) Codex builds to. Handoff:
+  `~/CIEL/Claude/_handoffs/outbox/catch-a-cloud-models-to-codex-2026-12-07.md`.
+- *The contract:* models go on the `Workspace/Templates` shelf (moved to ServerStorage at start,
+  `Assets.clone`), each under `Templates/<Kind>/<Id>`; `AssetContracts` checks names and pivots.
+  The plaza replaces `Workspace/World/Shared` and marks its spots with tagged parts (below), so the
+  code never hard-codes plaza positions.
+
+### The Grand Sky Plaza (the huge central island)
+Everyone spawns here. Home islands stay around it (walkable petals, D27 S5); Sky World portals stay
+on it. Tagged anchor parts (CollectionService) the code reads: `PlazaSpawn`, `ShopStall`
+(attribute `Shop` = Coils, Pets, Cosmetics, Movement), `TradeCircle`, `StormArena`, `IslandBoard`,
+`CodeBoard`. Each shop stall gets a prompt that opens that shop tab.
+
+### Shop and collectables (`Collectables` pure + spec, `CollectableConfig`, `ShopService`, `ShopUI`)
+- Kinds: *Coils* (jump: higher jump, softer fall), *Movement* (speed shoes, glider), *Pets* (buy a
+  cloud pet kind outright, joins the PetService pets), *Cosmetics* (trails, auras, hats).
+- Prices in Sunbeams (and fluff for the best ones). Some looks-only cosmetics can also be bought for
+  Robux as developer products (direct sale, never random); product ids sit in config at 0 = off
+  until Master creates them (his named yes; nothing is created or spent by Claude). Robux items are
+  never tradeable or giftable.
+- Save: `owned { [itemId] = count }`, `equipped { coil, movement, trail, aura, hat }`; repaired,
+  never fatal. Effects (server-set, capped, "small edge"): walk speed 16 -> at most 20, jump at most
+  +35 %, glide fall speed at least -12 studs/s; none touch the catch minigame.
+
+### Trading and gifts at the plaza (was S6b and S7)
+Trades start only inside the `TradeCircle` (both players in it); clouds, pets, decor and Sunbeam
+collectables can be traded (no currency, no Robux items). Durable two-phase transfer exactly as the
+Codex review section of PLAN 22 (Transfer pure + spec, Transfers DataStore, MessageAsync, outbox,
+received). Gifts use the same transfer from the Menu anywhere.
+
+### Hub storm boss (replaces the storm and S8 Giant team clouds)
+About every 8 min (randomised) storm clouds gather over the `StormArena`: a big Storm King cloud
+with HP and smaller storm clouds orbiting. Catching an orbiting storm cloud near the arena (team
+Track, the normal minigame) deals one hit; HP = 3 per player in the plaza (min 6, max 40); 120 s.
+Driven off: everyone who hit it gets Sunbeams, fluff and a chance at a storm-only decor or
+cosmetic (not random for money, free only). Failed: "The storm drifted away. Next time!".
+Studio-only `StormForce` still starts one.
+
+### Limited-time codes (`Codes` pure + spec, `CodeService`, codes in ServerStorage)
+Code list lives in `ServerStorage` (`CodeList` ModuleScript), never replicated, so players can't
+read it. Each: code (case-insensitive), starts/ends (UTC), reward (Sunbeams, fluff, decor or
+collectable items), optional max level. Redeemed codes saved (`codes { [code] = true }`, capped
+200). Redeem box on the Menu and the plaza `CodeBoard`; rate limited (5 tries a minute).
+
+### Developer commands (`DevService`, `DevUI`)
+Only for the place's creator (`game.CreatorId`, user-owned place) and an allow list in ServerStorage
+(empty by default); in Studio, the person testing. Server-checked on every call; refused silently
+for anyone else; every use logged. Commands: Sunbeams and fluff to max, teleport to any world
+(opens it too), unlock everything (all worlds, all decor and collectables, every Cloud Book page),
+set island level, start a storm. A small Dev panel appears only for developers.
+
+### Nimbus
+Already private: each client builds its own Nimbus and speech bubble locally, so no one else sees
+it (verified 2026-12-07: the server sees no Nimbus). Codex supplies `Templates/Nimbus`.
+
+### Order
+D28a dev commands, D28b codes, D28c shop and collectables (code, stand-ins), D28d gifts and plaza
+trading (transfer), D28e hub storm boss, then the S9 phone pass and Codex review. Each slice:
+checks, Studio playtest, commit of 20 files or fewer, a DECISIONS row.

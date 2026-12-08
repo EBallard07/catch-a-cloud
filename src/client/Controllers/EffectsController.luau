@@ -125,7 +125,25 @@ function EffectsController.celebrateOwn(cloudId: string, fluff: number?)
 	end
 end
 
+-- A soft white puff where a cloud left, or a small sparkle where one arrived (D27).
+local function puff(position: Vector3, count: number)
+	local holder = anchorAt(position)
+	local emitter = EffectsController.confettiEmitter(CREAM)
+	emitter.Parent = holder
+	emitter:Emit(count)
+	task.delay(2, function()
+		holder:Destroy()
+	end)
+end
+
 function EffectsController.start()
+	CloudVisualController.onLeft(function(position)
+		puff(position, 18)
+	end)
+	CloudVisualController.onArrived(function(position, cloudType)
+		local def = cloudType and CloudTypes[cloudType]
+		EffectsController.burst(position, (def and def.accent) or CREAM, 10)
+	end)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
 	feed.OnClientEvent:Connect(function(userId: any, cloudId: any, cloudType: any, variant: any)
 		if type(cloudId) ~= "string" then

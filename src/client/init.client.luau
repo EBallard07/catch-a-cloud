@@ -6,6 +6,7 @@ local Controllers = script:WaitForChild("Controllers")
 local order = {
 	"AmbienceController",
 	"HudController",
+	"SoundController",
 	"CloudVisualController",
 	"EffectsController",
 	"MinigameUI",
@@ -23,9 +24,18 @@ local order = {
 	"WorldAmbienceController",
 	"BounceController",
 	"PetController",
+	"NimbusController",
 	"PetUI",
 	"CritterController",
 	"StickerUI",
+	"IslandUI",
+	"IslandLifeController",
+	"VisitUI",
+	"DevUI",
+	"CodesUI",
+	"ShopUI",
+	"TradeUI",
+	"GlideController",
 }
 local loaded = {}
 for _, name in order do

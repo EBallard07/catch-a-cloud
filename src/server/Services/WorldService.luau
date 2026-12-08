@@ -22,6 +22,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -294,6 +295,23 @@ function WorldService.spotsOf(id: string): { Worlds.Spot }
 	return if sky then sky.spots else {}
 end
 
+-- Places players arrive in a world (its spawn and its portal gates), as flat
+-- circles: roaming clouds keep out of them (D27) so nobody lands in a crowd.
+function WorldService.arrivalZones(id: string, radius: number): { { x: number, z: number, r: number } }
+	local zones = {}
+	local spawn = if id == HUB then WorldService.SpawnPosition else (skyWorlds[id] and skyWorlds[id].spawn)
+	if spawn then
+		table.insert(zones, { x = spawn.X, z = spawn.Z, r = radius })
+	end
+	for key, gate in gates do
+		local isHere = if id == HUB then not string.find(key, ":", 1, true) else key == "Home:" .. id
+		if isHere then
+			table.insert(zones, { x = gate.Position.X, z = gate.Position.Z, r = radius })
+		end
+	end
+	return zones
+end
+
 local function setWorld(player: Player, id: string)
 	current[player] = id
 	player:SetAttribute("World", id)
@@ -434,6 +452,67 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	return { ok = true, world = destination }
 end
 
+-- Developer teleport (D28a): straight to any world's spawn, no portal or
+-- unlock needed. DevService checks who may call it.
+function WorldService.travelTo(player: Player, destination: string): (boolean, string?)
+	if destination ~= HUB and not skyWorlds[destination] then
+		return false, "no_world"
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return false, "no_character"
+	end
+	travelling[player] = os.clock() + 3
+	setWorld(player, destination)
+	local target = homeCFrame(player)
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		setWorld(player, HUB)
+		travelling[player] = nil
+		return false, "respawned"
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true)
+	return true, nil
+end
+
+-- Takes a player to a home island's spawn pad, facing its middle (D27 S6
+-- visits; also "go home"). Works from any world: the player lands in the hub.
+-- Shares the portal trip cooldown, so visits can't be spammed.
+function WorldService.visit(player: Player, home: Home): (boolean, string?)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return false, "no_character"
+	end
+	local t = os.clock()
+	if t - (lastTrip[player] or -math.huge) < WorldConfig.TravelCooldown then
+		return false, "cooldown"
+	end
+	lastTrip[player] = t
+	travelling[player] = t + 3
+	setWorld(player, HUB)
+	local at = home.spawn + Vector3.new(0, 3, 0)
+	local target = CFrame.lookAt(at, Vector3.new(home.center.X, at.Y, home.center.Z))
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		travelling[player] = nil
+		return false, "respawned"
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true) -- fade and cancel any open catch
+	return true, nil
+end
+
 -- Opens a Sky World for Sunbeams (D25), all in one save update.
 local function onUnlockWorld(player: Player, worldId: any): TripResult
 	if not DataService.isLoaded(player) then
@@ -500,7 +579,17 @@ local function release(player: Player)
 		if visual then
 			visual:Destroy()
 		end
+		plot:SetAttribute("Growing", nil)
+		plot:SetAttribute("PlantName", nil)
 	end
+	-- a freed island goes back to its plain size (D27 S5 grown land and decor)
+	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds" } do
+		local extra = home.model:FindFirstChild(name)
+		if extra then
+			extra:Destroy()
+		end
+	end
+	IslandBuilder.setFence(home.model, true)
 end
 
 function WorldService.start()

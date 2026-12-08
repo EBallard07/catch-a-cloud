@@ -8,8 +8,7 @@ local RunService = game:GetService("RunService")
 local FOLDER_NAME = "Remotes"
 
 local DEFINITIONS = {
-	BeginCatch = "RemoteFunction", -- client -> server: (cloudId, style) -> challenge | nil, reason
-	SubmitRing = "RemoteFunction", -- client -> server: (challengeId, tapServerTime) -> result
+	BeginCatch = "RemoteFunction", -- client -> server: (cloudId) -> Track challenge | nil, reason (D27)
 	SubmitTrack = "RemoteFunction", -- client -> server: (challengeId, samples) -> result
 	CatchFeed = "RemoteEvent", -- server -> clients: someone caught a cloud (for effects)
 	DataChanged = "RemoteEvent", -- server -> one client: trimmed view of their save, display only
@@ -27,6 +26,26 @@ local DEFINITIONS = {
 	UnlockWorld = "RemoteFunction", -- client -> server: (worldId) -> { ok, reason?, price? } (D25)
 	SetPet = "RemoteFunction", -- client -> server: (kind "Type:Variant" | nil) -> { ok, reason? } (D25)
 	FindCritter = "RemoteFunction", -- client -> server: (critterId) -> { ok, reason?, reward?, islandDone? } (D25)
+	SetSound = "RemoteFunction", -- client -> server: (mode 0 | 1 | 2) -> { ok, reason?, mode? } (D27 S3)
+	WaterPlant = "RemoteFunction", -- client -> server: (plotIndex) -> { ok, reason? } tap a growing plant (D27 S4b)
+	GardenBoost = "RemoteEvent", -- server -> one client: ({ plotIndex }) a catch grew these plots (D27 S4b)
+	IntroStep = "RemoteEvent", -- server -> one client: (stepId, reward, nextText?) an intro step is done (D27 S4b)
+	GrowIsland = "RemoteFunction", -- client -> server: () -> { ok, reason?, level? } grow the sky island (D27 S5)
+	BuyDecor = "RemoteFunction", -- client -> server: (itemId) -> { ok, reason? } buy island decor with Sunbeams (D27 S5c)
+	PlaceDecor = "RemoteFunction", -- client -> server: (slot, itemId?) -> { ok, reason? } place decor, nil clears (D27 S5c)
+	VisitIsland = "RemoteFunction", -- client -> server: (ownerUserId) -> { ok, reason? } go to someone's island, or home (D27 S6)
+	WaterFriend = "RemoteFunction", -- client -> server: (ownerUserId, plot) -> { ok, reason?, reward? } water a friend's plot (D27 S6)
+	GiveHeart = "RemoteFunction", -- client -> server: (ownerUserId) -> { ok, reason? } one Heart a day per island (D27 S6)
+	SocialFeed = "RemoteEvent", -- server -> client: (kind, fromName, detail?) someone watered or hearted your island (D27 S6)
+	DevCommand = "RemoteFunction", -- client -> server: (name, arg?) -> { ok, reason?, message? } developer tools, server-checked (D28a)
+	RedeemCode = "RemoteFunction", -- client -> server: (typed) -> { ok, reason?, reward? } limited-time codes (D28b)
+	BuyItem = "RemoteFunction", -- client -> server: (itemId) -> { ok, reason? } shop collectables for Sunbeams (D28c)
+	EquipItem = "RemoteFunction", -- client -> server: (itemId | { unequip = slot }) -> { ok, reason? } (D28c)
+	GiftSend = "RemoteFunction", -- client -> server: (targetUserId, offer) -> { ok, reason? } (D28d)
+	GiftAnswer = "RemoteFunction", -- client -> server: (giftId, accept) -> { ok, reason? } (D28d)
+	TradeAction = "RemoteFunction", -- client -> server: (action, arg) -> { ok, reason? } plaza trades (D28d)
+	TradeEvent = "RemoteEvent", -- server -> client: (kind, payload) gift offers, trade state, arrivals (D28d)
+	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
 }
 
 local Remotes = {}

@@ -1,7 +1,8 @@
 --!strict
--- The Cloud Storm on screen (D24, PLAN.md section 19): the sky dims, rain falls
--- around the camera, and a team bar shows "Cloud Storm 4/10 · 0:52". Reads the
--- server's Workspace attributes; banners come from StormFeed. Display only.
+-- The Storm King on screen (D28e; was the D24 Cloud Storm): the sky dims, rain
+-- falls around the camera, and a bar shows the King's HP draining with the
+-- time left. Reads the server's Workspace attributes; banners come from
+-- StormFeed. Display only.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local Controllers = script.Parent
@@ -51,9 +53,11 @@ local function build()
 	round(bar, 15)
 	fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = STORM
+	UiKit.skinBar(bar, fill, STORM)
 	fill.Parent = bar
 	round(fill, 15)
+	UiKit.skinBar(bar, fill, STORM) -- shiny bar with a white outline (D27 S2b)
+	UiKit.stroke(bar, UiKit.Colors.White, 3)
 	label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
@@ -148,14 +152,15 @@ local function refresh()
 	local progress = math.clamp(tonumber(Workspace:GetAttribute("StormProgress")) or 0, 0, goal)
 	local endsAt = tonumber(Workspace:GetAttribute("StormEndsAt")) or 0
 	local left = math.floor(math.max(0, endsAt - Workspace:GetServerTimeNow()))
-	progress = math.floor(progress)
-	fill.Size = UDim2.fromScale(progress / goal, 1)
+	local hp = goal - math.floor(progress)
 	if Workspace:GetAttribute("StormCleared") == true then
-		label.Text = "Storm cleared!"
-		fill.BackgroundColor3 = SUN
+		fill.Size = UDim2.fromScale(1, 1)
+		label.Text = "Storm King driven off!"
+		UiKit.skinBar(bar, fill, SUN)
 	else
-		label.Text = string.format("Cloud Storm  %d/%d  ·  %d:%02d", progress, goal, left // 60, left % 60)
-		fill.BackgroundColor3 = STORM
+		fill.Size = UDim2.fromScale(hp / goal, 1)
+		label.Text = string.format("Storm King  ⚡ %d/%d  ·  %d:%02d", hp, goal, left // 60, left % 60)
+		UiKit.skinBar(bar, fill, STORM)
 	end
 end
 
@@ -173,15 +178,35 @@ function StormController.start()
 	Workspace:GetAttributeChangedSignal("StormActive"):Connect(onActive)
 	onActive() -- a storm may already be on when we join
 	local stormFeed = Remotes.get("StormFeed") :: RemoteEvent
-	stormFeed.OnClientEvent:Connect(function(kind: any, reward: any)
+	stormFeed.OnClientEvent:Connect(function(kind: any, payload: any)
 		if kind == "start" then
-			HudController.showFeedback("A Cloud Storm! Catch clouds together!", STORM, 4)
+			HudController.showFeedback(
+				"The Storm King is over the plaza! Catch its storm clouds together!",
+				STORM,
+				5
+			)
 		elseif kind == "cleared" then
-			local amount = if type(reward) == "number" then reward else 0
-			HudController.showFeedback(string.format("Storm cleared! +%d Sunbeams", amount), SUN, 4)
+			local p = if type(payload) == "table" then payload else {}
+			local text = string.format(
+				"You drove off the Storm King! +%d %s +%d %s",
+				tonumber(p.sunbeams) or 0,
+				UiKit.Icons.Sunbeams,
+				tonumber(p.fluff) or 0,
+				UiKit.Icons.Fluff
+			)
+			if p.prize then
+				text ..= "  You won the Storm Aura!"
+			end
+			HudController.showFeedback(text, SUN, 5)
 			burstOnMe(SUN)
+		elseif kind == "watched" then
+			HudController.showFeedback(
+				"The Storm King was driven off! Hit it next time for a reward.",
+				SUN,
+				4
+			)
 		elseif kind == "ended" then
-			HudController.showFeedback("The storm passed. Next time!", CREAM, 3)
+			HudController.showFeedback("The storm drifted away. Next time!", CREAM, 3)
 		end
 	end)
 

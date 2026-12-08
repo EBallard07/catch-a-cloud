@@ -1,5 +1,5 @@
 --!strict
--- Pure scoring rules for both catch styles (decision D15: prototype A and B).
+-- Pure scoring rules for the Track catch (D15 closed as Track in D27).
 -- The server is the only authority that applies these to grant a catch; the
 -- client uses the same functions to draw the minigame.
 
@@ -8,39 +8,7 @@ local Rng = if script then require(script.Parent.Rng) else require("./Rng")
 local CatchMath = {}
 
 ------------------------------------------------------------------------
--- Style A: timing ring. A ring shrinks from scale 1 to 0 every `period`
--- seconds. The player taps when it overlaps the target band.
-------------------------------------------------------------------------
-
-function CatchMath.ringScale(elapsed: number, period: number): number
-	if elapsed < 0 then
-		return 1
-	end
-	local phase = (elapsed % period) / period
-	return 1 - phase
-end
-
--- Returns true if a tap at `elapsed` lands inside the band centred on
--- `target` with total width `window` (both in ring-scale units).
--- `graceSeconds` widens the band to forgive small timing or network error.
-function CatchMath.isRingHit(
-	elapsed: number,
-	period: number,
-	target: number,
-	window: number,
-	graceSeconds: number
-): boolean
-	if elapsed < 0 then
-		return false
-	end
-	local scale = CatchMath.ringScale(elapsed, period)
-	-- convert grace time into ring-scale units (ring moves 1/period per second)
-	local grace = graceSeconds / period
-	return math.abs(scale - target) <= window / 2 + grace
-end
-
-------------------------------------------------------------------------
--- Style B: drag to track. A target dot wobbles inside a unit square; the
+-- Track: drag the net. A target dot wobbles inside a unit square; the
 -- player keeps their reticle on it. Coordinates are normalised 0..1.
 ------------------------------------------------------------------------
 

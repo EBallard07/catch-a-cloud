@@ -7,6 +7,23 @@
 -- missing fields, repairs small numeric problems, validates the result, and
 -- only then hands it back. Any failure returns nil and a reason instead.
 
+local Intro = if script then require(script.Parent.Intro) else require("./Intro")
+local Social = if script then require(script.Parent.Social) else require("./Social")
+local Codes = if script then require(script.Parent.Codes) else require("./Codes")
+local Collectables = if script then require(script.Parent.Collectables) else require("./Collectables")
+local Transfer = if script then require(script.Parent.Transfer) else require("./Transfer")
+local Island = if script then require(script.Parent.Island) else require("./Island")
+local IslandConfig = if script
+	then require(script.Parent.Config.IslandConfig)
+	else require("./Config/IslandConfig")
+local DecorConfig = if script
+	then require(script.Parent.Config.DecorConfig)
+	else require("./Config/DecorConfig")
+local CollectableConfig = if script
+	then require(script.Parent.Config.CollectableConfig)
+	else require("./Config/CollectableConfig")
+local DataConfig = if script then require(script.Parent.Config.DataConfig) else require("./Config/DataConfig")
+
 local DataSchema = {}
 
 DataSchema.VERSION = 1
@@ -90,6 +107,16 @@ export type Data = {
 	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
+	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
+	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
+	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
+	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
+	social: Social.State, -- D27 S6 today's waters and Hearts given to other islands
+	codes: { [string]: boolean }, -- D28b limited-time codes already redeemed (normalized)
+	devAccess: number, -- D28a the developer code version this save unlocked; 0 = none
+	shop: Collectables.Shop, -- D28c owned and worn collectables, granted Robux receipts
+	outbox: { [string]: Transfer.Entry }, -- D28d gifts and trades on their way out (see Transfer.luau)
+	received: { string }, -- D28d transfer ids already received, newest 200
 }
 
 export type Migration = (data: any) -> any
@@ -135,6 +162,16 @@ function DataSchema.template(): Data
 		worlds = {},
 		bookPages = {},
 		critters = {},
+		settings = { sound = 0 },
+		tips = {},
+		intro = { step = 1, progress = 0 },
+		island = Island.template(),
+		social = Social.template(),
+		codes = {},
+		devAccess = 0,
+		shop = Collectables.template(),
+		outbox = {},
+		received = {},
 	}
 end
 
@@ -233,6 +270,62 @@ local function repair(data: any)
 		if not owned then
 			data.pet = nil
 		end
+	end
+	-- settings are never worth losing a save over: anything odd becomes the default (D27 S3)
+	if type(data.settings) ~= "table" then
+		data.settings = { sound = 0 }
+	end
+	local sound = data.settings.sound
+	if sound ~= 0 and sound ~= 1 and sound ~= 2 then
+		data.settings.sound = 0
+	end
+	-- tips heard are a nicety: junk entries are dropped, never fatal (D27 S4)
+	if type(data.tips) ~= "table" then
+		data.tips = {}
+	end
+	local keptTips = {}
+	local tipCount = 0
+	for key, heard in data.tips do
+		if type(key) == "string" and #key <= 32 and heard == true and tipCount < 32 then
+			keptTips[key] = true
+			tipCount += 1
+		end
+	end
+	data.tips = keptTips
+	-- the guided opening (D27 S4b): a broken value ends it, and a player who
+	-- already has catches before it started (an older save) skips it
+	data.intro = Intro.clean(data.intro)
+	if data.intro.step == 1 and data.intro.progress == 0 and type(data.stats) == "table" then
+		local catches = data.stats.catches
+		if type(catches) == "table" then
+			for _, n in catches do
+				if type(n) == "number" and n > 0 then
+					data.intro = { step = #Intro.STEPS + 1, progress = 0 }
+					break
+				end
+			end
+		end
+	end
+	data.island = Island.clean(data.island, IslandConfig :: any, DecorConfig :: any, Transfer.REFUND_ROOM) -- D27 S5
+	data.social = Social.clean(data.social) -- D27 S6
+	data.codes = Codes.clean(data.codes) -- D28b
+	local dev = data.devAccess
+	data.devAccess = if type(dev) == "number" and dev >= 0 and dev == math.floor(dev) then dev else 0 -- D28a
+	data.shop = Collectables.clean(data.shop, CollectableConfig, Transfer.REFUND_ROOM) -- D28c
+	-- D28d: a broken outbox entry gives its items back, never drops them
+	local outbox, orphans = Transfer.cleanOutbox(data.outbox, DataSchema.transferConfig())
+	data.outbox = outbox
+	data.received = Transfer.cleanReceived(data.received)
+	for _, bundle in orphans do
+		Transfer.add(
+			data,
+			bundle,
+			DataSchema.transferConfig(),
+			DataSchema.addCloud,
+			os.time(),
+			DataConfig.CollectionCap,
+			true
+		)
 	end
 	data.questsDone = cleanCount(data.questsDone)
 	if type(data.quests) == "table" then
@@ -367,6 +460,59 @@ function DataSchema.validate(data: any): (boolean, string?)
 	if type(data.bookPages) ~= "table" then
 		return false, "bad_book_pages"
 	end
+	local settings = data.settings
+	if type(settings) ~= "table" or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2) then
+		return false, "bad_settings"
+	end
+	if type(data.tips) ~= "table" then
+		return false, "bad_tips"
+	end
+	local intro = data.intro
+	if type(intro) ~= "table" or not isCount(intro.step) or not isCount(intro.progress) or intro.step < 1 then
+		return false, "bad_intro"
+	end
+	local island = data.island
+	if
+		type(island) ~= "table"
+		or not isCount(island.level)
+		or island.level < 1
+		or not isCount(island.hearts)
+		or type(island.decor) ~= "table"
+		or type(island.items) ~= "table"
+	then
+		return false, "bad_island"
+	end
+	local social = data.social
+	if
+		type(social) ~= "table"
+		or not isCount(social.day)
+		or not isCount(social.waters)
+		or type(social.watered) ~= "table"
+		or type(social.hearts) ~= "table"
+	then
+		return false, "bad_social"
+	end
+	if type(data.codes) ~= "table" then
+		return false, "bad_codes"
+	end
+	if not isCount(data.devAccess) then
+		return false, "bad_dev"
+	end
+	if
+		type(data.shop) ~= "table"
+		or type(data.shop.owned) ~= "table"
+		or type(data.shop.equipped) ~= "table"
+	then
+		return false, "bad_shop"
+	end
+	if type(data.outbox) ~= "table" or type(data.received) ~= "table" then
+		return false, "bad_transfer"
+	end
+	for key, heard in data.tips do
+		if type(key) ~= "string" or #key > 32 or heard ~= true then
+			return false, "bad_tips"
+		end
+	end
 	for key, done in data.bookPages do
 		if type(key) ~= "string" or #key > 32 or done ~= true then
 			return false, "bad_book_pages"
@@ -488,6 +634,22 @@ function DataSchema.addCloud(
 	return uid
 end
 
+-- What Transfer.luau needs from config (D28d).
+local transferCfg: any = nil
+function DataSchema.transferConfig(): Transfer.Config
+	if not transferCfg then
+		transferCfg = {
+			decorItems = DecorConfig.Items,
+			decorMax = DecorConfig.MaxOwned,
+			items = (CollectableConfig :: any).Items,
+			itemMax = CollectableConfig.MaxOwned,
+			cloudTypes = CLOUD_TYPE_SET,
+			variants = VARIANT_SET,
+		}
+	end
+	return transferCfg
+end
+
 -- The trimmed copy sent to the client for display. Never read back.
 function DataSchema.view(data: Data): { [string]: any }
 	local byType = {}
@@ -537,6 +699,14 @@ function DataSchema.view(data: Data): { [string]: any }
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
 		pet = data.pet,
 		critters = deepCopy(data.critters),
+		settings = deepCopy(data.settings),
+		tips = deepCopy(data.tips),
+		intro = deepCopy(data.intro),
+		island = deepCopy(data.island),
+		islandScore = Island.score(data, IslandConfig :: any, DecorConfig :: any),
+		catchTotal = Island.totalCatches(data),
+		owned = deepCopy(data.shop.owned), -- D28c collectables (receipts stay on the server)
+		equipped = deepCopy(data.shop.equipped),
 	}
 end
 

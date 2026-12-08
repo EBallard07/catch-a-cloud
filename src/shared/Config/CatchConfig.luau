@@ -2,15 +2,11 @@
 -- Tunable numbers for the Phase 1 catch prototype. Change values here, not in code.
 
 local CatchConfig = {
-	Styles = { "Ring", "Track" }, -- D15: both prototyped; players get one by join order, the owner can switch (D21)
-	DefaultStyle = "Ring",
+	-- D15 closed by Emile (D27): everyone catches with Track (drag the net onto the cloud)
 
 	CatchRange = 38, -- studs from the player's root part to the cloud
 	RangeTolerance = 8, -- extra studs forgiven for latency and movement
 	LeadIn = 0.35, -- seconds between challenge creation and minigame start
-	MaxLatency = 0.4, -- how old a submitted tap time may be, in seconds
-	RingGrace = 0.05, -- seconds of timing forgiveness on the ring
-	RingTimeoutCycles = 6, -- ring cycles before a challenge expires
 
 	Track = {
 		duration = 2.5,
@@ -23,9 +19,21 @@ local CatchConfig = {
 	AttemptCooldown = 0.4, -- seconds between catch attempts per player
 	RecatchCooldown = 8, -- seconds before the same player can catch the same cloud again
 
-	-- Prototype multiplayer behaviour. NOT a D9 decision: catches are per player
-	-- (a catch does not remove the cloud for anyone else). Revisit with D9.
+	-- Each player waits RecatchCooldown before catching the same cloud again.
+	-- Since D27 a caught roaming cloud also poofs and moves for everyone
+	-- (Roaming below); a catch already running still lands (challenge snapshot).
 	PerPlayerCatches = true,
+
+	-- Roaming clouds move (D27): random spots, a random lifetime, and a move
+	-- after every catch. Starter clouds never move.
+	Roaming = {
+		lifetime = { 70, 150 }, -- seconds before a cloud drifts somewhere new
+		poofAfterCatch = 1.5, -- seconds a caught cloud stays before it poofs
+		respawnDelay = { 3, 6 }, -- seconds until it reappears elsewhere
+		minGap = 20, -- studs kept between clouds when there is room
+		avoidRadius = 30, -- studs kept clear around spawns and portals
+		moveAtLeast = 45, -- studs a moved cloud lands from where it was, when there is room
+	},
 
 	StarterCloudOffset = { x = 0, y = 7, z = -16 }, -- easy cloud in front of spawn
 }

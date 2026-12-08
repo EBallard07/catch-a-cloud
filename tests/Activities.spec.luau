@@ -6,11 +6,11 @@ local storm = ActivityConfig.Storm :: any
 
 local tests = {}
 
-tests["Storm: the goal grows with players and stops at the cap"] = function()
-	assert(Activities.stormGoal(storm, 1) == storm.GoalBase + storm.GoalPerPlayer, "one player")
-	assert(Activities.stormGoal(storm, 0) == Activities.stormGoal(storm, 1), "empty server")
-	assert(Activities.stormGoal(storm, 3) > Activities.stormGoal(storm, 2), "does not grow")
-	assert(Activities.stormGoal(storm, 100) == storm.GoalMax, "cap ignored")
+tests["Storm: the Storm King's HP is 3 per player, 6 to 40 (D28e)"] = function()
+	assert(Activities.stormHP(storm, 1) == 6, "a solo player still needs 6 hits")
+	assert(Activities.stormHP(storm, 0) == 6, "empty server")
+	assert(Activities.stormHP(storm, 4) == 12, "3 per player")
+	assert(Activities.stormHP(storm, 100) == 40, "cap ignored")
 end
 
 tests["Storm: waits stay inside the jitter band"] = function()

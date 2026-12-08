@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiKit = require(Shared:WaitForChild("UiKit"))
 local Critters = require(Shared:WaitForChild("Critters"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CritterConfig = require(Shared.Config:WaitForChild("CritterConfig"))
@@ -87,16 +88,8 @@ local function build()
 
 	local open = Instance.new("TextButton")
 	open.Name = "StickerButton"
-	open.AnchorPoint = Vector2.new(1, 1)
-	open.Position = UDim2.new(1, -38, 1, -460) -- above the Pet button
-	open.Size = UDim2.fromOffset(120, 44)
-	open.BackgroundColor3 = CREAM
-	open.Font = Enum.Font.FredokaOne
-	open.TextSize = 20
-	open.TextColor3 = INK
 	open.Text = "Stickers"
-	open.Parent = gui
-	round(open, 14)
+	HudController.addMenuButton(open, UiKit.Icons.Stickers, UiKit.Colors.Sky, 4) -- D27 S2b dock
 
 	panel = Instance.new("Frame")
 	panel.Name = "StickerPanel"
@@ -126,6 +119,7 @@ local function build()
 	title = label(panel, "Sticker Page", INK)
 	title.Size = UDim2.new(1, 0, 0, 32)
 	title.LayoutOrder = 1
+	UiKit.skinPanel(panel, UiKit.Colors.Sky, title, UiKit.Icons.Stickers)
 	local hint =
 		label(panel, "Little sky friends are hiding on every island. Walk up to one to say hi!", MUTED)
 	hint.Size = UDim2.new(1, 0, 0, 34)
@@ -196,12 +190,12 @@ local function build()
 	local close = Instance.new("TextButton")
 	close.LayoutOrder = 4
 	close.Size = UDim2.new(1, 0, 0, 36)
-	close.BackgroundTransparency = 1
 	close.Font = Enum.Font.FredokaOne
 	close.TextSize = 18
 	close.TextColor3 = INK
 	close.Text = "Close"
 	close.Parent = panel
+	UiKit.skinButton(close, UiKit.Colors.Pink)
 
 	open.Activated:Connect(function()
 		local show = not panel.Visible

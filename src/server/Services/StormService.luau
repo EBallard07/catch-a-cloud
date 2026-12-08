@@ -1,10 +1,14 @@
 --!strict
--- The Cloud Storm (D24, PLAN.md section 19; D10 set by Ciel as server-local
--- storms about every 8 minutes). For 90 s the server counts every catch of a
--- roaming cloud by anyone; reaching the team goal pays every player in the
--- server. The goal is fixed when the storm starts. Clients read the storm
--- from Workspace attributes and get banners from StormFeed.
+-- The hub storm boss (D28e, PLAN.md section 23; replaces the D24 storm). About
+-- every 8 minutes the Storm King gathers over the plaza's StormArena (a part
+-- tagged "StormArena" that Codex places; the island centre until then). Storm
+-- clouds circle it; catching one with the normal Track minigame is one hit
+-- and a new one drifts in. HP = 3 per player in the server (6 to 40), 120 s.
+-- Driven off: everyone who hit it gets Sunbeams and fluff, and a chance at
+-- the storm-only Storm Aura (free, never sold). Failed: it drifts away, no
+-- penalty. Clients read Workspace attributes and get banners from StormFeed.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,63 +16,189 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Activities = require(Shared:WaitForChild("Activities"))
+local Collectables = require(Shared:WaitForChild("Collectables"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
+local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
+local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
 local StormService = {}
 
-local cfg = ActivityConfig.Storm
+local cfg = ActivityConfig.Storm :: any
 local rng = Random.new()
 local active = false
 local cleared = false
-local goal = 0
-local progress = 0
+local hp = 0
+local maxHp = 0
+local endsAt = 0
+local hits: { [Player]: number } = {}
+local arena = Vector3.zero
+local king: Model? = nil
+local devForce = false
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function feed(kind: string, reward: number?)
+local function feed(target: Player?, kind: string, payload: any?)
 	local stormFeed = Remotes.get("StormFeed") :: RemoteEvent
-	stormFeed:FireAllClients(kind, reward)
+	if target then
+		stormFeed:FireClient(target, kind, payload)
+	else
+		stormFeed:FireAllClients(kind, payload)
+	end
 end
 
-local function clear()
-	cleared = true
-	Workspace:SetAttribute("StormCleared", true)
-	-- everyone in the server when it clears is paid, late joiners too (co-op, not a contest)
-	for _, player in Players:GetPlayers() do
-		local paid = 0
-		DataService.update(player, function(data)
-			local balance = Economy.addToBalance(data.currency, cfg.Reward, EconomyConfig.MaxBalance)
-			if balance ~= nil then
-				data.currency = balance
-				paid = cfg.Reward
-			end
-		end)
-		local data = DataService.read(player)
-		if data and paid > 0 then
-			Telemetry.economy(player, "Source", "Sunbeams", paid, data.currency, "Gameplay", "StormCleared")
+-- The arena centre: the top of the StormArena part, else the plaza centre.
+local function arenaCentre(): Vector3
+	for _, part in CollectionService:GetTagged("StormArena") do
+		if part:IsA("BasePart") then
+			return part.Position + Vector3.new(0, part.Size.Y / 2, 0)
 		end
 	end
-	feed("cleared", cfg.Reward)
+	return WorldService.IslandCenter
 end
 
--- A catch was granted. Starter clouds never count (they can be recaught every few seconds).
-function StormService.recordCatch(cloud: { isStarter: boolean })
-	if not active or cleared or cloud.isStarter then
+-- Codex's Storm King if it exists (Templates/Storm/StormKing), else a stand-in.
+local function makeKing(at: Vector3): Model
+	local model: Model
+	if Assets.template("Storm/StormKing") then
+		model = Assets.clone("Storm/StormKing") :: Model
+	else
+		model = Instance.new("Model")
+		local puffs = {
+			{ Vector3.zero, 16 },
+			{ Vector3.new(9, -2, 2), 11 },
+			{ Vector3.new(-9, -1, -2), 12 },
+			{ Vector3.new(2, 6, -3), 10 },
+			{ Vector3.new(-3, -5, 5), 9 },
+		}
+		for i, p in puffs do
+			local ball = Instance.new("Part")
+			ball.Name = if i == 1 then "Core" else "Puff"
+			ball.Shape = Enum.PartType.Ball
+			ball.Size = Vector3.one * p[2]
+			ball.Color = Color3.fromRGB(92, 98, 132)
+			ball.Material = Enum.Material.SmoothPlastic
+			ball.Anchored = true
+			ball.CanCollide = false
+			ball.CanQuery = false
+			ball.CanTouch = false
+			ball.CFrame = CFrame.new(p[1])
+			ball.Parent = model
+			if i == 1 then
+				model.PrimaryPart = ball
+			end
+		end
+		local eyes = { -3, 3 }
+		for _, x in eyes do
+			local eye = Instance.new("Part")
+			eye.Name = "Eye"
+			eye.Shape = Enum.PartType.Ball
+			eye.Size = Vector3.one * 2.4
+			eye.Color = Color3.fromRGB(255, 240, 150)
+			eye.Material = Enum.Material.Neon
+			eye.Anchored = true
+			eye.CanCollide = false
+			eye.CanQuery = false
+			eye.CFrame = CFrame.new(x, 2, -7.4)
+			eye.Parent = model
+		end
+	end
+	model.Name = "StormKing"
+	model:PivotTo(CFrame.new(at))
+	model:SetAttribute("IsStormKing", true)
+	model.Parent = Workspace
+	return model
+end
+
+-- Ring position `i` of `n` around the arena, at cloud height.
+local function ringPoint(i: number, n: number): Vector3
+	local angle = (i / n) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+	local r = cfg.OrbitRadius + rng:NextNumber(-3, 3)
+	return arena + Vector3.new(math.cos(angle) * r, cfg.CloudHeight, math.sin(angle) * r)
+end
+
+local function spawnStormCloud(i: number)
+	if active and not cleared then
+		CloudService.spawnStorm(cfg.CloudType, ringPoint(i, cfg.OrbitClouds), WorldConfig.Hub, endsAt)
+	end
+end
+
+local function pay(player: Player, prize: boolean): (number, boolean)
+	local paid, won = 0, false
+	DataService.update(player, function(data)
+		local balance = Economy.addToBalance(data.currency, cfg.Reward, EconomyConfig.MaxBalance)
+		if balance ~= nil then
+			data.currency = balance
+			paid = cfg.Reward
+		end
+		data.fluff = math.min(EconomyConfig.MaxBalance, data.fluff + cfg.RewardFluff)
+		local item = (CollectableConfig :: any).Items[cfg.Prize]
+		if prize and item and (data.shop.owned[cfg.Prize] or 0) < 1 then
+			won = Collectables.grant(
+				data,
+				item,
+				1,
+				CollectableConfig,
+				DataSchema.addCloud,
+				os.time(),
+				DataConfig.CollectionCap
+			) > 0
+		end
+	end)
+	local data = DataService.read(player)
+	if data and paid > 0 then
+		Telemetry.economy(player, "Source", "Sunbeams", paid, data.currency, "Gameplay", "StormKing")
+		Telemetry.economy(player, "Source", "Fluff", cfg.RewardFluff, data.fluff, "Gameplay", "StormKing")
+	end
+	return paid, won
+end
+
+local function driveOff()
+	cleared = true
+	Workspace:SetAttribute("StormCleared", true)
+	CloudService.clearStorm()
+	for _, player in Players:GetPlayers() do
+		if (hits[player] or 0) > 0 then
+			local paid, won = pay(player, rng:NextNumber() < cfg.PrizeChance)
+			feed(
+				player,
+				"cleared",
+				{ sunbeams = paid, fluff = cfg.RewardFluff, prize = if won then cfg.Prize else nil }
+			)
+		else
+			feed(player, "watched")
+		end
+	end
+end
+
+-- A catch was granted. Only storm clouds hit the King.
+function StormService.recordCatch(cloud: any, player: Player?)
+	if not active or cleared or not cloud.isStorm then
 		return
 	end
-	progress = math.min(goal, progress + 1)
-	Workspace:SetAttribute("StormProgress", progress)
-	if progress >= goal then
-		clear()
+	if player then
+		hits[player] = (hits[player] or 0) + 1
 	end
+	hp = math.max(0, hp - 1)
+	Workspace:SetAttribute("StormProgress", maxHp - hp)
+	feed(nil, "hit", if player then player.DisplayName else nil)
+	if hp <= 0 then
+		driveOff()
+		return
+	end
+	task.delay(cfg.RespawnSeconds, spawnStormCloud, rng:NextInteger(1, cfg.OrbitClouds))
 end
 
 function StormService.isActive(): boolean
@@ -76,23 +206,52 @@ function StormService.isActive(): boolean
 end
 
 local function runStorm()
-	active, cleared, progress = true, false, 0
-	goal = Activities.stormGoal(cfg :: any, #Players:GetPlayers())
-	local endsAt = now() + cfg.LastsSeconds
-	Workspace:SetAttribute("StormGoal", goal)
+	active, cleared, hits = true, false, {}
+	maxHp = Activities.stormHP(cfg, #Players:GetPlayers())
+	hp = maxHp
+	endsAt = now() + cfg.LastsSeconds
+	arena = arenaCentre()
+	king = makeKing(arena + Vector3.new(0, cfg.KingHeight, 0))
+	Workspace:SetAttribute("StormGoal", maxHp)
 	Workspace:SetAttribute("StormProgress", 0)
 	Workspace:SetAttribute("StormCleared", false)
 	Workspace:SetAttribute("StormEndsAt", endsAt)
+	Workspace:SetAttribute("StormArena", arena)
 	Workspace:SetAttribute("StormActive", true)
-	feed("start")
-	while now() < endsAt do
-		task.wait(0.5)
+	for i = 1, cfg.OrbitClouds do
+		spawnStormCloud(i)
+	end
+	feed(nil, "start")
+	local t0 = os.clock()
+	while now() < endsAt and not cleared do
+		task.wait(0.1)
+		if king then
+			-- a slow, heavy bob
+			local y = math.sin((os.clock() - t0) * 0.8) * 2
+			king:PivotTo(CFrame.new(arena + Vector3.new(0, cfg.KingHeight + y, 0)))
+		end
 	end
 	if not cleared then
-		feed("ended")
+		feed(nil, "ended")
 	end
+	CloudService.clearStorm()
+	if king then
+		king:Destroy()
+		king = nil
+	end
+	task.wait(if cleared then 4 else 0) -- let the cleared bar show for a moment
 	active = false
 	Workspace:SetAttribute("StormActive", false)
+end
+
+-- Starts a storm at the next tick (D28a developer command). Does nothing
+-- while one is on, so a request can't queue a second storm behind it.
+function StormService.forceStart(): boolean
+	if active then
+		return false
+	end
+	devForce = true
+	return true
 end
 
 function StormService.start()
@@ -107,9 +266,11 @@ function StormService.start()
 		if forced then
 			Workspace:SetAttribute("StormForce", nil)
 		end
+		forced = forced or devForce
+		devForce = false
 		if forced or now() >= nextAt then
 			runStorm()
-			nextAt = now() + Activities.stormWait(cfg :: any, rng:NextNumber())
+			nextAt = now() + Activities.stormWait(cfg, rng:NextNumber())
 			Workspace:SetAttribute("StormNextAt", nextAt)
 		end
 	end

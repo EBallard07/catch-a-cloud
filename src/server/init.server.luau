@@ -16,6 +16,7 @@ local order = {
 	"EconomyService",
 	"CloudService",
 	"QuestService",
+	"IntroService",
 	"StormService",
 	"DropService",
 	"CatchService",
@@ -23,6 +24,13 @@ local order = {
 	"UpgradeService",
 	"PetService",
 	"CritterService",
+	"SettingsService",
+	"IslandService",
+	"SocialService",
+	"DevService",
+	"CodeService",
+	"ShopService",
+	"TradeService",
 }
 
 local loaded = {}

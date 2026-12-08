@@ -1,5 +1,5 @@
 --!strict
--- Lightweight prototype telemetry to compare the two catch styles (D15) and
+-- Lightweight telemetry for catches (Track only since D27; the style field stays) and
 -- check the "first catch within 10 seconds" gate. Uses Roblox's built-in
 -- AnalyticsService custom events only (no third-party services, per D13),
 -- and prints a summary to the server output for playtest sessions.

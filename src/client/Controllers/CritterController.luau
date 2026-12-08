@@ -71,6 +71,7 @@ local function mark(model: Model)
 		badge.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
 		badge.MaxDistance = 60
 		badge.LightInfluence = 0
+		badge.AlwaysOnTop = true -- never hidden behind the critter's hiding spot (D27 S2b)
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
