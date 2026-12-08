@@ -20,7 +20,7 @@ local order = {
 	"StormService",
 	"DropService",
 	"CatchService",
-	"GardenService",
+	"PenService", -- D31: pens replace the garden (GardenService is no longer started)
 	"UpgradeService",
 	"PetService",
 	"CritterService",

@@ -22,7 +22,6 @@ local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
-local GardenService = require(script.Parent:WaitForChild("GardenService"))
 local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local StormService = require(script.Parent:WaitForChild("StormService"))
@@ -129,9 +128,8 @@ local function grant(
 	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant, challenge.tier)
 	-- a caught roaming cloud poofs and comes back somewhere else (D27)
 	CloudService.caught(cloud)
-	-- growing by playing (D27 S4b): every catch, starters too, grows the garden
-	-- and counts toward the guided opening
-	GardenService.boost(player, cloud.cloudType)
+	-- every catch, starters too, counts toward the guided opening (D27 S4b);
+	-- the garden it used to grow is retired (D31)
 	IntroService.record(player, "catch", 1)
 	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
 	if not cloud.isStarter then

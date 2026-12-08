@@ -1,0 +1,366 @@
+--!strict
+-- Cloud pens (D31 S2, PLAN.md section 26): the island's income. A cloud in a
+-- pen earns Sunbeams every second (Pens.luau works it out from the time, so
+-- nothing ticks). The pens stand where the garden plots were (Plot_1 to
+-- Plot_6 on each home island). The server draws every pen so visitors see
+-- them; the owner's client adds the prompts and the live counters.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Pens = require(Shared:WaitForChild("Pens"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
+local Economy = require(Shared:WaitForChild("Economy"))
+local Rarity = require(Shared:WaitForChild("Rarity"))
+local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Transfer = require(Shared:WaitForChild("Transfer"))
+local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
+local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
+local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
+local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
+
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local WorldService = require(script.Parent:WaitForChild("WorldService"))
+local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local Assets = require(script.Parent.Parent:WaitForChild("Assets")) :: any
+
+local PenService = {}
+
+local limiter = RateLimiter.new(4, 8)
+local ctx = DataSchema.penCtx()
+
+type Result = { ok: boolean, reason: string?, paid: number? }
+
+local CLOUD_SIZE = 4.5 -- studs across for the cloud over a pen
+local CLOUD_HEIGHT = 5.5 -- studs above the pad
+
+local function now(): number
+	return os.time()
+end
+
+local function part(props: { [string]: any }, parent: Instance): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = parent
+	return p
+end
+
+-- A stand-in cloud: three soft balls (Codex art replaces it when a template exists).
+local function standInCloud(colour: Color3): Model
+	local m = Instance.new("Model")
+	m.Name = "PenCloud"
+	local core = part({
+		Name = "Puff",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 3,
+		Color = colour,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, m)
+	m.PrimaryPart = core
+	for _, side in { -1, 1 } do
+		part({
+			Name = "Puff",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 2.2,
+			CFrame = CFrame.new(side * 1.6, -0.35, 0),
+			Color = colour,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, m)
+	end
+	return m
+end
+
+local function cloudModel(entry: any): Model
+	local def = (CloudTypes :: any)[entry.type]
+	local model = Assets.clone("Clouds/" .. entry.type) :: Model?
+	if model then
+		model.Name = "PenCloud"
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+			end
+		end
+		local _, size = model:GetBoundingBox()
+		local widest = math.max(size.X, size.Y, size.Z)
+		if widest > 0 then
+			model:ScaleTo(model:GetScale() * CLOUD_SIZE / widest)
+		end
+		return model
+	end
+	local variant = entry.variant and (VariantConfig :: any).Variants[entry.variant]
+	return standInCloud((variant and variant.color) or (def and def.color) or Color3.fromRGB(250, 250, 255))
+end
+
+-- Draws pen `slot` on `home` from the save: the pad, its glow, the cloud.
+local function drawPen(home: any, folder: Folder, slot: number, data: any, open: number, ownerId: number)
+	local plot = home.plots[slot]
+	if not plot then
+		return
+	end
+	local old = folder:FindFirstChild("Pen_" .. slot)
+	if old then
+		old:Destroy()
+	end
+	local pen = Instance.new("Model")
+	pen.Name = "Pen_" .. slot
+	local top = plot.CFrame * CFrame.new(0, plot.Size.Y / 2, 0)
+	local key = tostring(slot)
+	local state = data.pens[key]
+	local entry = state and data.clouds[state.uid]
+	local tier = entry and Rarity.of(RarityConfig :: any, entry.tier)
+	local tierColour: Color3 = (tier and (RarityConfig :: any).Tiers[tier].color)
+		or Color3.fromRGB(235, 240, 250)
+	local isOpen = slot <= open
+
+	local pad = part({
+		Name = "Pad",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 5.4, 5.4),
+		CFrame = top * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = if isOpen then Color3.fromRGB(255, 248, 225) else Color3.fromRGB(170, 170, 185),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanTouch = true,
+		Transparency = if isOpen then 0 else 0.4,
+	}, pen)
+	part({
+		Name = "Ring",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, 5.9, 5.9),
+		CFrame = top * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = tierColour,
+		Material = if entry then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	}, pen)
+	pen.PrimaryPart = pad
+
+	pad:SetAttribute("Slot", slot)
+	pad:SetAttribute("Owner", ownerId)
+	pad:SetAttribute("Open", isOpen)
+	if not isOpen then
+		-- which island level opens it
+		for level, n in PenConfig.PensByLevel do
+			if n >= slot then
+				pad:SetAttribute("OpensAt", level)
+				break
+			end
+		end
+	end
+	if entry and state then
+		pad:SetAttribute("Rate", Pens.rate(ctx, entry))
+		pad:SetAttribute("Pending", state.pending)
+		pad:SetAttribute("Since", state.since)
+		pad:SetAttribute("Hold", Pens.rate(ctx, entry) * PenConfig.HoldSeconds)
+		pad:SetAttribute("Stack", Transfer.stackKey(entry))
+		local cloud = cloudModel(entry)
+		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
+		local glow = Instance.new("Highlight")
+		glow.FillTransparency = 1
+		glow.OutlineColor = tierColour
+		glow.OutlineTransparency = if Rarity.rank(RarityConfig :: any, tier) >= 3 then 0 else 1
+		glow.Parent = cloud
+		cloud.Parent = pen
+	end
+	pen.Parent = folder
+end
+
+-- Redraws every pen on the player's home island.
+function PenService.build(player: Player)
+	local home = WorldService.getHome(player) :: any
+	local data = DataService.read(player)
+	if not home or not data then
+		return
+	end
+	local folder = home.model:FindFirstChild("Pens") :: Folder?
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "Pens"
+		f.Parent = home.model
+		folder = f
+	end
+	local open = Pens.count(PenConfig, data.island.level)
+	for slot = 1, PenConfig.MaxPens do
+		drawPen(home, folder :: Folder, slot, data, open, player.UserId)
+	end
+end
+
+-- Is the player standing by their own pen `slot`?
+local function nearPen(player: Player, slot: any): boolean
+	local home = WorldService.getHome(player) :: any
+	local n = tonumber(slot)
+	local plot = home and n and home.plots[n]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not plot or not root then
+		return false
+	end
+	local flat = (root.Position - plot.Position) * Vector3.new(1, 0, 1)
+	return flat.Magnitude <= PenConfig.CollectRange and math.abs(root.Position.Y - plot.Position.Y) < 12
+end
+
+-- Adds collected Sunbeams to the balance in the same update.
+local function pay(data: any, amount: number): number
+	if amount <= 0 then
+		return 0
+	end
+	local balance = Economy.addToBalance(data.currency, amount, EconomyConfig.MaxBalance)
+	if balance == nil then
+		return 0
+	end
+	data.currency = balance
+	return amount
+end
+
+local function guard(player: Player, slot: any): string?
+	if not DataService.isLoaded(player) then
+		return "not_ready"
+	end
+	if not limiter:allow(player, os.clock()) then
+		return "cooldown"
+	end
+	if not nearPen(player, slot) then
+		return "too_far"
+	end
+	return nil
+end
+
+local function onCollect(player: Player, slot: any): Result
+	local why = guard(player, slot)
+	if why then
+		return { ok = false, reason = why }
+	end
+	local paid = 0
+	local written = DataService.update(player, function(data)
+		-- a full balance keeps the Sunbeams in the pen rather than losing them
+		local key = tostring(slot)
+		local pen = data.pens[key]
+		if not pen then
+			return
+		end
+		local before = pen.pending
+		local beforeSince = pen.since
+		local amount = Pens.collect(ctx, data, slot, now())
+		paid = pay(data, amount)
+		if paid == 0 and amount > 0 then
+			pen.pending, pen.since = before, beforeSince
+		end
+	end)
+	if not written then
+		return { ok = false, reason = "not_ready" }
+	end
+	if paid > 0 then
+		local data = DataService.read(player)
+		Telemetry.economy(player, "Source", "Sunbeams", paid, data and data.currency or 0, "Gameplay", "Pen")
+		PenService.build(player)
+	end
+	return { ok = true, paid = paid }
+end
+
+-- `stack` is "Type:Variant:Tier": clients never see uids, so the server picks
+-- the lowest uid of that stack that is not already in a pen.
+local function onPlace(player: Player, slot: any, stack: any): Result
+	local why = guard(player, slot)
+	if why then
+		return { ok = false, reason = why }
+	end
+	if type(stack) ~= "string" or #stack > 64 then
+		return { ok = false, reason = "no_cloud" }
+	end
+	local ok, reason, paid = false, nil :: string?, 0
+	local written = DataService.update(player, function(data)
+		local picked = Transfer.pickClouds(data, { stack })
+		if not picked then
+			reason = "no_cloud"
+			return
+		end
+		local placed, why2, collected = Pens.place(ctx, data, slot, picked[1], now())
+		ok, reason = placed, why2
+		if placed then
+			paid = pay(data, collected)
+		end
+	end)
+	if not written then
+		return { ok = false, reason = "not_ready" }
+	end
+	if ok then
+		PenService.build(player)
+		Telemetry.event(player, "PenPlaced")
+	end
+	return { ok = ok, reason = reason, paid = paid }
+end
+
+local function onClear(player: Player, slot: any): Result
+	local why = guard(player, slot)
+	if why then
+		return { ok = false, reason = why }
+	end
+	local ok, reason, paid = false, nil :: string?, 0
+	local written = DataService.update(player, function(data)
+		local cleared, why2, collected = Pens.clear(ctx, data, slot, now())
+		ok, reason = cleared, why2
+		if cleared then
+			paid = pay(data, collected)
+		end
+	end)
+	if not written then
+		return { ok = false, reason = "not_ready" }
+	end
+	if ok then
+		PenService.build(player)
+	end
+	return { ok = ok, reason = reason, paid = paid }
+end
+
+function PenService.start()
+	(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
+	(Remotes.get("PlacePen") :: RemoteFunction).OnServerInvoke = onPlace;
+	(Remotes.get("ClearPen") :: RemoteFunction).OnServerInvoke = onClear
+	DataService.onLoaded(function(player)
+		PenService.build(player)
+	end)
+	WorldService.onHomeAssigned(function(player)
+		PenService.build(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		PenService.build(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		limiter:forget(player)
+	end)
+	-- an island level opens more pens: redraw now and then (cheap: six pens)
+	local levels: { [Player]: number } = {}
+	while true do
+		task.wait(5)
+		for _, player in Players:GetPlayers() do
+			local data = DataService.read(player)
+			if data and levels[player] ~= data.island.level then
+				levels[player] = data.island.level
+				PenService.build(player)
+			end
+		end
+		for player in levels do
+			if player.Parent == nil then
+				levels[player] = nil
+			end
+		end
+	end
+end
+
+return PenService
