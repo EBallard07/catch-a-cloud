@@ -19,6 +19,7 @@ local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local WorldMaps = require(script.Parent.Parent:WaitForChild("WorldMaps"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
 local PlayService = {}
@@ -219,6 +220,11 @@ function PlayService.start()
 			folder.Name = id
 			folder.Parent = areas
 			build(model:GetPivot(), folder)
+			-- a Codex island map (D32) gives the activity room to play
+			local map = model:FindFirstChild("Map")
+			if map and map:IsA("Model") then
+				WorldMaps.makeRoom(map, folder:GetChildren())
+			end
 		else
 			warn("[Play] no island for " .. id .. "; its activity is skipped")
 		end
