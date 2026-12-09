@@ -18,6 +18,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local ClientArt = require(Shared:WaitForChild("ClientArt"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local NimbusController = {}
@@ -245,8 +246,7 @@ function NimbusController.start()
 	RunService.RenderStepped:Connect(follow)
 
 	local last: { [string]: any }? = nil
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(view)
+	ViewStore.onChanged(function(view)
 		if type(view) ~= "table" then
 			return
 		end

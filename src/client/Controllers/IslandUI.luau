@@ -14,6 +14,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Island = require(Shared:WaitForChild("Island"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
@@ -466,8 +468,7 @@ end
 
 function IslandUI.start()
 	build()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView)
+	ViewStore.onChanged(function(newView)
 		if type(newView) ~= "table" then
 			return
 		end

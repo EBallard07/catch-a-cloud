@@ -13,6 +13,7 @@ local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local PetUI = {}
@@ -272,8 +273,7 @@ end
 function PetUI.start()
 	build()
 	draw()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView)
+	ViewStore.onChanged(function(newView)
 		if type(newView) == "table" then
 			view = newView
 			if panel.Visible then

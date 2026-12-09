@@ -11,6 +11,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local PenController = require(script.Parent:WaitForChild("PenController"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
@@ -211,8 +212,7 @@ end
 
 function UpgradeUI.start()
 	build()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView)
+	ViewStore.onChanged(function(newView)
 		if type(newView) == "table" then
 			view = newView
 			draw()

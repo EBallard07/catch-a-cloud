@@ -11,6 +11,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local Intro = require(Shared:WaitForChild("Intro"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local Quests = require(Shared:WaitForChild("Quests"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
 
@@ -218,8 +220,7 @@ end
 
 function QuestUI.start()
 	build()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(view)
+	ViewStore.onChanged(function(view)
 		if type(view) ~= "table" then
 			return
 		end

@@ -37,4 +37,22 @@ tests["UiMath: name tags fade with distance"] = function()
 	assert(math.abs(UiMath.tagFade(140, 120, 160) - 0.5) < 1e-9)
 end
 
+tests["UiMath: panels shrink to fit a short phone, never grow, never vanish"] = function()
+	assert(UiMath.fitScale(330, 300, 700, 600) == 1, "a panel that fits stays full size")
+	local f = UiMath.fitScale(400, 600, 1000, 300)
+	assert(math.abs(f - 0.5) < 1e-9, "height decides: 300 / 600")
+	assert(math.abs(UiMath.fitScale(800, 100, 400, 1000) - 0.5) < 1e-9, "width decides too")
+	assert(UiMath.fitScale(400, 2000, 1000, 300) == UiMath.FIT_FLOOR, "never below the floor")
+	assert(UiMath.fitScale(0, 100, 400, 300) == 1, "no size, no change")
+	assert(UiMath.fitScale(0 / 0, 100, 400, 300) == 1, "NaN refused")
+end
+
+tests["UiMath: the world card sits between the toast and the hint"] = function()
+	local y, s = UiMath.fitBetween(250, 431, 122, 74)
+	assert(math.abs(y - (122 + 235 / 2)) < 1e-9, "centred in the space left")
+	assert(math.abs(s - 235 / 250) < 1e-9, "scaled to the space")
+	local y2, s2 = UiMath.fitBetween(250, 600, 122, 74)
+	assert(s2 == 1 and y2 > 250, "a tall screen keeps full size, below the toast")
+end
+
 return tests
