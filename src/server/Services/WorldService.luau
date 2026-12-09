@@ -575,7 +575,11 @@ local function release(player: Player)
 	end
 	owners[player] = nil
 	home.model:SetAttribute("OwnerUserId", 0)
-	home.model:RemovePersistentPlayer(player)
+	-- can throw "player isn't in datamodel" once the player is already gone
+	-- (seen at Studio Stop); the rest of the clean-up must still run
+	pcall(function()
+		home.model:RemovePersistentPlayer(player)
+	end)
 	home.model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	if home.sign then
 		home.sign.Text = "Free island"
