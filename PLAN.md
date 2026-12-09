@@ -1644,3 +1644,10 @@ Lune: scale, raise and no-collide list in `MapFit`. Studio Play (maps copied int
 spawn and the home portal work, a catch, the bounce cloud, the world's play activity, critters
 visible and not buried, no new console errors. Screenshots of all five. Checks: Lune, syntax,
 StyLua, Selene.
+
+## 28. D33 Island map colours (Master 2026-12-09: "I want you to fix the map textures and add it")
+
+- Problem: the five Codex maps share one palette texture whose UVs span many cells, so each map renders as a pastel checkerboard.
+- Fix: at map placement, `WorldMaps` clears each part's TextureID and applies a flat paint from `MapPaint` (pure, Lune-tested): colour, material, transparency per world and part base name, with a per-world default for unknown names.
+- Files: new `src/shared/MapPaint.luau`, `tests/MapPaint.spec.luau`; changed `src/server/WorldMaps.luau`, `tests/run.luau`.
+- Check: every map part name in the staged maps has its own entry; colours in range; parts stay visible; stripes alternate; in Play each world shows its own palette with no checkerboard and the D32 fit and collision are unchanged.

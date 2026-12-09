@@ -12,12 +12,31 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapFit = require(Shared:WaitForChild("MapFit"))
+local MapPaint = require(Shared:WaitForChild("MapPaint"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent:WaitForChild("Assets"))
 
 local WorldMaps = {}
 
 local STAND_IN_HIDDEN = { "Layer1", "Layer2", "Layer3", "Layer4", "Rim" }
+
+-- Drops the shared palette texture (its UVs cross many cells, which drew a
+-- checkerboard) and gives the part its world's flat colour (D33).
+local function paint(id: string, part: BasePart)
+	local p = MapPaint.paint(id, part.Name)
+	if not p then
+		return
+	end
+	if part:IsA("MeshPart") then
+		part.TextureID = ""
+	end
+	part.Color = Color3.fromRGB(p.color[1], p.color[2], p.color[3])
+	local ok, material = pcall(function()
+		return (Enum.Material :: any)[p.material]
+	end)
+	part.Material = if ok and material then material else Enum.Material.SmoothPlastic
+	part.Transparency = p.transparency
+end
 
 local function hide(part: BasePart)
 	part.Transparency = 1
@@ -90,6 +109,7 @@ local function fit(id: string, model: Model, top: BasePart): string?
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanTouch = false
+			paint(id, d)
 			local role = MapFit.role(d.Name)
 			if role == "hide" then
 				hide(d)

@@ -42,6 +42,7 @@ local specs = {
 	require("./Snatch.spec"),
 	require("./Fuse.spec"),
 	require("./MapFit.spec"),
+	require("./MapPaint.spec"),
 }
 
 local passed, failed = 0, 0
