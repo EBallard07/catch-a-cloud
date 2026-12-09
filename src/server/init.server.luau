@@ -52,4 +52,4 @@ for _, name in order do
 	end
 end
 
-print("[CatchTheCloud] server started (Phase 2 in progress)")
+print("[CatchTheCloud] server started")
