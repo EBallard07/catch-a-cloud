@@ -1,6 +1,6 @@
 --!strict
 -- Server bootstrap. Each service exposes init() (set up state) and start()
--- (connect events). Order matters: saving first, then world, clouds, catching, garden.
+-- (connect events). Order matters: saving first, then world, clouds, catching, pens.
 
 local Services = script:WaitForChild("Services")
 
@@ -20,7 +20,10 @@ local order = {
 	"StormService",
 	"DropService",
 	"CatchService",
-	"GardenService",
+	"PenService", -- D31: pens replace the garden
+	"TowService", -- D31 S4: caught clouds float home and dock in a pen
+	"SnatchService", -- D31 S5: soft stealing and the pen lock
+	"FuseService", -- D31 S6: three of a cloud fuse into the next tier
 	"UpgradeService",
 	"PetService",
 	"CritterService",

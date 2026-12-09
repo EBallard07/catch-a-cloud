@@ -66,7 +66,7 @@ function Economy.upgradeEffect(upgrade: Upgrade, level: any, default: number): n
 end
 
 -- Buys the next tier of `upgradeId`. Checks everything first, then pays both
--- costs and raises the level. The plots upgrade also unlocks its plot.
+-- costs and raises the level.
 function Economy.buyUpgrade(data: any, upgradeId: any, upgrades: { [string]: Upgrade }): (boolean, string?)
 	local upgrade = type(upgradeId) == "string" and upgrades[upgradeId] or nil
 	local level = upgrade and data.upgrades[upgradeId]
@@ -82,17 +82,9 @@ function Economy.buyUpgrade(data: any, upgradeId: any, upgrades: { [string]: Upg
 	if sunbeams == nil or fluff == nil then
 		return false, "cant_afford"
 	end
-	local plot = if upgradeId == "plots" then data.plots[tier.effect] else nil
-	if upgradeId == "plots" and not plot then
-		return false, "bad_upgrade"
-	end
-
 	data.currency = sunbeams
 	data.fluff = fluff
 	data.upgrades[upgradeId] = level + 1
-	if plot then
-		plot.unlocked = true
-	end
 	return true, nil
 end
 

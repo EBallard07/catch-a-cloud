@@ -12,17 +12,17 @@ export type State = { step: number, progress: number }
 -- Short words for young readers. `event` is what counts toward the step.
 Intro.STEPS = {
 	{ id = "catch", event = "catch", goal = 1, reward = 10, text = "Catch a cloud!" },
-	{ id = "plant", event = "plant", goal = 1, reward = 10, text = "Plant a seed!" },
-	-- the first plant also ripens on its own, so picking it early finishes this step too
+	{ id = "pen", event = "pen", goal = 1, reward = 10, text = "Take it home to a pen!" },
+	-- the pen earns on its own, so collecting early finishes this step too (D31)
 	{
-		id = "grow",
+		id = "more",
 		event = "catch",
 		goal = 2,
 		reward = 10,
-		text = "Catch 2 clouds to grow it!",
-		doneBy = "harvest",
+		text = "Catch 2 more clouds!",
+		doneBy = "collect",
 	},
-	{ id = "harvest", event = "harvest", goal = 1, reward = 15, text = "Pick your plant!" },
+	{ id = "collect", event = "collect", goal = 1, reward = 15, text = "Step on the pen to collect!" },
 	-- the first four steps pay for island level 2 (IslandConfig), so the goal shows at once (D27 S5)
 	{ id = "island", event = "island", goal = 1, reward = 20, text = "Grow your island!" },
 } :: { Step }

@@ -16,16 +16,18 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 
 local ProfileStore =
 	require(script.Parent.Parent:WaitForChild("Packages"):WaitForChild("ProfileStore")) :: any
 
 local DataService = {}
 
-type Session = { profile: any, active: boolean }
+type Session = { profile: any, active: boolean, left: boolean? }
 
 local sessions: { [Player]: Session } = {}
 local loadedListeners: { (Player, number) -> () } = {}
+local leavingListeners: { (Player) -> () } = {}
 local messageHandler: ((Player, any, () -> ()) -> ())? = nil
 local store: any
 local dataChanged: RemoteEvent
@@ -47,7 +49,22 @@ end
 local function sendView(player: Player)
 	local session = activeSession(player)
 	if session then
-		dataChanged:FireClient(player, DataSchema.view(session.profile.Data))
+		local data = session.profile.Data
+		dataChanged:FireClient(player, DataSchema.view(data, Loaned.of(data)))
+	end
+end
+
+-- Runs the onLeaving listeners once per session, whichever way it ends.
+local function runLeaving(player: Player, session: Session)
+	if session.left then
+		return
+	end
+	session.left = true
+	for _, listener in leavingListeners do
+		local ok, err = pcall(listener, player)
+		if not ok then
+			warn("[DataService] onLeaving listener failed: " .. tostring(err))
+		end
 	end
 end
 
@@ -94,6 +111,9 @@ local function onPlayerAdded(player: Player)
 		end
 	end)
 	profile.OnSessionEnd:Connect(function()
+		-- an outside end (another server took the save) skips PlayerRemoving's
+		-- settle, so settle here; a no-op if PlayerRemoving already did (Codex)
+		runLeaving(player, session)
 		session.active = false
 		if sessions[player] == session then
 			sessions[player] = nil
@@ -148,6 +168,12 @@ end
 
 -- Asks ProfileStore to save now (after a Robux purchase, D28c). Returns false
 -- if the session has ended. ProfileStore queues the write; it does not yield.
+-- Re-sends the player's view after a change made outside update (a loan
+-- starting or ending changes which clouds are free).
+function DataService.refresh(player: Player)
+	sendView(player)
+end
+
 function DataService.saveNow(player: Player): boolean
 	local session = activeSession(player)
 	if not session then
@@ -197,6 +223,12 @@ function DataService.onMessage(handler: (Player, any, () -> ()) -> ())
 end
 
 -- Calls `listener(player, offlineSeconds)` each time a save finishes loading.
+-- Runs `listener(player)` when a player leaves, before their save ends, so
+-- in-memory state can still be written with DataService.update. Must not yield.
+function DataService.onLeaving(listener: (Player) -> ())
+	table.insert(leavingListeners, listener)
+end
+
 function DataService.onLoaded(listener: (Player, number) -> ())
 	table.insert(loadedListeners, listener)
 end
@@ -225,6 +257,8 @@ function DataService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
 		if session then
+			-- settle in-memory state (snatch loans, D31 S5) while the save is still writable
+			runLeaving(player, session)
 			session.profile:EndSession() -- OnSave stamps lastSeen, then ProfileStore saves
 		end
 	end)

@@ -583,7 +583,7 @@ local function release(player: Player)
 		plot:SetAttribute("PlantName", nil)
 	end
 	-- a freed island goes back to its plain size (D27 S5 grown land and decor)
-	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds" } do
+	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds", "Pens" } do
 		local extra = home.model:FindFirstChild(name)
 		if extra then
 			extra:Destroy()

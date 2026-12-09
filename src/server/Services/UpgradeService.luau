@@ -13,7 +13,6 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
-local GardenService = require(script.Parent:WaitForChild("GardenService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local UpgradeService = {}
@@ -55,9 +54,6 @@ local function onBuyUpgrade(player: Player, upgradeId: any): { ok: boolean, reas
 			sku
 		)
 		Telemetry.economy(player, "Sink", "Fluff", fluffBefore - data.fluff, data.fluff, "Shop", sku)
-	end
-	if upgradeId == "plots" then
-		GardenService.render(player) -- show the newly unlocked plot
 	end
 	return { ok = true }
 end

@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Quests = require(Shared:WaitForChild("Quests"))
+local Pens = require(Shared:WaitForChild("Pens"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Intro = require(Shared:WaitForChild("Intro"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -35,7 +37,7 @@ local function eligibleFor(data: any): Quests.Eligible
 end
 
 -- Something happened that quests may count: "catch" (info has cloudType and
--- variant), "harvest", "plant" or "drop". Callers leave starter clouds out.
+-- variant), "collect" (Sunbeams from pens), "pen" or "drop". Callers leave starter clouds out.
 function QuestService.record(player: Player, event: string, info: Quests.Info?, amount: number?)
 	if not DataService.isLoaded(player) then
 		return
@@ -48,12 +50,14 @@ function QuestService.record(player: Player, event: string, info: Quests.Info?, 
 	local finished: { Quests.Done } = {}
 	local ok = DataService.update(player, function(data)
 		local done = Quests.apply(cfg, data.quests, event, info, amount or 1)
+		local penRate = Pens.totalRate(DataSchema.penCtx(), data)
 		for _, quest in done do
-			local balance = Economy.addToBalance(data.currency, quest.reward, EconomyConfig.MaxBalance)
+			local reward = Quests.payout(cfg, quest.reward, penRate)
+			local balance = Economy.addToBalance(data.currency, reward, EconomyConfig.MaxBalance)
 			local paid = 0
 			if balance ~= nil then
 				data.currency = balance
-				paid = quest.reward
+				paid = reward
 			end
 			data.questsDone += 1
 			Quests.fill(cfg, data.quests, roll, quest.id, eligibleFor(data))

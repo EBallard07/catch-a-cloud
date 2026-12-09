@@ -24,6 +24,7 @@ local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Transfer = require(Shared:WaitForChild("Transfer"))
+local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 
 local TransferLog = require(script.Parent.Parent:WaitForChild("TransferLog"))
@@ -85,7 +86,7 @@ local function resolve(data: any, raw: any): (any?, string?)
 	if type(raw) ~= "table" then
 		return nil, "bad_offer"
 	end
-	local uids, why = Transfer.pickClouds(data, raw.clouds or {})
+	local uids, why = Transfer.pickClouds(data, raw.clouds or {}, Loaned.of(data))
 	if not uids then
 		return nil, why
 	end
@@ -94,7 +95,7 @@ local function resolve(data: any, raw: any): (any?, string?)
 		decor = if type(raw.decor) == "table" then raw.decor else {},
 		items = if type(raw.items) == "table" then raw.items else {},
 	}
-	local ok, reason = Transfer.checkOffer(data, offer, cfg())
+	local ok, reason = Transfer.checkOffer(data, offer, cfg(), Loaned.of(data))
 	if not ok then
 		return nil, reason
 	end
@@ -261,7 +262,7 @@ local function onGiftAnswer(player: Player, id: any, accept: any): Result
 	-- prepare
 	local entry
 	local written = DataService.update(giver, function(d)
-		if Transfer.checkOffer(d, offer, cfg()) then
+		if Transfer.checkOffer(d, offer, cfg(), Loaned.of(d)) then
 			entry = Transfer.take(d, offer, id, player.UserId, "gift", os.time())
 		end
 	end)
@@ -393,13 +394,13 @@ local function execute(t: Trade)
 	-- prepare both sides with no yield in between
 	local ea, eb
 	DataService.update(a, function(d)
-		if Transfer.checkOffer(d, oa, cfg()) then
+		if Transfer.checkOffer(d, oa, cfg(), Loaned.of(d)) then
 			ea = Transfer.take(d, oa, id, b.UserId, "trade", os.time())
 		end
 	end)
 	if ea then
 		DataService.update(b, function(d)
-			if Transfer.checkOffer(d, ob, cfg()) then
+			if Transfer.checkOffer(d, ob, cfg(), Loaned.of(d)) then
 				eb = Transfer.take(d, ob, id, a.UserId, "trade", os.time())
 			end
 		end)

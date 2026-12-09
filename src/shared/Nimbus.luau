@@ -11,14 +11,14 @@ export type Tip = { id: string, text: string }
 -- Short words for young readers. Order is the order taps replay them in.
 Nimbus.TIPS = {
 	{ id = "hello", text = "Hi, I'm Nimbus! Let's catch clouds and grow your island!" },
-	{ id = "firstCatch", text = "Yay! Every cloud you catch helps your plants grow!" },
-	{ id = "firstPlant", text = "A seed! Catch more clouds and watch it sprout!" },
+	{ id = "firstCatch", text = "Yay! Walk home and your cloud floats into a pen!" },
+	{ id = "firstPlant", text = "Your cloud is in a pen! Step on it to collect!" },
 	{ id = "firstHarvest", text = "Sunbeams! Use them to make your island bigger!" },
 	{ id = "book", text = "A new cloud for your Cloud Book! Can you find them all?" },
 	{ id = "levelUp", text = "Your island grew! Add some decor to make it pretty!" },
 	{ id = "trade", text = "Someone wants to trade! Swap clouds with friends!" },
 	{ id = "giant", text = "A Giant Cloud! Catch it together with everyone!" },
-	{ id = "visit", text = "Visit a friend's island and water their plants!" },
+	{ id = "visit", text = "Visit a friend's island and cheer their clouds!" },
 } :: { Tip }
 
 local BY_ID: { [string]: Tip } = {}

@@ -273,24 +273,26 @@ function NimbusController.start()
 				end
 				NimbusController.cheer(math.random() < 0.35)
 			end
-			local harvests, hBefore = view.harvests, prev.harvests
-			if type(harvests) == "number" and type(hBefore) == "number" and harvests > hBefore then
-				NimbusController.tip("firstHarvest")
-				NimbusController.cheer(false)
+			-- D31: the first cloud in a pen, then the first Sunbeams collected from one
+			local pensNow, pensBefore = 0, 0
+			for _ in (if type(view.pens) == "table" then view.pens else {}) :: { any } do
+				pensNow += 1
 			end
-			local planted, plantedBefore = 0, 0
-			for _, plot in (if type(view.plots) == "table" then view.plots else {}) :: { any } do
-				if type(plot) == "table" and plot.seed then
-					planted += 1
-				end
+			for _ in (if type(prev.pens) == "table" then prev.pens else {}) :: { any } do
+				pensBefore += 1
 			end
-			for _, plot in (if type(prev.plots) == "table" then prev.plots else {}) :: { any } do
-				if type(plot) == "table" and plot.seed then
-					plantedBefore += 1
-				end
-			end
-			if planted > plantedBefore then
+			if pensNow > pensBefore then
 				NimbusController.tip("firstPlant")
+			end
+			local cash, cashBefore = view.currency, prev.currency
+			if
+				pensNow > 0
+				and pensNow == pensBefore
+				and type(cash) == "number"
+				and type(cashBefore) == "number"
+				and cash > cashBefore
+			then
+				NimbusController.tip("firstHarvest")
 			end
 			local bookNow, bookBefore = 0, 0
 			for _ in (if type(view.book) == "table" then view.book else {}) :: { any } do

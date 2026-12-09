@@ -16,15 +16,17 @@ local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
+local Rarity = require(Shared:WaitForChild("Rarity"))
+local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
-local GardenService = require(script.Parent:WaitForChild("GardenService"))
 local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local StormService = require(script.Parent:WaitForChild("StormService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local TowService = require(script.Parent:WaitForChild("TowService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
 local CatchService = {}
@@ -38,6 +40,7 @@ type Challenge = {
 	cloud: CloudService.CloudRecord,
 	style: string, -- always "Track" (D27); kept so Telemetry lines up with older events
 	variant: string?, -- Golden or Rainbow when the catch began (D23); kept even if it ends mid-minigame
+	tier: string, -- rarity rolled when the catch began (D31); locked like the variant
 	startTime: number, -- server time the minigame begins
 	seed: number,
 	trackDifficulty: number,
@@ -91,6 +94,7 @@ type SubmitResult = {
 	reason: string?,
 	fluff: number?,
 	variant: string?,
+	tier: string?, -- rarity tier (D31)
 	bookBonus: number?, -- Sunbeams for a new Cloud Book entry (D23)
 	newEntry: boolean?,
 	bookComplete: boolean?,
@@ -111,7 +115,7 @@ local function grant(
 		Telemetry.catchResult(player, challenge.style, false, { reason = "other_world" })
 		return { success = false, reason = "other_world" }
 	end
-	local reward = EconomyService.rewardCatch(player, cloud, challenge.variant)
+	local reward = EconomyService.rewardCatch(player, cloud, challenge.variant, challenge.tier)
 	if not reward.granted then
 		Telemetry.catchResult(player, challenge.style, false, { reason = "save_unavailable" })
 		return { success = false, reason = "not_ready" }
@@ -119,14 +123,20 @@ local function grant(
 	state.recatchUntil[cloud.id] = now() + CatchConfig.RecatchCooldown
 	extra.fluff = reward.fluff
 	extra.variant = challenge.variant
+	extra.tier = challenge.tier
 	Telemetry.catchResult(player, challenge.style, true, extra)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
-	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant)
+	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant, challenge.tier)
 	-- a caught roaming cloud poofs and comes back somewhere else (D27)
 	CloudService.caught(cloud)
-	-- growing by playing (D27 S4b): every catch, starters too, grows the garden
-	-- and counts toward the guided opening
-	GardenService.boost(player, cloud.cloudType)
+	-- the new cloud floats behind you until you reach your island (D31 S4)
+	TowService.begin(
+		player,
+		reward.uid,
+		{ cloudType = cloud.cloudType, variant = challenge.variant, tier = challenge.tier }
+	)
+	-- every catch, starters too, counts toward the guided opening (D27 S4b);
+	-- the garden it used to grow is retired (D31)
 	IntroService.record(player, "catch", 1)
 	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
 	if not cloud.isStarter then
@@ -137,6 +147,7 @@ local function grant(
 		success = true,
 		fluff = reward.fluff,
 		variant = challenge.variant,
+		tier = challenge.tier,
 		bookBonus = reward.bookBonus,
 		newEntry = reward.newEntry,
 		bookComplete = reward.bookComplete,
@@ -181,6 +192,12 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	-- the net upgrade widens the catch window (D17); never required to catch anything
 	local data = DataService.read(player)
 	local net = Economy.upgradeEffect(UpgradeConfig.net, data and data.upgrades.net, 1)
+	-- D31: the rarity is rolled now and locked; starter clouds stay Common
+	local netTier = UpgradeConfig.net.tiers[if data then data.upgrades.net else 0]
+	local luck = if netTier and netTier.luck then netTier.luck else 1
+	local tier = if cloud.isStarter
+		then RarityConfig.StarterTier
+		else Rarity.roll(RarityConfig :: any, math.random(), luck)
 
 	local challenge: Challenge = {
 		id = HttpService:GenerateGUID(false),
@@ -189,6 +206,7 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 		style = STYLE,
 		-- a player's very first catch is always Golden (D27 S4b): a big first moment
 		variant = CloudService.variantOf(cloud) or (if data and firstCatch(data) then "Golden" else nil),
+		tier = tier,
 		startTime = t + CatchConfig.LeadIn,
 		seed = math.random(1, 2 ^ 30),
 		-- the starter cloud wobbles less and has a bigger net so the first catch is easy

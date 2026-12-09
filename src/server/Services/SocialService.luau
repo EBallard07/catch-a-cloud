@@ -1,28 +1,30 @@
 --!strict
--- Visits, watering and Hearts (D27 S6, PLAN.md section 22): ways to be kind to
+-- Visits, cheers and Hearts (D27 S6, PLAN.md section 22): ways to be kind to
 -- other players' islands. A visit takes you to someone's island; there you can
--- water each growing plot once a day (their plant grows, you get a few
--- Sunbeams) and give the island one Heart a day (it counts in their Island
--- Score). The owner hears about it. Daily caps live in the visitor's save
--- (Social.luau). Watering writes the owner's save first and then pays the
--- visitor; nothing moves between the two saves, so no hand-off is needed.
+-- cheer each pen with a cloud once a day (D31, replaces watering: the pen gets
+-- a minute of its earnings, you get a few Sunbeams) and give the island one
+-- Heart a day (it counts in their Island Score). The owner hears about it.
+-- Daily caps live in the visitor's save (Social.luau). A cheer writes the
+-- owner's save first and then pays the visitor; nothing moves between the two
+-- saves, so no hand-off is needed.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Economy"))
-local Garden = require(Shared:WaitForChild("Garden"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
+local Pens = require(Shared:WaitForChild("Pens"))
+local Transfer = require(Shared:WaitForChild("Transfer"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Social = require(Shared:WaitForChild("Social"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
-local PlantTypes = require(Shared.Config:WaitForChild("PlantTypes"))
 local SocialConfig = require(Shared.Config:WaitForChild("SocialConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
-local GardenService = require(script.Parent:WaitForChild("GardenService"))
+local PenService = require(script.Parent:WaitForChild("PenService"))
 local IslandService = require(script.Parent:WaitForChild("IslandService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -97,18 +99,21 @@ local function onWater(player: Player, ownerId: any, plotIndex: any): Result
 	if not owner then
 		return { ok = false, reason = why }
 	end
+	if PenService.isPaused(owner, tostring(plotIndex)) then
+		return { ok = false, reason = "borrowed" } -- away on loan: nothing to cheer (Codex)
+	end
 	local day = today()
 	local allowed, notWhy = Social.canWater(mine.social, day, player.UserId, ownerId, plotIndex, cfg)
 	if not allowed then
 		return { ok = false, reason = notWhy }
 	end
-	-- the owner's plant grows first; only then is the visitor counted and paid
-	local watered, waterWhy, plantName = false, nil, nil
+	-- the owner's pen gets its cheer first; only then is the visitor counted and paid
+	local watered, waterWhy, plantName = false, nil :: string?, nil :: string?
 	local written = DataService.update(owner, function(data)
-		watered, waterWhy = Garden.water(data, plotIndex, PlantTypes, cfg.VisitWaterBoost)
-		local plot = data.plots[plotIndex]
-		local plant = plot and plot.seed and (PlantTypes :: any)[plot.seed]
-		plantName = plant and plant.displayName
+		watered, waterWhy = Pens.cheer(DataSchema.penCtx(), data, plotIndex, cfg.CheerSeconds, os.time())
+		local pen = data.pens[tostring(plotIndex)]
+		local cloud = pen and data.clouds[pen.uid]
+		plantName = cloud and Transfer.stackKey(cloud)
 	end)
 	if not written then
 		return { ok = false, reason = "gone" }
@@ -116,7 +121,7 @@ local function onWater(player: Player, ownerId: any, plotIndex: any): Result
 	if not watered then
 		return { ok = false, reason = waterWhy }
 	end
-	GardenService.render(owner)
+	PenService.build(owner)
 	local paid = 0
 	DataService.update(player, function(data)
 		Social.recordWater(data.social, day, ownerId, plotIndex)
@@ -126,10 +131,10 @@ local function onWater(player: Player, ownerId: any, plotIndex: any): Result
 			paid = cfg.VisitWaterReward
 		end
 	end)
-	tell(owner, "water", player.DisplayName, plantName)
+	tell(owner, "cheer", player.DisplayName, plantName)
 	local data = DataService.read(player)
 	if data and paid > 0 then
-		Telemetry.economy(player, "Source", "Sunbeams", paid, data.currency, "Gameplay", "VisitWater")
+		Telemetry.economy(player, "Source", "Sunbeams", paid, data.currency, "Gameplay", "VisitCheer")
 	end
 	return { ok = true, reward = paid }
 end
@@ -169,7 +174,7 @@ end
 function SocialService.start()
 	local visit = Remotes.get("VisitIsland") :: RemoteFunction
 	visit.OnServerInvoke = onVisit
-	local water = Remotes.get("WaterFriend") :: RemoteFunction
+	local water = Remotes.get("CheerPen") :: RemoteFunction
 	water.OnServerInvoke = onWater
 	local heart = Remotes.get("GiveHeart") :: RemoteFunction
 	heart.OnServerInvoke = onHeart

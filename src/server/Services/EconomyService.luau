@@ -15,6 +15,8 @@ local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
+local Rarity = require(Shared:WaitForChild("Rarity"))
+local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
@@ -28,6 +30,7 @@ export type CatchReward = {
 	granted: boolean,
 	fluff: number,
 	addedToCollection: boolean,
+	uid: string?, -- the new cloud's uid, for the tow home (D31 S4)
 	bookBonus: number, -- Sunbeams from a new Cloud Book entry (D23)
 	newEntry: boolean,
 	bookComplete: boolean, -- this catch finished its world's page
@@ -56,7 +59,8 @@ end
 function EconomyService.rewardCatch(
 	player: Player,
 	cloud: { id: string, cloudType: string, isStarter: boolean },
-	variant: string?
+	variant: string?,
+	tier: string?
 ): CatchReward
 	local reward: CatchReward = {
 		granted = false,
@@ -81,7 +85,9 @@ function EconomyService.rewardCatch(
 		-- work out everything first, then write, so a failure changes nothing
 		local full = DataSchema.cloudCount(data) >= DataConfig.CollectionCap
 		local fluff = Economy.fluffForCatch({
-			baseFluff = def.fluff * Variants.fluffMultiplier(VariantConfig :: any, variant),
+			baseFluff = def.fluff
+				* Variants.fluffMultiplier(VariantConfig :: any, variant)
+				* Rarity.fluffMultiplier(RarityConfig :: any, tier),
 			isStarter = cloud.isStarter,
 			priorCatches = totalCatches(data),
 			lastFluffAt = paid[cloud.id],
@@ -96,13 +102,10 @@ function EconomyService.rewardCatch(
 		end
 
 		if not full then
-			reward.addedToCollection = DataSchema.addCloud(
-				data,
-				cloud.cloudType,
-				os.time(),
-				DataConfig.CollectionCap,
-				variant
-			) ~= nil
+			local uid =
+				DataSchema.addCloud(data, cloud.cloudType, os.time(), DataConfig.CollectionCap, variant, tier)
+			reward.addedToCollection = uid ~= nil
+			reward.uid = uid
 		end
 		-- Cloud Book (D23): count the catch; a new entry pays Sunbeams once
 		local key = Variants.bookKey(cloud.cloudType, variant)
@@ -134,6 +137,7 @@ function EconomyService.rewardCatch(
 	if not ok then
 		reward.fluff = 0
 		reward.addedToCollection = false
+		reward.uid = nil
 		reward.bookBonus = 0
 		reward.newEntry = false
 		reward.bookComplete = false

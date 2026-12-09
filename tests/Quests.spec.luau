@@ -33,7 +33,7 @@ end
 
 tests["Quests: the quest just finished is not rolled again"] = function()
 	for _, r in { 0, 0.2, 0.4, 0.6, 0.8, 0.99 } do
-		local active = { { id = "harvest", progress = 0 }, { id = "plant", progress = 1 } }
+		local active = { { id = "collect", progress = 0 }, { id = "pen", progress = 1 } }
 		Quests.fill(cfg, active, rolls({ r }), "catchAny")
 		assert(active[3].id ~= "catchAny", "re-rolled the finished quest")
 	end
@@ -43,7 +43,7 @@ tests["Quests: only matching events move a quest"] = function()
 	local rainy = assert(Quests.def(cfg, "catchRainy"))
 	assert(Quests.matches(rainy, "catch", { cloudType = "Rainy" }), "rainy catch")
 	assert(not Quests.matches(rainy, "catch", { cloudType = "Sunny" }), "sunny counted for rainy")
-	assert(not Quests.matches(rainy, "harvest", nil), "harvest counted for a catch quest")
+	assert(not Quests.matches(rainy, "collect", nil), "collect counted for a catch quest")
 	local golden = assert(Quests.def(cfg, "catchGolden"))
 	assert(Quests.matches(golden, "catch", { cloudType = "Windy", variant = "Golden" }), "golden")
 	assert(not Quests.matches(golden, "catch", { cloudType = "Windy" }), "normal counted for golden")
@@ -53,14 +53,14 @@ end
 
 tests["Quests: a finished quest pays once and leaves the list"] = function()
 	local goal = assert(Quests.def(cfg, "catchAny")).goal
-	local active = { { id = "catchAny", progress = goal - 1 }, { id = "harvest", progress = 0 } }
+	local active = { { id = "catchAny", progress = goal - 1 }, { id = "collect", progress = 0 } }
 	local done = Quests.apply(cfg, active, "catch", { cloudType = "Sunny" }, 1)
 	assert(#done == 1 and done[1].id == "catchAny", "not finished")
 	assert(done[1].reward == assert(Quests.def(cfg, "catchAny")).reward, "wrong reward")
-	assert(#active == 1 and active[1].id == "harvest", "finished quest still listed")
+	assert(#active == 1 and active[1].id == "collect", "finished quest still listed")
 	done = Quests.apply(cfg, active, "catch", { cloudType = "Sunny" }, 1)
 	assert(#done == 0, "paid twice")
-	assert(#Quests.apply(cfg, active, "harvest", nil, 0) == 0 and active[1].progress == 0, "zero moved")
+	assert(#Quests.apply(cfg, active, "collect", nil, 0) == 0 and active[1].progress == 0, "zero moved")
 end
 
 tests["Quests: clean drops unknown and repeated quests and clamps progress"] = function()
@@ -69,12 +69,12 @@ tests["Quests: clean drops unknown and repeated quests and clamps progress"] = f
 		{ id = "removedQuest", progress = 3 },
 		{ id = "drops", progress = 999 },
 		{ id = "drops", progress = 1 },
-		{ id = "plant", progress = -4 },
+		{ id = "pen", progress = -4 },
 		"junk",
 	})
 	assert(#out == 2, "expected 2, got " .. #out)
 	assert(out[1].id == "drops" and out[1].progress == goal - 1, "progress not clamped")
-	assert(out[2].id == "plant" and out[2].progress == 0, "negative progress kept")
+	assert(out[2].id == "pen" and out[2].progress == 0, "negative progress kept")
 end
 
 tests["Quests: text shows the goal"] = function()
@@ -99,7 +99,7 @@ tests["DataSchema: rejects broken quest data"] = function()
 	raw.quests = { { id = 5, progress = 0 } }
 	assert(DataSchema.load(raw) == nil, "number id accepted")
 	raw = DataSchema.template()
-	raw.quests = { { id = "plant", progress = 2.7 } }
+	raw.quests = { { id = "pen", progress = 2.7 } }
 	local data = assert(DataSchema.load(raw))
 	assert(data.quests[1].progress == 2, "progress not repaired")
 end

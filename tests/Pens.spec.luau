@@ -1,0 +1,208 @@
+--!strict
+-- Cloud pens (D31 S2, PLAN.md section 26): rates, place and clear rules, the
+-- hold cap, collecting once, loading, and pacing against island prices.
+local Pens = require("../src/shared/Pens")
+local PenConfig = require("../src/shared/Config/PenConfig")
+local RarityConfig = require("../src/shared/Config/RarityConfig")
+local CloudTypes = require("../src/shared/Config/CloudTypes")
+local IslandConfig = require("../src/shared/Config/IslandConfig")
+local WorldConfig = require("../src/shared/Config/WorldConfig")
+local DataSchema = require("../src/shared/DataSchema")
+
+local tests = {}
+local ctx: any = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig }
+local T0 = 1_800_000_000
+
+local function save(level: number?)
+	local d: any = DataSchema.template()
+	d.island.level = level or 1
+	return d
+end
+
+tests["Pens: rate is world base x tier x variant"] = function()
+	local meadow = Pens.rate(ctx, { type = "Sunny" })
+	assert(meadow == PenConfig.BaseRate.Meadow, "a Common Sunny earns the Meadow base")
+	local epicGold = Pens.rate(ctx, { type = "Sunny", variant = "Golden", tier = "Epic" })
+	assert(
+		epicGold
+			== PenConfig.BaseRate.Meadow * PenConfig.VariantIncome.Golden * RarityConfig.Tiers.Epic.income
+	)
+	local candy = Pens.rate(ctx, { type = "CottonCandy" })
+	assert(candy == PenConfig.BaseRate.CandySky, "world clouds earn their world's base")
+	assert(Pens.rate(ctx, { type = "Nope" }) == 0 and Pens.rate(ctx, nil) == 0, "unknown clouds earn nothing")
+	for id, def in CloudTypes :: any do
+		if type(def) == "table" and def.enabled ~= false and def.world then
+			assert(PenConfig.BaseRate[def.world], id .. " has a base rate for its world")
+		end
+	end
+end
+
+tests["Pens: open pens follow the island level"] = function()
+	assert(Pens.count(PenConfig, 1) == 2, "two pens at level 1")
+	assert(Pens.count(PenConfig, 99) == PenConfig.MaxPens, "never past the max")
+	assert(Pens.count(PenConfig, nil) == 2, "a bad level reads as level 1")
+	for i = 2, #PenConfig.PensByLevel do
+		assert(PenConfig.PensByLevel[i] >= PenConfig.PensByLevel[i - 1], "pens never go down a level")
+	end
+end
+
+tests["Pens: place, swap and clear check everything first"] = function()
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	local b = assert(DataSchema.addCloud(d, "Rainy", T0, 200, nil, "Rare"))
+	assert(Pens.place(ctx, d, 1, a, T0), "place in pen 1")
+	local ok, why = Pens.place(ctx, d, 2, a, T0)
+	assert(not ok and why == "in_pen", "one pen per cloud")
+	ok, why = Pens.place(ctx, d, 3, b, T0)
+	assert(not ok and why == "locked" and d.pens["3"] == nil, "pen 3 is locked at level 1")
+	ok, why = Pens.place(ctx, d, 2, "999", T0)
+	assert(not ok and why == "no_cloud", "only owned clouds")
+	-- swapping pays what the old cloud made
+	local ok2, _, paid = Pens.place(ctx, d, 1, b, T0 + 10)
+	assert(ok2 and paid == 10 and d.pens["1"].uid == b, "swap collects 10 s of a 1/s cloud")
+	local ok3, _, paid3 = Pens.clear(ctx, d, 1, T0 + 12)
+	assert(ok3 and paid3 == 2 * 5 and d.pens["1"] == nil, "clear collects 2 s of a Rare (5/s)")
+	assert(not (Pens.clear(ctx, d, 1, T0 + 13)), "clearing an empty pen does nothing")
+end
+
+tests["Pens: a pen fills up to the hold and pays once"] = function()
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	Pens.place(ctx, d, 1, a, T0)
+	assert(Pens.held(ctx, d, d.pens["1"], T0 + 100) == 100, "100 s makes 100")
+	local cap = PenConfig.HoldSeconds
+	assert(
+		Pens.held(ctx, d, d.pens["1"], T0 + cap * 50) == cap,
+		"the hold caps it (offline days pay one hour)"
+	)
+	local paid = Pens.collect(ctx, d, 1, T0 + 100)
+	assert(paid == 100, "collect pays")
+	assert(Pens.collect(ctx, d, 1, T0 + 100) == 0, "a second collect at once pays nothing")
+	assert(Pens.held(ctx, d, d.pens["1"], T0 + 90) == 0, "a clock going back pays nothing")
+end
+
+tests["Pens: fractions carry over, so slow clouds still pay"] = function()
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	Pens.place(ctx, d, 1, a, T0)
+	d.pens["1"].pending = 0.6
+	assert(Pens.collect(ctx, d, 1, T0) == 0, "under one Sunbeam waits")
+	assert(Pens.collect(ctx, d, 1, T0 + 1) == 1, "0.6 + 1 pays 1")
+	assert(math.abs(d.pens["1"].pending - 0.6) < 1e-9, "the fraction stays")
+end
+
+tests["Pens: loading drops bad pens and keeps good ones"] = function()
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	local raw = {
+		["1"] = { uid = a, pending = 5, since = T0 + 999 },
+		["2"] = { uid = a, pending = 1, since = T0 }, -- same cloud twice
+		["3"] = { uid = a, pending = 1, since = T0 }, -- locked pen
+		["x"] = { uid = a },
+	}
+	local pens = Pens.clean(raw, ctx, d, T0)
+	assert(pens["1"] and pens["1"].since == T0, "a future clock is pulled back to now")
+	assert(pens["2"] == nil and pens["3"] == nil and pens["x"] == nil, "bad pens dropped")
+	local junk = Pens.clean({ ["1"] = { uid = "nope", pending = 0 / 0 } }, ctx, d, T0)
+	assert(next(junk) == nil, "a pen of a cloud you don't own is dropped")
+	assert(next(Pens.clean("bad", ctx, d, T0)) == nil, "junk reads as no pens")
+end
+
+-- Each island level and world should cost about 3 to 12 minutes of pen
+-- income for a player who has filled their pens (half with the newest world's
+-- clouds, typical tier x2). Level 2 is the guided opening, so it's skipped.
+tests["Pens: pacing against island levels and worlds (Codex review)"] = function()
+	local T = 2
+	local order = {
+		{ "L", 3 },
+		{ "W", "CandySky" },
+		{ "L", 4 },
+		{ "L", 5 },
+		{ "W", "StarryNight" },
+		{ "L", 6 },
+		{ "L", 7 },
+		{ "W", "RainbowFalls" },
+		{ "L", 8 },
+		{ "W", "SnowglobeHills" },
+		{ "L", 9 },
+		{ "W", "BubbleBay" },
+		{ "L", 10 },
+	}
+	local level, best, prev = 2, "Meadow", "Meadow"
+	for _, step in order do
+		local p = Pens.count(PenConfig, level)
+		local income = p * T * (PenConfig.BaseRate[prev] + PenConfig.BaseRate[best]) / 2
+		local cost = if step[1] == "L"
+			then IslandConfig.Levels[step[2] :: number].sunbeams
+			else (WorldConfig :: any).Worlds[step[2]].price
+		local minutes = cost / income / 60
+		assert(
+			minutes >= 3 and minutes <= 12,
+			string.format("%s %s takes %.1f min at %d/s", step[1], tostring(step[2]), minutes, income)
+		)
+		if step[1] == "L" then
+			level = step[2] :: number
+		else
+			prev, best = best, step[2] :: string
+		end
+	end
+end
+
+tests["Pens: a cloud in a pen can't be traded and isn't offered"] = function()
+	local Transfer = require("../src/shared/Transfer")
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	Pens.place(ctx, d, 1, a, T0)
+	local ok, why =
+		Transfer.checkOffer(d, { clouds = { a }, decor = {}, items = {} }, DataSchema.transferConfig())
+	assert(not ok and why == "in_pen", "a penned cloud was offered")
+	assert(Transfer.pickClouds(d, { "Sunny:Normal:Common" }) == nil, "picked a penned cloud")
+	local view = DataSchema.view(d)
+	assert(view.cloudStacks["Sunny:Normal:Common"] == nil, "a penned cloud is not shown as free")
+	assert(view.pens["1"].rate == 1 and view.penRate == 1 and view.penCount == 2, "view shows the pen")
+	local loaded = assert(DataSchema.load(d))
+	assert(loaded.pens["1"].uid == a, "pens survive a load")
+end
+
+-- Two-player test fix: a cloud snatched from a tow stayed in the owner's list.
+tests["Pens: a cloud out on loan is not shown as free"] = function()
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, "Epic"))
+	local b = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, "Epic"))
+	assert(DataSchema.view(d).cloudStacks["Sunny:Normal:Epic"] == 2, "both free with no loans")
+	assert(
+		DataSchema.view(d, { [a] = true }).cloudStacks["Sunny:Normal:Epic"] == 1,
+		"the loaned one is hidden"
+	)
+	local both = DataSchema.view(d, { [a] = true, [b] = true })
+	assert(both.cloudStacks["Sunny:Normal:Epic"] == nil, "no stack left when all are away")
+end
+
+-- D31 S7: quests and decor keep their worth as pens grow.
+tests["Pens: quests pay at least a few minutes of pen income"] = function()
+	local Quests = require("../src/shared/Quests")
+	local ActivityConfig = require("../src/shared/Config/ActivityConfig")
+	local qcfg: any = ActivityConfig.Quests
+	assert(Quests.payout(qcfg, 25, 0) == 25, "no pens: the listed reward")
+	assert(Quests.payout(qcfg, 25, 10) == 10 * qcfg.PenMinutes * 60, "pens: minutes of income")
+	assert(
+		Quests.payout(qcfg, 25, 0 / 0) == 25 and Quests.payout(qcfg, 25, "x") == 25,
+		"a bad rate is no pens"
+	)
+end
+
+tests["Pens: decor costs a few minutes of income where players buy it"] = function()
+	local DecorConfig = require("../src/shared/Config/DecorConfig")
+	local low, high = math.huge, 0
+	for _, item in (DecorConfig :: any).Items do
+		low, high = math.min(low, item.price), math.max(high, item.price)
+	end
+	local T = 2 -- typical tier multiplier
+	local start = Pens.count(PenConfig, 1) * PenConfig.BaseRate.Meadow * T
+	local mid = Pens.count(PenConfig, 5) * PenConfig.BaseRate.CandySky * T
+	assert(low / start <= 60, "the first decor is within a minute at the start")
+	local minutes = high / mid / 60
+	assert(minutes >= 3 and minutes <= 15, string.format("the top decor takes %.1f min mid-game", minutes))
+end
+
+return tests

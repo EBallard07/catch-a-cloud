@@ -78,13 +78,14 @@ end
 tests["Shop: buying pays the price once and refuses when short"] = function()
 	local d = rich()
 	assert(buy(d, "SuperCoil"))
-	assert(d.currency == 100_000 - 2000 and d.fluff == 10_000 - 200, "wrong price taken")
+	local super = (cfg :: any).Items.SuperCoil
+	assert(d.currency == 100_000 - super.sunbeams and d.fluff == 10_000 - super.fluff, "wrong price taken")
 	assert(d.shop.owned.SuperCoil == 1)
 	local poor = DataSchema.template()
-	poor.currency = 299
+	poor.currency = (cfg :: any).Items.JumpCoil.sunbeams - 1
 	local ok, why = buy(poor, "JumpCoil")
 	assert(not ok and why == "sunbeams")
-	poor.currency = 5000
+	poor.currency = super.sunbeams + 1000
 	ok, why = buy(poor, "SuperCoil")
 	assert(not ok and why == "fluff")
 	ok, why = buy(rich(), "SunCrown")

@@ -81,41 +81,33 @@ tests["Economy: buying an upgrade pays both costs and raises the level"] = funct
 	assert(data.currency == 10_000 - tier.sunbeams and data.fluff == 10_000 - tier.fluff, "wrong cost")
 end
 
-tests["Economy: the plots upgrade unlocks plots 4 to 6 in order"] = function()
-	local data = rich()
-	for n = 4, 6 do
-		assert(Economy.buyUpgrade(data, "plots", UpgradeConfig))
-		assert(data.plots[n].unlocked, "plot " .. n .. " still locked")
-	end
-	assert(select(2, Economy.buyUpgrade(data, "plots", UpgradeConfig)) == "maxed", "bought past max")
-	assert(DataSchema.validate(data), "save invalid after upgrades")
-end
-
 tests["Economy: an upgrade needs both Sunbeams and fluff"] = function()
 	local data = rich()
 	data.fluff = 0
-	local ok, err = Economy.buyUpgrade(data, "growth", UpgradeConfig)
+	local ok, err = Economy.buyUpgrade(data, "net", UpgradeConfig)
 	assert(not ok and err == "cant_afford", tostring(err))
-	assert(data.currency == 10_000 and data.upgrades.growth == 0, "refused purchase changed the save")
+	assert(data.currency == 10_000 and data.upgrades.net == 0, "refused purchase changed the save")
 end
 
 tests["Economy: unknown upgrades are refused"] = function()
 	local data = rich()
 	assert(select(2, Economy.buyUpgrade(data, "rocket", UpgradeConfig)) == "bad_upgrade", "unknown id")
+	assert(
+		select(2, Economy.buyUpgrade(data, "plots", UpgradeConfig)) == "bad_upgrade",
+		"retired plots upgrade (D31)"
+	)
 	assert(select(2, Economy.buyUpgrade(data, 5, UpgradeConfig)) == "bad_upgrade", "non-string id")
 end
 
 tests["Economy: upgrade effects by level"] = function()
-	assert(Economy.upgradeEffect(UpgradeConfig.growth, 0, 1) == 1, "level 0 not default")
+	assert(Economy.upgradeEffect(UpgradeConfig.net, 0, 1) == 1, "level 0 not default")
+	assert(Economy.upgradeEffect(UpgradeConfig.net, 2, 1) == UpgradeConfig.net.tiers[2].effect, "level 2")
 	assert(
-		Economy.upgradeEffect(UpgradeConfig.growth, 2, 1) == UpgradeConfig.growth.tiers[2].effect,
-		"level 2"
-	)
-	assert(
-		Economy.upgradeEffect(UpgradeConfig.growth, 99, 1) == UpgradeConfig.growth.tiers[3].effect,
+		Economy.upgradeEffect(UpgradeConfig.net, 99, 1)
+			== UpgradeConfig.net.tiers[#UpgradeConfig.net.tiers].effect,
 		"past max"
 	)
-	assert(Economy.upgradeEffect(UpgradeConfig.growth, "x", 1) == 1, "broken level")
+	assert(Economy.upgradeEffect(UpgradeConfig.net, "x", 1) == 1, "broken level")
 end
 
 return tests

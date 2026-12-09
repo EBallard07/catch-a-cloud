@@ -4,7 +4,7 @@
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local AssetContracts = require("../src/server/AssetContracts")
-local GardenConfig = require("../src/shared/Config/GardenConfig")
+local IslandConfig = require("../src/shared/Config/IslandConfig")
 local CritterConfig = require("../src/shared/Config/CritterConfig")
 local CloudTypes = require("../src/shared/Config/CloudTypes")
 local WorldConfig = require("../src/shared/Config/WorldConfig")
@@ -99,7 +99,7 @@ local function expectProblem(problems: { string }, needle: string)
 end
 
 tests["Assets: the placed world meets every contract"] = function()
-	local problems = AssetContracts.checkWorld(loadWorld(), GardenConfig.HomeCount)
+	local problems = AssetContracts.checkWorld(loadWorld(), IslandConfig.HomeCount)
 	assert(#problems == 0, table.concat(problems, "\n"))
 end
 
@@ -183,36 +183,36 @@ end
 
 tests["Assets: there are exactly HomeCount homes"] = function()
 	local homes = loadWorld():FindFirstChild("Homes"):GetChildren()
-	assert(#homes == GardenConfig.HomeCount, #homes .. " homes, HomeCount is " .. GardenConfig.HomeCount)
+	assert(#homes == IslandConfig.HomeCount, #homes .. " homes, HomeCount is " .. IslandConfig.HomeCount)
 end
 
 tests["Assets: the check catches a missing plot"] = function()
 	local world = loadWorld()
 	world.Homes.Home_3.Plots.Plot_4.Parent = nil
-	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_3 is missing Plots/Plot_4")
+	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "Home_3 is missing Plots/Plot_4")
 end
 
 tests["Assets: the check catches a missing or extra home"] = function()
 	local world = loadWorld()
 	world.Homes.Home_8.Parent = nil
-	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "missing World/Homes/Home_8")
+	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "missing World/Homes/Home_8")
 	local extra = world.Homes.Home_1:Clone()
 	extra.Name = "Home_9"
 	extra.Parent = world.Homes
-	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_9 exists")
+	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "Home_9 exists")
 end
 
 tests["Assets: the check catches a missing fall reset"] = function()
 	local world = loadWorld()
 	world.FallReset.Parent = nil
-	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "FallReset")
+	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "FallReset")
 end
 
 tests["Assets: the check catches a pivot off its rule"] = function()
 	local world = loadWorld()
 	local home = world.Homes.Home_2
 	home.PrimaryPart.PivotOffset = CFrame.new(0, 5, 0)
-	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Home_2 pivot is")
+	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "Home_2 pivot is")
 	local templates = loadTemplates()
 	templates.Plants.SunMelon.PrimaryPart.PivotOffset = CFrame.new(0, 1, 0)
 	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "SunMelon pivot is")
@@ -222,7 +222,7 @@ tests["Assets: the check catches a plot moved off its island"] = function()
 	local world = loadWorld()
 	local plot = world.Homes.Home_5.Plots.Plot_1
 	plot.CFrame = plot.CFrame + Vector3.new(0, 0, 60)
-	expectProblem(AssetContracts.checkWorld(world, GardenConfig.HomeCount), "Plot_1 is off the island")
+	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "Plot_1 is off the island")
 end
 
 tests["Assets: the check catches a missing template"] = function()

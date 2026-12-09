@@ -120,6 +120,7 @@ tests["DataSchema: clears plot links to missing or doubled clouds"] = function()
 	raw.plots[1].cloudUid = "1"
 	raw.plots[2].cloudUid = "1" -- same cloud on two plots
 	raw.plots[3].cloudUid = "99" -- cloud that does not exist
+	raw.gardenRetired = true -- already refunded, so the plots are only repaired (D31)
 	local data = assert(DataSchema.load(raw))
 	assert(data.plots[1].cloudUid == "1", "kept link was cleared")
 	assert(data.plots[2].cloudUid == nil and data.plots[3].cloudUid == nil, "bad links kept")
@@ -163,19 +164,44 @@ tests["DataSchema: view counts clouds by type and is a copy"] = function()
 	DataSchema.addCloud(data, "Windy", 1, 10)
 	local view = DataSchema.view(data)
 	assert(view.clouds.Sunny == 2 and view.clouds.Windy == 1 and view.cloudTotal == 3, "bad counts")
-	view.plots[1].unlocked = false
-	assert(data.plots[1].unlocked == true, "view shares tables with the save")
+	view.upgrades.net = 99
+	assert(data.upgrades.net == 0, "view shares tables with the save")
 end
 
-tests["DataSchema: view shows plot weather and free clouds, never uids"] = function()
-	local data = DataSchema.template()
-	DataSchema.addCloud(data, "Sunny", 0, 200)
-	DataSchema.addCloud(data, "Sunny", 0, 200)
-	data.plots[1].seed = "SunMelon"
-	data.plots[1].cloudUid = "1"
-	local view = DataSchema.view(data)
-	assert(view.plots[1].cloudType == "Sunny" and view.plots[1].cloudUid == nil, "plot view wrong")
-	assert(view.freeClouds.Sunny == 1 and view.clouds.Sunny == 2, "free counts wrong")
+tests["DataSchema: the garden refund pays once at frozen prices and keeps plots saved (D31)"] = function()
+	local raw = DataSchema.template()
+	raw.currency = 100
+	raw.fluff = 5
+	raw.upgrades.plots = 2 -- 30 + 90 Sunbeams, 10 + 30 fluff
+	raw.upgrades.growth = 1 -- 40 Sunbeams, 10 fluff
+	raw.plots[1].seed = "SunMelon" -- 5 Sunbeams, its old price
+	raw.plots[1].growth = 0.5
+	raw.plots[2].seed = "BreezeBerry" -- 30
+	raw.plots[3].seed = "Moonbloom" -- unknown: 25
+	raw.gardenRetired = nil :: any -- an old save without the flag
+	local data = assert(DataSchema.load(raw))
+	assert(data.currency == 100 + 30 + 90 + 40 + 5 + 30 + 25, "refund Sunbeams " .. data.currency)
+	assert(data.fluff == 5 + 10 + 30 + 10, "refund fluff " .. data.fluff)
+	assert(data.gardenRetired == true and data.plots[1].seed == nil, "garden cleared")
+	assert(#data.plots == DataSchema.PLOT_COUNT, "plots stay saved for older builds")
+	assert(data.upgrades.plots == 0 and data.upgrades.growth == 0, "refunded upgrades reset")
+	local again = assert(DataSchema.load(data))
+	assert(again.currency == data.currency and again.fluff == data.fluff, "refund paid twice")
+	local fresh = assert(DataSchema.load(DataSchema.template()))
+	assert(fresh.currency == 0 and fresh.gardenRetired == true, "a new player gets nothing")
+end
+
+tests["DataSchema: clouds keep a rarity tier and refuse a fake one (D31)"] = function()
+	local d = DataSchema.template()
+	local epic = assert(DataSchema.addCloud(d, "Sunny", 1, 200, nil, "Epic"))
+	local common = assert(DataSchema.addCloud(d, "Sunny", 1, 200, nil, "Common"))
+	assert(d.clouds[epic].tier == "Epic", "tier saved")
+	assert(d.clouds[common].tier == nil, "Common is stored as no tier")
+	assert(DataSchema.addCloud(d, "Sunny", 1, 200, nil, "Shiny") == nil, "fake tier refused")
+	local loaded = assert(DataSchema.load(d))
+	assert(loaded.clouds[epic].tier == "Epic", "tier survives a load")
+	d.clouds[epic].tier = "Shiny"
+	assert(DataSchema.validate(d) == false, "a fake tier fails validation")
 end
 
 return tests

@@ -15,7 +15,7 @@
 
 local Transfer = {}
 
-export type CloudCopy = { type: string, variant: string? }
+export type CloudCopy = { type: string, variant: string?, tier: string? } -- tier: D31, nil = Common
 export type Bundle = { clouds: { CloudCopy }, decor: { [string]: number }, items: { [string]: number } }
 export type Offer = { clouds: { string }, decor: { [string]: number }, items: { [string]: number } }
 export type Entry = { to: number, kind: string, at: number, bundle: Bundle }
@@ -28,7 +28,19 @@ export type Config = {
 	itemMax: number,
 	cloudTypes: { [string]: any }, -- valid cloud type ids
 	variants: { [string]: any }, -- valid rare variants (Normal is nil)
+	tiers: { [string]: any }?, -- valid rarity tiers (D31); nil tier = the lowest
 }
+
+-- A cloud's stack key, "Sunny:Golden:Epic" (D31). Clients offer clouds by this
+-- key, so tiers of one kind never mix. A cloud with no tier is Common.
+function Transfer.stackKey(c: any): string
+	return c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common")
+end
+
+-- Older clients send "Sunny:Golden"; that means the Common one, never a rarer one.
+local function asStack(kind: string): string
+	return if string.match(kind, "^%w+:%w+$") then kind .. ":Common" else kind
+end
 
 Transfer.MAX_CLOUDS = 4 -- per side
 Transfer.MAX_KINDS = 4 -- decor kinds and collectable kinds, per side
@@ -76,10 +88,15 @@ local function placed(island: any, id: string): number
 end
 
 -- May `data` hand over `offer`? Returns true, or false and why: "bad_offer",
--- "too_many", "no_cloud", "on_plot", "pet" (the last cloud of the kind set as
+-- "too_many", "no_cloud", "on_plot", "in_pen", "pet" (the last cloud of the kind set as
 -- pet), "no_decor" (not enough unplaced), "no_item", "robux" (Robux items
 -- never move) or "outbox_full".
-function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, string?)
+function Transfer.checkOffer(
+	data: any,
+	offer: any,
+	cfg: Config,
+	away: { [string]: boolean }?
+): (boolean, string?)
 	if type(offer) ~= "table" or type(offer.clouds) ~= "table" then
 		return false, "bad_offer"
 	end
@@ -97,6 +114,10 @@ function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, stri
 		if plot.cloudUid then
 			onPlot[plot.cloudUid] = true
 		end
+	end
+	local inPen = {} -- D31: a cloud in a pen never leaves in a trade or gift
+	for _, pen in data.pens or {} do
+		inPen[pen.uid] = true
 	end
 	local seen = {}
 	local petLeft = 0
@@ -118,6 +139,12 @@ function Transfer.checkOffer(data: any, offer: any, cfg: Config): (boolean, stri
 		end
 		if onPlot[uid] then
 			return false, "on_plot"
+		end
+		if inPen[uid] then
+			return false, "in_pen"
+		end
+		if away and away[uid] then
+			return false, "borrowed" -- out on loan (D31 S5): it can't leave until it's home
 		end
 		if data.pet and cloud.type .. ":" .. (cloud.variant or "Normal") == data.pet then
 			petLeft -= 1
@@ -155,7 +182,7 @@ end
 -- Clients never see cloud uids, so they offer clouds by kind
 -- ("Sunny:Golden"). Turns kinds into uids of clouds not on a plot, lowest uid
 -- first. Returns nil and "no_cloud" if the save doesn't have enough.
-function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
+function Transfer.pickClouds(data: any, kinds: any, away: { [string]: boolean }?): ({ string }?, string?)
 	if type(kinds) ~= "table" or #kinds > Transfer.MAX_CLOUDS then
 		return nil, "too_many"
 	end
@@ -164,6 +191,10 @@ function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
 		if plot.cloudUid then
 			onPlot[plot.cloudUid] = true
 		end
+	end
+	local inPen = {} -- D31: a cloud in a pen never leaves in a trade or gift
+	for _, pen in data.pens or {} do
+		inPen[pen.uid] = true
 	end
 	local uids = {}
 	for uid in data.clouds do
@@ -181,7 +212,13 @@ function Transfer.pickClouds(data: any, kinds: any): ({ string }?, string?)
 		local found = nil
 		for _, uid in uids do
 			local c = data.clouds[uid]
-			if not used[uid] and not onPlot[uid] and c.type .. ":" .. (c.variant or "Normal") == kind then
+			if
+				not used[uid]
+				and not onPlot[uid]
+				and not inPen[uid]
+				and not (away and away[uid])
+				and Transfer.stackKey(c) == asStack(kind)
+			then
 				found = uid
 				break
 			end
@@ -200,7 +237,7 @@ function Transfer.bundleOf(data: any, offer: Offer): Bundle
 	local b: Bundle = { clouds = {}, decor = table.clone(offer.decor), items = table.clone(offer.items) }
 	for _, uid in offer.clouds do
 		local c = data.clouds[uid]
-		table.insert(b.clouds, { type = c.type, variant = c.variant })
+		table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier })
 	end
 	return b
 end
@@ -271,7 +308,7 @@ function Transfer.add(
 	data: any,
 	b: Bundle,
 	cfg: Config,
-	addCloud: (any, string, number, number, string?) -> string?,
+	addCloud: (any, string, number, number, string?, string?) -> string?,
 	now: number,
 	cap: number,
 	refund: boolean?
@@ -279,7 +316,7 @@ function Transfer.add(
 	local cloudCap = if refund then cap + Transfer.REFUND_CLOUDS else cap + Transfer.ROOM
 	local room = if refund then Transfer.REFUND_ROOM else 0
 	for _, c in b.clouds do
-		addCloud(data, c.type, now, cloudCap, c.variant)
+		addCloud(data, c.type, now, cloudCap, c.variant, c.tier)
 	end
 	for id, n in b.decor do
 		data.island.items[id] = Transfer.capAdd(data.island.items[id] or 0, n, cfg.decorMax + room)
@@ -362,9 +399,10 @@ function Transfer.cleanBundle(raw: any, cfg: Config): Bundle?
 				and type(c.type) == "string"
 				and cfg.cloudTypes[c.type]
 				and (c.variant == nil or cfg.variants[c.variant])
+				and (c.tier == nil or (cfg.tiers ~= nil and cfg.tiers[c.tier] ~= nil))
 				and #b.clouds < Transfer.MAX_CLOUDS * 2
 			then
-				table.insert(b.clouds, { type = c.type, variant = c.variant })
+				table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier })
 				any = true
 			end
 		end

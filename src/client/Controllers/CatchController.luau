@@ -21,6 +21,7 @@ local CloudVisualController = require(Controllers:WaitForChild("CloudVisualContr
 local MinigameUI = require(Controllers:WaitForChild("MinigameUI"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
+local RevealUI = require(Controllers:WaitForChild("RevealUI"))
 
 local CatchController = {}
 
@@ -136,6 +137,7 @@ local function attempt(cloudId: string)
 		CloudVisualController.onCaught(cloudId, CatchConfig.RecatchCooldown)
 		local caughtName = cloudName(model, if type(result.variant) == "string" then result.variant else nil)
 		MinigameUI.showResult(model, true, caughtName)
+		RevealUI.show(caughtName, if type(result.tier) == "string" then result.tier else nil) -- D31
 		local text = "You caught " .. caughtName .. "!"
 		local fluff = result.fluff
 		if type(fluff) == "number" and fluff > 0 then

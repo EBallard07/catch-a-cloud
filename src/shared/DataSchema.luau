@@ -23,6 +23,15 @@ local CollectableConfig = if script
 	then require(script.Parent.Config.CollectableConfig)
 	else require("./Config/CollectableConfig")
 local DataConfig = if script then require(script.Parent.Config.DataConfig) else require("./Config/DataConfig")
+local RarityConfig = if script
+	then require(script.Parent.Config.RarityConfig)
+	else require("./Config/RarityConfig")
+local PenConfig = if script then require(script.Parent.Config.PenConfig) else require("./Config/PenConfig")
+local EconomyConfig = if script
+	then require(script.Parent.Config.EconomyConfig)
+	else require("./Config/EconomyConfig")
+local CloudTypes = if script then require(script.Parent.Config.CloudTypes) else require("./Config/CloudTypes")
+local Pens = if script then require(script.Parent.Pens) else require("./Pens")
 
 local DataSchema = {}
 
@@ -88,7 +97,7 @@ for _, id in DataSchema.VARIANTS do
 end
 
 export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
-export type CloudEntry = { type: string, caughtAt: number, variant: string? }
+export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string? } -- tier: D31, nil = Common
 export type Data = {
 	version: number,
 	currency: number,
@@ -107,7 +116,7 @@ export type Data = {
 	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
-	settings: { sound: number }, -- D27 S3: sound 0 all on, 1 effects only, 2 off
+	settings: { sound: number, noSnatch: boolean? }, -- D27 S3: sound 0 all on, 1 effects only, 2 off; D31 S5: true = "Let others snatch" off
 	tips: { [string]: boolean }, -- D27 S4: Nimbus tips already heard (each said once)
 	intro: { step: number, progress: number }, -- D27 S4b guided opening; step past the last = done
 	island: Island.State, -- D27 S5 the sky island: level, decor slots, owned decor, hearts
@@ -117,6 +126,8 @@ export type Data = {
 	shop: Collectables.Shop, -- D28c owned and worn collectables, granted Robux receipts
 	outbox: { [string]: Transfer.Entry }, -- D28d gifts and trades on their way out (see Transfer.luau)
 	received: { string }, -- D28d transfer ids already received, newest 200
+	pens: { [string]: Pens.Pen }, -- D31 cloud pens: slot ("1".."6") -> cloud uid and what it held when
+	gardenRetired: boolean, -- D31 S3 the garden refund has been paid (plots stay saved, unused)
 }
 
 export type Migration = (data: any) -> any
@@ -171,6 +182,8 @@ function DataSchema.template(): Data
 		devAccess = 0,
 		shop = Collectables.template(),
 		outbox = {},
+		pens = {},
+		gardenRetired = false,
 		received = {},
 	}
 end
@@ -189,6 +202,44 @@ DataSchema.deepCopy = deepCopy
 
 -- Adds any field the template has and the data lacks (new fields in later
 -- updates). Never overwrites a value that is already there.
+-- What the retired garden cost (D31 S3): every bought plots and growth tier
+-- and each planted seed, at prices frozen here so a later price change can't
+-- change the refund. Pure; returns Sunbeams, fluff.
+local FROZEN_PLOTS = { { 30, 10 }, { 90, 30 }, { 220, 70 } }
+local FROZEN_GROWTH = { { 40, 10 }, { 120, 35 }, { 300, 80 } }
+-- each plant still in the ground, at its old seed price (Codex review)
+local FROZEN_SEED: { [string]: number } = { SunMelon = 5, RainLily = 15, BreezeBerry = 30 }
+local FROZEN_SEED_OTHER = 25 -- a seed name this build no longer knows
+function DataSchema.gardenRefund(data: any): (number, number)
+	local sunbeams, fluff = 0, 0
+	local function tiers(list: { { number } }, level: any)
+		local n = if type(level) == "number" and level == level
+			then math.clamp(math.floor(level), 0, #list)
+			else 0
+		for i = 1, n do
+			sunbeams += list[i][1]
+			fluff += list[i][2]
+		end
+	end
+	tiers(FROZEN_PLOTS, data.upgrades.plots)
+	tiers(FROZEN_GROWTH, data.upgrades.growth)
+	for _, plot in data.plots do
+		if type(plot) == "table" and type(plot.seed) == "string" then
+			sunbeams += FROZEN_SEED[plot.seed] or FROZEN_SEED_OTHER
+		end
+	end
+	return sunbeams, fluff
+end
+
+-- What Pens.luau needs from config (D31).
+local penCtx: any = nil
+function DataSchema.penCtx(): Pens.Ctx
+	if not penCtx then
+		penCtx = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig }
+	end
+	return penCtx
+end
+
 local function reconcile(target: { [any]: any }, template: { [any]: any })
 	for key, value in template do
 		if target[key] == nil then
@@ -279,6 +330,9 @@ local function repair(data: any)
 	if sound ~= 0 and sound ~= 1 and sound ~= 2 then
 		data.settings.sound = 0
 	end
+	if data.settings.noSnatch ~= true then
+		data.settings.noSnatch = nil -- D31 S5: only an opt-out is stored
+	end
 	-- tips heard are a nicety: junk entries are dropped, never fatal (D27 S4)
 	if type(data.tips) ~= "table" then
 		data.tips = {}
@@ -360,6 +414,33 @@ local function repair(data: any)
 			end
 		end
 	end
+	-- D31 S3: the garden is retired. Once per save, pay back what it cost and
+	-- clear it; plots stay saved (an older build still loads this save)
+	if
+		data.gardenRetired == false
+		and type(data.plots) == "table"
+		and type(data.upgrades) == "table"
+		and type(data.currency) == "number" -- wrong types are left for validate() to reject
+		and type(data.fluff) == "number"
+	then
+		local sunbeams, fluff = DataSchema.gardenRefund(data)
+		data.currency = math.min(data.currency + sunbeams, EconomyConfig.MaxBalance)
+		data.fluff = math.min(data.fluff + fluff, EconomyConfig.MaxBalance)
+		for _, plot in data.plots do
+			if type(plot) == "table" then
+				plot.seed = nil
+				plot.growth = 0
+				plot.cloudUid = nil
+			end
+		end
+		data.upgrades.plots = 0
+		data.upgrades.growth = 0
+		data.gardenRetired = true
+	end
+	-- D31: pens hold only open slots and clouds the player owns, one pen each
+	if type(data.clouds) == "table" then
+		data.pens = Pens.clean(data.pens, DataSchema.penCtx(), data, os.time())
+	end
 end
 
 local function isCount(value: any): boolean
@@ -391,6 +472,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 			return false, "bad_cloud_entry"
 		end
 		if cloud.variant ~= nil and not VARIANT_SET[cloud.variant] then
+			return false, "bad_cloud_entry"
+		end
+		if cloud.tier ~= nil and not (RarityConfig :: any).Tiers[cloud.tier] then
 			return false, "bad_cloud_entry"
 		end
 	end
@@ -461,7 +545,11 @@ function DataSchema.validate(data: any): (boolean, string?)
 		return false, "bad_book_pages"
 	end
 	local settings = data.settings
-	if type(settings) ~= "table" or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2) then
+	if
+		type(settings) ~= "table"
+		or (settings.sound ~= 0 and settings.sound ~= 1 and settings.sound ~= 2)
+		or (settings.noSnatch ~= nil and type(settings.noSnatch) ~= "boolean")
+	then
 		return false, "bad_settings"
 	end
 	if type(data.tips) ~= "table" then
@@ -507,6 +595,21 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.outbox) ~= "table" or type(data.received) ~= "table" then
 		return false, "bad_transfer"
+	end
+	if type(data.pens) ~= "table" or type(data.gardenRetired) ~= "boolean" then
+		return false, "bad_pens"
+	end
+	for slot, pen in data.pens do
+		if
+			type(slot) ~= "string"
+			or type(pen) ~= "table"
+			or type(pen.uid) ~= "string"
+			or data.clouds[pen.uid] == nil
+			or type(pen.pending) ~= "number"
+			or type(pen.since) ~= "number"
+		then
+			return false, "bad_pens"
+		end
 	end
 	for key, heard in data.tips do
 		if type(key) ~= "string" or #key > 32 or heard ~= true then
@@ -615,12 +718,14 @@ end
 -- Adds a caught cloud. Returns its uid, or nil if the collection is full or
 -- the type is unknown. Owned clouds are never removed to make room.
 -- `variant` is "Golden" or "Rainbow" (D23), or nil for a normal cloud.
+-- `tier` is a rarity tier (D31); nil or the lowest tier is stored as nil.
 function DataSchema.addCloud(
 	data: Data,
 	cloudType: string,
 	now: number,
 	cap: number,
-	variant: string?
+	variant: string?,
+	tier: string?
 ): string?
 	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
 		return nil
@@ -628,9 +733,15 @@ function DataSchema.addCloud(
 	if variant ~= nil and not VARIANT_SET[variant] then
 		return nil
 	end
+	if tier ~= nil and not (RarityConfig :: any).Tiers[tier] then
+		return nil
+	end
+	if tier == (RarityConfig :: any).Order[1] then
+		tier = nil -- Common is the default; saves stay small
+	end
 	local uid = tostring(data.nextCloudUid)
 	data.nextCloudUid += 1
-	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant }
+	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant, tier = tier }
 	return uid
 end
 
@@ -645,58 +756,58 @@ function DataSchema.transferConfig(): Transfer.Config
 			itemMax = CollectableConfig.MaxOwned,
 			cloudTypes = CLOUD_TYPE_SET,
 			variants = VARIANT_SET,
+			tiers = (RarityConfig :: any).Tiers,
 		}
 	end
 	return transferCfg
 end
 
 -- The trimmed copy sent to the client for display. Never read back.
-function DataSchema.view(data: Data): { [string]: any }
+-- `away` is the set of uids out on loan (server only, see Loaned.luau): they
+-- are left out of cloudStacks, so the picker and trade screen don't offer them.
+function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: any }
 	local byType = {}
 	for _, id in DataSchema.CLOUD_TYPES do
 		byType[id] = 0
 	end
-	-- free clouds by garden weather (D25: a Cotton Candy cloud counts as Sunny)
-	local free = { Sunny = 0, Rainy = 0, Windy = 0 }
-	local used = {}
-	local plots = {}
-	for i, plot in data.plots do
-		local cloud = plot.cloudUid and data.clouds[plot.cloudUid]
-		if plot.cloudUid then
-			used[plot.cloudUid] = true
-		end
-		-- the client sees each plot's cloud weather, never uids
-		plots[i] = {
-			unlocked = plot.unlocked,
-			seed = plot.seed,
-			growth = plot.growth,
-			cloudType = if cloud then DataSchema.WEATHER[cloud.type] else nil, -- the weather (D25)
+	local kinds = {}
+	local stacks = {}
+	local penned = Pens.penned(data)
+	-- D31: each pen's cloud, rate and what it held when, so the client can count up
+	local pens = {}
+	for slot, pen in data.pens do
+		local cloud = data.clouds[pen.uid]
+		pens[slot] = {
+			stack = Transfer.stackKey(cloud),
+			rate = Pens.rate(DataSchema.penCtx(), cloud),
+			pending = pen.pending,
+			since = pen.since,
 		}
 	end
-	local kinds = {}
 	for uid, cloud in data.clouds do
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
 		local kind = cloud.type .. ":" .. (cloud.variant or "Normal")
 		kinds[kind] = (kinds[kind] or 0) + 1
-		local weather = DataSchema.WEATHER[cloud.type]
-		if not used[uid] and weather then
-			free[weather] = (free[weather] or 0) + 1
+		if not penned[uid] and not (away and away[uid]) then
+			local stack = Transfer.stackKey(cloud)
+			stacks[stack] = (stacks[stack] or 0) + 1
 		end
 	end
 	return {
 		currency = data.currency,
 		fluff = data.fluff,
 		clouds = byType,
-		freeClouds = free,
 		cloudTotal = DataSchema.cloudCount(data),
-		harvests = data.stats.harvests,
-		plots = plots,
 		upgrades = deepCopy(data.upgrades),
 		book = deepCopy(data.book),
 		quests = deepCopy(data.quests),
 		worlds = deepCopy(data.worlds),
 		bookPages = deepCopy(data.bookPages),
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
+		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many free (not in a pen)
+		pens = pens, -- D31 slot -> { stack, rate, pending, since }
+		penCount = Pens.count(PenConfig, data.island.level),
+		penRate = Pens.totalRate(DataSchema.penCtx(), data),
 		pet = data.pet,
 		critters = deepCopy(data.critters),
 		settings = deepCopy(data.settings),

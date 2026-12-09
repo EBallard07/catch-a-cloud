@@ -12,14 +12,14 @@ local IslandConfig = {
 	Levels = {
 		{ sunbeams = 0, fluff = 0, catches = 0, slots = 2 }, -- level 1: where everyone starts
 		{ sunbeams = 40, fluff = 0, catches = 3, slots = 4 }, -- the guided opening pays for this
-		{ sunbeams = 400, fluff = 20, catches = 25, slots = 5 },
-		{ sunbeams = 900, fluff = 50, catches = 50, slots = 7 },
-		{ sunbeams = 1800, fluff = 100, catches = 90, slots = 9 }, -- a pond and waterfall
-		{ sunbeams = 3200, fluff = 180, catches = 140, slots = 11 },
-		{ sunbeams = 5500, fluff = 300, catches = 210, slots = 14 },
-		{ sunbeams = 9000, fluff = 450, catches = 300, slots = 17 }, -- a second floating tier
-		{ sunbeams = 15000, fluff = 650, catches = 420, slots = 20 },
-		{ sunbeams = 25000, fluff = 900, catches = 600, slots = 23 }, -- the Sky Palace
+		{ sunbeams = 2000, fluff = 20, catches = 25, slots = 5 }, -- D31: prices follow pen income
+		{ sunbeams = 5000, fluff = 50, catches = 50, slots = 7 },
+		{ sunbeams = 8000, fluff = 100, catches = 90, slots = 9 }, -- a pond and waterfall
+		{ sunbeams = 15000, fluff = 180, catches = 140, slots = 11 },
+		{ sunbeams = 22000, fluff = 300, catches = 210, slots = 14 },
+		{ sunbeams = 35000, fluff = 450, catches = 300, slots = 17 }, -- a second floating tier
+		{ sunbeams = 55000, fluff = 650, catches = 420, slots = 20 },
+		{ sunbeams = 90000, fluff = 900, catches = 600, slots = 23 }, -- the Sky Palace
 	} :: { Level },
 
 	-- Island Score = level x LevelPoints + decor points + BookPoints per Cloud Book entry + Hearts
@@ -54,6 +54,12 @@ local IslandConfig = {
 	TierAngle = -50, -- level 8: the floating tier, beyond the far edge
 
 	FloatingClouds = 12, -- caught clouds that float round the island
+
+	-- home islands placed in Workspace/World/Homes (D9: 6 to 8 players per server; D18).
+	-- The game uses the homes that are placed; the startup check warns if the
+	-- count differs from this. Set Max Players to match. (Moved from the
+	-- retired GardenConfig in D31.)
+	HomeCount = 8,
 }
 
 return IslandConfig

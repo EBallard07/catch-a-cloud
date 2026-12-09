@@ -15,7 +15,7 @@ local AssetContracts = require(script.Parent:WaitForChild("AssetContracts"))
 local ArtChoice = require(script.Parent:WaitForChild("ArtChoice"))
 local Config = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config")
 local ArtConfig = require(Config:WaitForChild("ArtConfig"))
-local GardenConfig = require(Config:WaitForChild("GardenConfig"))
+local IslandConfig = require(Config:WaitForChild("IslandConfig"))
 local WorldConfig = require(Config:WaitForChild("WorldConfig"))
 local CritterConfig = require(Config:WaitForChild("CritterConfig"))
 local CloudTypes = require(Config:WaitForChild("CloudTypes"))
@@ -118,7 +118,7 @@ end
 -- Every broken contract in the world and on the shelf, one line each; empty
 -- when all is well.
 function Assets.check(): { string }
-	local problems = AssetContracts.checkWorld(Workspace:FindFirstChild("World"), GardenConfig.HomeCount)
+	local problems = AssetContracts.checkWorld(Workspace:FindFirstChild("World"), IslandConfig.HomeCount)
 	local skyIds = {}
 	for _, id in WorldConfig.Order do
 		if id ~= WorldConfig.Hub then

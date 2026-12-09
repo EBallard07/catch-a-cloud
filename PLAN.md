@@ -1384,3 +1384,205 @@ Offsets live in `PlayConfig`, so a moved or rebuilt island keeps its activities.
 Lune: `Play.aim` lands on its target, `starStep` order rules, ride path loops and returns, nearest
 pad. Studio: each activity started, finished and repeated twice; two clients if Studio allows;
 cloud catches, old bounce pads and return portals rechecked. Phone viewport where frames draw.
+
+## 26. D31 Core loop rework (Master chose 2026-12-08; slice plan below)
+
+**Master's words (2026-12-08).** "the game still feels incomplete with the core aspects of the
+game being boring. look at the most popular "Catch A ___ " and "Steal A ___" games to understand
+what they are doing."
+
+### What the top games do (research 2026-12-08; fan guides and trackers, numbers approximate)
+
+| Game | Core loop | Why it holds kids |
+|---|---|---|
+| Steal An Egg (top Roblox game, about 0.5M to 1.5M players at once) | Steal an egg from a guarded nest, carry it home, it hatches into a pet that pays cash every second | Carry-home risk, others can take it on the way, speed gates better zones, fuse 3 into 1 rarer |
+| Steal a Brainrot (record 25M players at once) | Buy characters off a central belt or steal from unlocked bases; each one on your base pays cash per second | Every rare reveal is a moment, theft tension, base lock, rebirth resets for bigger slots |
+| Catch and Tame | Lasso an animal, walk it to your pen, it pays per second (also offline), breed two | Lasso tier gates rarity, 7 mutations multiply income |
+| Grow a Garden | Plant, harvest, sell; random shop stock | Weather mutations multiply value, admin events everyone rushes |
+| Fish It! | Fish, sell, buy a better rod, repeat | Every cast rolls a rarity (Common to Secret); rod Luck raises the odds |
+| Catch a Monster | Weaken, throw a ball, build a team, fight to rarer zones | Ranks E to S, timed bosses drop eggs |
+
+**The shared recipe.**
+1. **The thing you catch is your income engine, and it is visible.** It stands on your base and
+   pays a number every second you can watch climb, online and (capped) offline.
+2. **Every catch is a roll.** Rarity tier plus mutation, revealed with a big moment. Many kinds
+   to chase (dozens), not a handful.
+3. **Bring it home.** The catch is not safe until it reaches your base: a short walk with risk.
+4. **One gear ladder gates rarity.** Better lasso, rod or speed opens rarer catches and zones.
+   The goal is always "the next tier".
+5. **Other players matter.** Stealing or racing for the same rare spawn, with a defence (lock).
+6. **Big numbers and a reset.** Prices grow fast; rebirth trades everything for a permanent boost.
+7. **Server moments.** A rare spawn or admin weather everyone runs to.
+
+### What our game does instead (looked at the code)
+
+- A caught cloud goes into a list. It earns nothing by itself and is not seen at home unless it
+  is assigned to a garden plot. Income only comes from harvesting plants.
+- Catches pay 1 to 22 fluff, and the plan target is about 60 fluff an hour. No number climbs.
+- The cloud's kind is fixed by where it floats. Only Golden and Rainbow vary, on a timer. No roll
+  on each catch, no reveal moment.
+- Catches go straight to inventory and nobody else can affect them (D9: catches are shared).
+- Upgrades never gate anything (§4 rule "never possible-only-if-upgraded"), so there is no ladder.
+- Since D22 we added side activities (quests, critters, stickers, storms, trading, glide,
+  bounce, play islands). They are fine, but they sit around a centre that has no pull.
+
+**Diagnosis.** The core moment (catch) has no payoff you can see, and the payoff (harvest) is not
+connected to the catch. The top games put both in one object: the creature you caught is the
+thing on your base making money.
+
+### Proposed loop (Ciel's recommendation, pending Master's choices below)
+
+1. **Catch rolls a rarity.** Each catch rolls a tier: Common, Uncommon, Rare, Epic, Legendary,
+   Mythic, Secret. Your net's Luck shifts the odds. Golden and Rainbow stay as mutations on top
+   (x3, x5), plus weather mutations from the storm (for example Stormy, Starry).
+2. **Big reveal.** Slow-down, colour burst by tier, name card ("LEGENDARY Candy Cloud!"), a
+   server call-out for Mythic and Secret.
+3. **Tow it home.** The caught cloud floats behind you on a string until you reach your island.
+   Bigger tiers tow slower. (How others can interact with it is decision 2.)
+4. **Cloud pens on your island.** Each docked cloud floats over its own pen and rains
+   Sunbeams every second, with a pop-up number. Walk over the pen's pad to collect, like the
+   top games' collect plates. Offline earnings keep the D5 cap.
+5. **One ladder.** Net tiers (Luck and reach), more pens, island levels. Rarer clouds only roll
+   with a better net. Sky Worlds open at island levels.
+6. **Fuse.** Three of the same cloud and tier fuse into one of the next tier.
+7. **Rebirth ("Rainbow Reset").** Later slice: trade Sunbeams and clouds for a permanent income
+   multiplier and a new pen row.
+8. **Garden.** Clouds in pens next to a plot water it (keeps D5 growth); see decision 4.
+
+### Decisions only Master can make (blocking)
+
+1. **Income source.** Clouds in pens pay per second (Recommended), or keep the garden as the
+   earner and only juice the catch.
+2. **Player vs player.** Real stealing (the top hook, but harsh for young kids, D21);
+   **soft stealing (Recommended)**: another player can snatch a cloud you are towing or one in an
+   unlocked pen and carry it to their island, where it earns for them for 3 minutes before it
+   floats back to you, so nothing is lost for good; or none (race for rare spawns only).
+3. **Rarity tiers on every catch.** Yes (Recommended) or keep fixed kinds.
+4. **Garden.** Keep it as a side system watered by pens (Recommended), or retire it.
+5. **Old saves.** Existing clouds become Common in pens (Recommended), or a fresh start.
+
+### Master's choices (2026-12-08)
+
+1. Income: **clouds in pens** pay Sunbeams every second.
+2. Players: **soft stealing**.
+3. Rarity: **roll every catch**.
+4. Garden: **retired**. Master: "Remove the plots so the island centers on the pens and decorating
+   your island."
+5. Old saves (not asked; Ciel's default under the standing order): each existing cloud becomes a
+   Common cloud that can be put in a pen. Sunbeams, fluff, decor, pets and stickers are kept.
+
+### Slice plan
+
+Branch `claude/core-loop`, cut from `claude/play-islands` (PR #6 is not merged yet; this stacks on
+it). Each slice ends with Lune tests, syntax, StyLua, Selene, Rojo build, a Studio playtest and a
+commit of 20 files or fewer. Numbers are placeholders in config, tuned from telemetry.
+
+**S1 Rarity roll and reveal.**
+- New pure `src/shared/Rarity.luau` and `src/shared/Config/RarityConfig.luau`. Seven tiers
+  (Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret), each with a weight, an income
+  multiplier (1, 2, 5, 12, 30, 80, 250), a fluff multiplier, a colour and a call-out flag.
+  `roll(u, luck)` takes a 0 to 1 number and the net's Luck, which multiplies every weight above
+  Common, so tests can drive it.
+- The net upgrade gains a `luck` value per tier (1, 1.5, 2.2, 3) next to its catch window.
+- `CatchService` rolls the tier when the catch begins, locked with the variant (same rule as D23),
+  so a slow minigame can't change it. The cloud entry saves `tier`; a missing tier reads as Common.
+- The reveal: tier-coloured burst, a name card ("LEGENDARY Candy Cloud!"), a longer one for Epic
+  and up. Mythic and Secret are called out to the whole server.
+- Tests: weights, Luck shifting odds upward, never below Common, the schema taking a tier and
+  refusing a bad one.
+
+**S2 Cloud pens that pay every second.**
+- New pure `src/shared/Pens.luau` and `src/shared/Config/PenConfig.luau`. A cloud's rate is its
+  world's base rate times the tier and the Golden/Rainbow multiplier. Pens per island level (2 at
+  level 1, up to 12). Each pen holds Sunbeams it has made, up to one hour of its rate; offline
+  time pays with the D5 cap of 2 hours.
+- Save gains `pens = { [slot] = { uid, pending } }`. Only clouds you own can go in, one pen each.
+- New `PenService`: a 1 s tick adds to every loaded player's pens. Remotes `PlacePen`,
+  `ClearPen`, `CollectPen`, each checked (own island, in range, rate limited).
+- `IslandBuilder` lays out pens on the island top and first ring, clear of decor slots. Stand-in
+  pen: a round collect pad, a low fence and the cloud model floating above it, so every visitor
+  sees it. A sign shows "+12/s" and the Sunbeams waiting.
+- New `PenController`: a "Put a cloud here" prompt opens a picker (your clouds, best rate first).
+  Stepping on the pad collects, with a rising "+340" and a coin sound.
+- Tests: rates, place and clear rules, the pending cap, offline cap, collect paying once.
+
+**S3 Retire the garden (no save version bump, see Codex finding 4).** Two commits because it passes 20 files.
+- Remove `GardenService`, `GardenController`, `Garden.luau`, `GardenConfig`, `PlantTypes`,
+  the plant asset contracts, the garden remotes and their tests.
+- Reconcile, not a migration: `plots` stays saved but unused; `gardenRetired` is set once and
+  pays back planted seeds and the bought plot and growth upgrades at frozen prices; `pens` is
+  added; existing clouds read as Common.
+- The guided opening becomes: catch, put a cloud in a pen, catch two more, collect Sunbeams.
+  Quests "Harvest" and "Plant" become "Collect %d Sunbeams" and "Fill %d pens".
+- Upgrades keep the net; plots and growth go (pens come from island levels). Garden visits become
+  island visits. Island, upgrade, trade, visit and Nimbus UI lose their garden lines.
+- Tests: the migration (refunds once, keeps everything else, rejects bad data), quests, intro.
+
+**S4 Tow it home.**
+- A caught cloud joins your collection at once (nothing is ever lost) and floats behind you on a
+  rope until you reach your island, where it docks in the first empty pen. It earns only once
+  docked. Up to 3 tows; later catches wait at home, earning nothing, until put in a pen.
+- The towed model is server-made so other players see it. Epic and up tow a little slower.
+- Respawn and portals keep the tow. Leaving puts towed clouds in the collection, not in pens.
+
+**S5 Soft stealing and the pen lock.**
+- Another player can hold a "Snatch" prompt on a cloud you are towing (1.5 s) or on an unlocked
+  pen (3 s). They tow it to their island's visitor pen, where it earns for them for 3 minutes,
+  then it floats back to your pen. You can take it back by touching it while it is towed.
+- The owner sees "Sam borrowed your Legendary Candy Cloud! Back in 3:00".
+- Pen lock: a button on your island locks your pens for 90 s, then a 120 s wait. New players
+  (island level 1 and 2) are always locked.
+- A setting "Let others snatch" (on by default): off means you can't snatch and can't be
+  snatched, so a parent or a shy kid can opt out.
+- Borrowing is not saved. If either player leaves, the cloud goes home at once.
+- Tests: snatch rules (lock, opt-out, owner, range), the return timer, leave handling.
+
+**S6 Fuse.** Three of the same cloud and tier fuse into one of the next tier (Secret is the top),
+from the collection screen. Pure function in `Rarity.luau`, with tests.
+
+**S7 Tune.** Island level prices, decor prices and net prices against the new per-second income,
+using telemetry from a Studio session. Rebirth is a later decision, not in this plan.
+
+**Art for Codex (handoff after S2).** Pen model (bottom pivot, a named `Pad` part), tier reveal
+effects, and more cloud kinds per world. Claude ships stand-ins first, per D29.
+
+**Edge cases.** A cloud in a pen can't be traded or put in a second pen (trade checks pens). A
+snatched cloud can't be traded, fused or put in another pen until it returns. Full collection
+still converts to fluff (unchanged). Pens never pay for a cloud the player no longer owns.
+Offline pay is computed from `lastSeen` once on load.
+
+### Codex adversarial review (2026-12-08, gpt-6.1-sol) and Ciel's calls
+
+Verdict "needs-attention", five findings. All accepted; the slices above change as follows.
+
+1. **Tiers lost in trades and gifts (high).** `Transfer` copies only type and variant. S1 adds
+   `tier` to transfer bundles, their cleaning, refunds and grants, and trade offers group by type,
+   variant and tier. Tests: a trade and an aborted-trade refund keep two tiers of one kind apart.
+2. **Borrowed income counted twice (high).** One earning place per cloud: while borrowed, the
+   owner's pen pauses (in memory) and only the borrower's visitor pen earns. The cloud returns
+   before either player's final save (PenService settles on PlayerRemoving before DataService
+   saves). A server crash loses both in-memory states; the owner's offline pay can then cover at
+   most one loan (3 minutes of one cloud). That bound is accepted and written down. Tests: owner
+   leaves, borrower leaves, both rejoin, and the total paid stays within the bound.
+3. **Snatching the same cloud again and again (high).** A returned cloud is safe for 10 minutes.
+   An owner can have at most one cloud borrowed at a time, and a player can hold at most one
+   borrowed cloud. Turning "Let others snatch" off, by either player, ends a loan at once. Worst
+   case: one cloud away 3 minutes in every 13. Tests: repeat snatches across lock cycles.
+4. **Save version 2 strands players on old servers (high).** No version bump. `plots` stays in the
+   save, unused (still validated, so an older build can still load it). `pens` and a
+   `gardenRetired` flag arrive by reconcile, like `book` did. The refund pays once, when the flag
+   is first set, at prices frozen in the refund code. An older build reading a newer save keeps
+   working; it just ignores pens.
+5. **Instant docking skips the walk home (medium).** A towed cloud docks only when you arrive home.
+   Respawn and portals keep the tow (it re-attaches). You can tow up to 3; later catches wait at
+   home and earn nothing until you put them in a pen. Leaving the game puts towed clouds in your
+   collection, not in pens. Docking is checked on the server (your island's area, a free pen).
+6. **Economy first (next steps).** S2 starts with `PenConfig` pacing targets and a Lune test that
+   checks pen rates against island level costs and net prices (each level about 4 to 10 minutes of
+   active play with typical pens), before any earnings are saved.
+
+### After Master's choices
+
+Per the working rules: Codex adversarial review of this plan, then slices of 20 files or fewer,
+each with all checks and a Studio playtest. Codex owns new art (pens, tier effects, new cloud
+kinds); Claude builds stand-ins first.

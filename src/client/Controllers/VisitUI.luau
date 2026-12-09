@@ -2,7 +2,7 @@
 -- Visiting other islands (D27 S6, PLAN.md section 22).
 --   Visit panel (dock): everyone else in the server with their island level
 --   and score, best first, each with a Visit button, plus Go home.
---   At someone else's island: a "Water" prompt on each growing plot and a
+--   At someone else's island: a "Cheer" prompt on each pen with a cloud (D31) and a
 --   "Give a Heart" prompt on their sign. The server checks everything (range,
 --   once a day, daily caps) and tells the owner, who sees a friendly toast.
 -- Prompts appear only on islands owned by someone else.
@@ -17,7 +17,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 
 local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
-local GardenController = require(Controllers:WaitForChild("GardenController"))
+local PenController = require(Controllers:WaitForChild("PenController"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
 local NimbusController = require(Controllers:WaitForChild("NimbusController"))
@@ -36,11 +36,12 @@ local REASON_TEXT = {
 	cooldown = "One moment...",
 	gone = "They just left the game.",
 	too_far = "Walk a little closer!",
-	watered = "You already watered this one today!",
+	watered = "You already cheered this one today!",
 	tired = "That's lots of kindness today! Come back tomorrow.",
 	given = "You already gave this island a Heart today!",
 	ready = "It's ready to pick! Only its owner can pick it.",
-	no_seed = "Nothing is growing there.",
+	empty = "That pen is empty.",
+	borrowed = "That cloud is out on loan. Cheer it when it's home!",
 	self = "That's your own island!",
 	not_ready = "Loading your save, one moment...",
 }
@@ -219,7 +220,7 @@ local function build()
 
 	local title = label(panel, "Visit Islands", 32, 1)
 	UiKit.skinPanel(panel, C.Mint, title, UiKit.Icons.Visit)
-	local hint = label(panel, "Water their plants and give a Heart!", 20, 2)
+	local hint = label(panel, "Cheer their clouds and give a Heart!", 20, 2)
 	hint.TextColor3 = Color3.fromRGB(120, 110, 150)
 	emptyText = label(panel, "No one else is here yet. Invite a friend!", 24, 3)
 
@@ -270,7 +271,7 @@ local function build()
 			panel.Visible = false
 			return
 		end
-		GardenController.closePanel()
+		PenController.closePanel()
 		for _, other in gui:GetChildren() do
 			if other ~= panel and other:IsA("Frame") and other.Name:match("Panel$") then
 				other.Visible = false
@@ -318,38 +319,45 @@ local function setupHome(home: Model)
 	end
 	local connections = {}
 	homeConnections[home] = connections
-	local plots = home:FindFirstChild("Plots")
-	if plots then
-		for _, plot in plots:GetChildren() do
-			local index = plot:GetAttribute("PlotIndex")
-			if plot:IsA("BasePart") and type(index) == "number" then
-				local prompt = newPrompt(plot, "Water " .. UiKit.Icons.Water, "")
-				local function refresh()
-					local plantName = plot:GetAttribute("PlantName")
-					prompt.Enabled = plot:GetAttribute("Growing") == true
-					prompt.ObjectText = if type(plantName) == "string" then plantName else ""
-				end
-				refresh()
-				table.insert(connections, plot:GetAttributeChangedSignal("Growing"):Connect(refresh))
-				table.insert(connections, plot:GetAttributeChangedSignal("PlantName"):Connect(refresh))
-				prompt.Triggered:Connect(function()
-					local result = ask("WaterFriend", ownerId, index)
-					if result then
-						SoundController.play("coin")
-						EffectsController.burst(plot.Position + Vector3.new(0, 2, 0), C.Sky, 20)
-						HudController.showFeedback(
-							string.format(
-								"You watered %s's plant! +%d %s",
-								ownerName(ownerId),
-								result.reward or 0,
-								UiKit.Icons.Sunbeams
-							),
-							C.Sky
-						)
-					end
-				end)
+	-- D31: cheer each pen that holds a cloud (pens are redrawn, so hook new pads too)
+	local function hookPad(pad: Instance)
+		local index = pad:GetAttribute("Slot")
+		if not pad:IsA("BasePart") or type(index) ~= "number" or pad:GetAttribute("Rate") == nil then
+			return
+		end
+		local prompt = newPrompt(pad, "Cheer " .. UiKit.Icons.Heart, "Pen " .. index)
+		prompt.Triggered:Connect(function()
+			local result = ask("CheerPen", ownerId, index)
+			if result then
+				SoundController.play("coin")
+				EffectsController.burst(pad.Position + Vector3.new(0, 2, 0), C.Pink, 20)
+				HudController.showFeedback(
+					string.format(
+						"You cheered %s's cloud! +%d %s",
+						ownerName(ownerId),
+						result.reward or 0,
+						UiKit.Icons.Sunbeams
+					),
+					C.Pink
+				)
+			end
+		end)
+	end
+	local pens = home:FindFirstChild("Pens")
+	if pens then
+		for _, d in pens:GetDescendants() do
+			if d.Name == "Pad" then
+				hookPad(d)
 			end
 		end
+		table.insert(
+			connections,
+			pens.DescendantAdded:Connect(function(d)
+				if d.Name == "Pad" then
+					task.defer(hookPad, d)
+				end
+			end)
+		)
 	end
 	local sign = home:FindFirstChild("Sign")
 	local board = sign and (sign:FindFirstChild("Board") or sign:FindFirstChildWhichIsA("BasePart"))
@@ -392,15 +400,18 @@ function VisitUI.start()
 	end)
 	-- the island owner hears about kindness
 	local feed = Remotes.get("SocialFeed") :: RemoteEvent
-	feed.OnClientEvent:Connect(function(kind: any, fromName: any, detail: any)
+	feed.OnClientEvent:Connect(function(kind: any, fromName: any, _detail: any)
 		if type(fromName) ~= "string" then
 			return
 		end
-		if kind == "water" then
-			local what = if type(detail) == "string" then "your " .. detail else "your plant"
+		if kind == "cheer" then
 			HudController.showFeedback(
-				string.format("%s watered %s! %s", fromName, what, UiKit.Icons.Water),
-				C.Sky,
+				string.format(
+					"%s cheered your cloud! It made extra Sunbeams %s",
+					fromName,
+					UiKit.Icons.Sunbeams
+				),
+				C.Pink,
 				3
 			)
 			SoundController.play("giggle")

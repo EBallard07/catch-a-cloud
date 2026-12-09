@@ -30,8 +30,9 @@ local REASONS = {
 	full = "Their cloud collection is full.",
 	decor_full = "They can't carry any more of that decor.",
 	items_full = "They can't carry any more of that item.",
-	no_cloud = "You don't have a free cloud like that (planted clouds stay home).",
+	no_cloud = "You don't have a free cloud like that (clouds in pens stay home).",
 	on_plot = "That cloud is planted. Take it off the plot first.",
+	in_pen = "That cloud is in a pen. Take it out first.",
 	pet = "That's your pet's last cloud. Pick a different pet first.",
 	no_decor = "Take that decor off your island first.",
 	no_item = "You don't have that any more.",
@@ -67,11 +68,13 @@ local function emptyOffer(): Offer
 	return { clouds = {}, decor = {}, items = {} }
 end
 
+-- "Sunny:Golden" or "Sunny:Golden:Epic" (D31) -> "Epic Golden Sunny Cloud"
 local function cloudName(kind: string): string
-	local t, v = string.match(kind, "^(%w+):(%w+)$")
+	local t, v, r = string.match(kind, "^(%w+):(%w+):?(%w*)$")
 	local def = t and (CloudTypes :: any)[t]
 	local base = if def then def.displayName else (t or kind)
-	return if v and v ~= "Normal" then v .. " " .. base else base
+	local name = if v and v ~= "Normal" then v .. " " .. base else base
+	return if r and r ~= "" and r ~= "Common" then r .. " " .. name else name
 end
 
 -- "Golden Sunny Cloud, 2 Sun Lamp, Cloud Hat" (or "nothing yet").
@@ -100,7 +103,7 @@ local function bundleSummary(b: any): string
 	end
 	local kinds = {}
 	for _, c in b.clouds or {} do
-		table.insert(kinds, c.type .. ":" .. (c.variant or "Normal"))
+		table.insert(kinds, c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common"))
 	end
 	return summary({ clouds = kinds, decor = b.decor, items = b.items })
 end
@@ -129,7 +132,7 @@ end
 -- What you could offer: free cloud kinds, unplaced decor, tradeable items.
 local function choices(): { { key: string, label: string, have: number, group: string } }
 	local list = {}
-	for kind, n in view.cloudKinds or {} do
+	for kind, n in view.cloudStacks or view.cloudKinds or {} do
 		table.insert(list, { key = kind, label = cloudName(kind), have = n, group = "clouds" })
 	end
 	local island = view.island or {}

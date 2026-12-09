@@ -13,7 +13,6 @@ local specs = {
 	require("./DataSchema.spec"),
 	require("./RateLimiter.spec"),
 	require("./Economy.spec"),
-	require("./Garden.spec"),
 	require("./Assets.spec"),
 	require("./ArtChoice.spec"),
 	require("./YoungAudience.spec"),
@@ -30,13 +29,18 @@ local specs = {
 	require("./CloudNames.spec"),
 	require("./SoundConfig.spec"),
 	require("./Nimbus.spec"),
-	require("./GrowByPlaying.spec"),
+	require("./Intro.spec"),
 	require("./Island.spec"),
 	require("./Social.spec"),
 	require("./DevTools.spec"),
 	require("./Codes.spec"),
 	require("./Collectables.spec"),
 	require("./Transfer.spec"),
+	require("./Rarity.spec"),
+	require("./Pens.spec"),
+	require("./Tow.spec"),
+	require("./Snatch.spec"),
+	require("./Fuse.spec"),
 }
 
 local passed, failed = 0, 0

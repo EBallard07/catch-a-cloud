@@ -27,6 +27,7 @@ local TRACK = Color3.fromRGB(232, 226, 212)
 local GREEN = Color3.fromRGB(120, 200, 120)
 
 local cfg = ActivityConfig.Quests :: any
+local penRate = 0 -- quests pay at least a few minutes of it (D31 S7)
 local panel: Frame
 local rows: { Frame } = {}
 local toast: TextLabel
@@ -124,7 +125,7 @@ local function draw(list: { any })
 			local reward = row:FindFirstChild("Reward") :: TextLabel
 			local track = row:FindFirstChild("Track") :: Frame
 			title.Text = Quests.describe(def)
-			reward.Text = "+" .. def.reward
+			reward.Text = "+" .. tostring(Quests.payout(cfg, def.reward, penRate))
 			local fill = track:FindFirstChild("Fill") :: Frame
 			fill.Size = UDim2.fromScale(progress / def.goal, 1)
 			fill.Visible = progress > 0
@@ -222,6 +223,7 @@ function QuestUI.start()
 		if type(view) ~= "table" then
 			return
 		end
+		penRate = if type(view.penRate) == "number" then view.penRate else 0
 		introStep = Intro.current(view.intro)
 		introProgress = if type(view.intro) == "table" and type(view.intro.progress) == "number"
 			then view.intro.progress
