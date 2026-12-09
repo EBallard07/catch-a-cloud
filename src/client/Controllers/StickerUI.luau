@@ -3,6 +3,7 @@
 -- per island. Found critters show their sticker and name; the rest show "?".
 -- Opened only with its button, never by itself. Display only.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -10,6 +11,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 local Critters = require(Shared:WaitForChild("Critters"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CritterConfig = require(Shared.Config:WaitForChild("CritterConfig"))
+local StickerImageIds = require(Shared.Config:WaitForChild("StickerImageIds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
 local HudController = require(script.Parent:WaitForChild("HudController"))
@@ -27,7 +29,11 @@ local found: { [string]: boolean } = {}
 local panel: Frame
 local title: TextLabel
 local heads: { [string]: TextLabel } = {}
-local cells: { [string]: { frame: Frame, face: TextLabel, name: TextLabel } } = {}
+local cells: { [string]: { frame: Frame, face: TextLabel, pic: ImageLabel, name: TextLabel } } = {}
+-- sticker pictures (D29): fetched once a critter is found; its emoji shows until then
+local images = StickerImageIds :: { [string]: string }
+local requested: { [string]: boolean } = {}
+local loaded: { [string]: boolean } = {}
 
 local function round(inst: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -46,7 +52,30 @@ local function label(parent: Instance, value: string, color: Color3?): TextLabel
 	return l
 end
 
-local function draw()
+local draw: () -> ()
+
+-- fetches one sticker picture; on success the emoji makes way for it. The
+-- ImageLabel itself is preloaded: a bare "rbxassetid://" string reports
+-- Failure for images, and IsLoaded can stay false until it is on screen.
+local function fetch(id: string)
+	local cell = cells[id]
+	if not images[id] or not cell or requested[id] then
+		return
+	end
+	requested[id] = true
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, { cell.pic }, function(_, status)
+			if status == Enum.AssetFetchStatus.Success then
+				loaded[id] = true
+			end
+		end)
+		if loaded[id] then
+			draw()
+		end
+	end)
+end
+
+function draw()
 	if not panel then
 		return
 	end
@@ -65,7 +94,12 @@ local function draw()
 		if cell then
 			local isFound = found[def.id] == true
 			cell.frame.BackgroundColor3 = if isFound then FOUND else GREY
-			cell.face.Text = if isFound then def.emoji else "?"
+			local showPic = isFound and loaded[def.id] == true
+			if isFound then
+				fetch(def.id)
+			end
+			cell.pic.Visible = showPic
+			cell.face.Text = if showPic then "" elseif isFound then def.emoji else "?"
 			cell.face.TextColor3 = if isFound then INK else MUTED
 			cell.name.Text = if isFound then def.displayName else ""
 		end
@@ -180,10 +214,19 @@ local function build()
 			local face = label(frame, "?", MUTED)
 			face.Size = UDim2.fromScale(1, 0.66)
 			face.Position = UDim2.fromScale(0, 0.04)
+			local pic = Instance.new("ImageLabel")
+			pic.Name = "Sticker"
+			pic.BackgroundTransparency = 1
+			pic.Size = face.Size
+			pic.Position = face.Position
+			pic.ScaleType = Enum.ScaleType.Fit
+			pic.Image = images[id] or ""
+			pic.Visible = false
+			pic.Parent = frame
 			local name = label(frame, "", INK)
 			name.Size = UDim2.new(1, -4, 0.28, 0)
 			name.Position = UDim2.new(0, 2, 0.68, 0)
-			cells[id] = { frame = frame, face = face, name = name }
+			cells[id] = { frame = frame, face = face, pic = pic, name = name }
 		end
 	end
 

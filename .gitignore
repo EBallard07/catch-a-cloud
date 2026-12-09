@@ -9,3 +9,6 @@ sourcemap.json
 
 # Selene Roblox std, regenerate with `selene generate-roblox-std`
 roblox.yml
+
+# Codex Blender delivery folder (Codex owns it; models reach the game through the place file)
+/art/export/catch-a-cloud-models copy/

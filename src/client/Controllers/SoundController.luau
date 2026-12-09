@@ -49,6 +49,37 @@ local function group(name: string, volume: number): SoundGroup
 end
 
 -- Plays a named effect from SoundConfig.Effects, a little higher or lower each time.
+-- A sound at a fixed pitch (D30: the jelly cube notes): no wobble, and each
+-- pitch has its own gap, so two notes close together both sound.
+function SoundController.playNote(name: string, speed: number, volumeScale: number?)
+	if not SoundConfig.effectsOn(mode) then
+		return
+	end
+	local template = templates[name]
+	if not template then
+		return
+	end
+	local key = name .. "@" .. speed
+	local now = os.clock()
+	if now - (lastPlayed[key] or 0) < MIN_GAP then
+		return
+	end
+	lastPlayed[key] = now
+	local s = template:Clone()
+	s.PlaybackSpeed = speed
+	s.Volume = template.Volume * (volumeScale or 1)
+	s.Parent = SoundService
+	s.Ended:Once(function()
+		s:Destroy()
+	end)
+	s:Play()
+	task.delay(8, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+end
+
 function SoundController.play(name: string, volumeScale: number?)
 	if not SoundConfig.effectsOn(mode) then
 		return

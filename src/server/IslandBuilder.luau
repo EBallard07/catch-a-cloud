@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DecorShapes = require(Shared:WaitForChild("DecorShapes"))
+local Assets = require(script.Parent:WaitForChild("Assets"))
 local Island = require(Shared:WaitForChild("Island"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
@@ -161,7 +162,20 @@ function IslandBuilder.buildDecor(
 			slot:SetAttribute("ItemId", itemId)
 			local item = (DecorConfig.Items :: any)[itemId]
 			slot:SetAttribute("ItemName", if item then item.displayName else itemId)
-			buildShape(shape, base, slot)
+			-- Codex's model (Templates/Decor/<id>, pivot at the bottom, D29), else the shape
+			local art = if Assets.template("Decor/" .. itemId) then Assets.clone("Decor/" .. itemId) else nil
+			if art then
+				for _, d in art:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.Anchored = true
+					end
+				end
+				art:PivotTo(base)
+				art.Name = "Art"
+				art.Parent = slot
+			else
+				buildShape(shape, base, slot)
+			end
 		else
 			buildShape(DecorShapes.Slot, base, slot)
 			for _, p in slot:GetChildren() do
@@ -170,7 +184,12 @@ function IslandBuilder.buildDecor(
 				end
 			end
 		end
-		local first = slot:FindFirstChildWhichIsA("BasePart")
+		local art = slot:FindFirstChild("Art")
+		local first = if art
+				and art:IsA("Model")
+				and art.PrimaryPart
+			then art.PrimaryPart
+			else slot:FindFirstChildWhichIsA("BasePart")
 		if first then
 			slot.PrimaryPart = first
 		end

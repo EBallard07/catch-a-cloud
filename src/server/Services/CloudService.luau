@@ -43,10 +43,16 @@ local nextId = 0 -- ids are never reused, so a moved cloud is a new record (D27)
 local rng = Random.new()
 local roam = CatchConfig.Roaming
 
-local function spawnCloud(cloudType: string, home: Vector3, isStarter: boolean, world: string): CloudRecord?
+local function spawnCloud(
+	cloudType: string,
+	home: Vector3,
+	isStarter: boolean,
+	world: string,
+	modelPath: string?
+): CloudRecord?
 	local def = CloudTypes[cloudType]
-	-- each cloud type is a Studio-built model (D12)
-	local model = Assets.clone("Clouds/" .. cloudType)
+	-- each cloud type is a Studio-built model (D12); storm clouds may use their own (D29)
+	local model = Assets.clone(modelPath or "Clouds/" .. cloudType)
 	if not model then
 		return nil
 	end
@@ -177,7 +183,9 @@ function CloudService.spawnStorm(
 	world: string,
 	untilTime: number
 ): CloudRecord?
-	local record = spawnCloud(cloudType, home, false, world)
+	-- Codex's grumpy-cute StormCloud if it exists, else the cloud type's own model
+	local look = if Assets.template("Clouds/StormCloud") then "Clouds/StormCloud" else nil
+	local record = spawnCloud(cloudType, home, false, world, look)
 	if record then
 		record.isStorm = true
 		record.expiresAt = untilTime

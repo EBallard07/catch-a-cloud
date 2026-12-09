@@ -28,6 +28,23 @@ local function buy(d, id)
 	return ok, why
 end
 
+tests["Shop: item pictures are Roblox asset thumbnails with an emoji fallback"] = function()
+	local count = 0
+	for id, item in cfg.Items do
+		if item.image ~= nil then
+			count += 1
+			assert(type(item.image) == "string", id .. " image must be a string")
+			assert(
+				string.match(item.image, "^rbxthumb://type=Asset&id=%d+&w=150&h=150$"),
+				id .. " image must be a 150 px asset thumbnail"
+			)
+			assert(type(item.icon) == "string" and item.icon ~= "", id .. " needs an emoji fallback")
+		end
+	end
+	assert(cfg.Items.JumpCoil.image ~= cfg.Items.SuperCoil.image, "the two coils need different pictures")
+	assert(count >= 2, "both coils have pictures")
+end
+
 tests["Shop: every item is well formed and its effects stay a small edge"] = function()
 	for id, item in cfg.Items do
 		assert(item.id == id, id .. " id mismatch")

@@ -1,0 +1,49 @@
+# Art intake: Codex's Blender work into the game (D29)
+
+How a model gets from Codex's Blender scene into Catch A Cloud, and where each piece stands.
+Contract details: `~/CIEL/Claude/_handoffs/outbox/catch-a-cloud-blender-art-to-codex-2026-12-07.md`.
+
+## The path for one model
+1. Codex builds it in Blender (done for most pieces, see below).
+2. Codex exports FBX at 1 Blender unit = 1 stud, front -Z, pivot as the slot says.
+3. **Master's named yes** to upload; Codex imports with Studio's 3D Importer (moderation may take a while).
+4. Codex places it at its slot under `Workspace/Templates/...` (or `Workspace/World/...` for maps).
+5. Playtest. The server prints `[Assets]` lines at start for any slot that breaks its contract
+   (missing names, wrong pivot, unknown id, decor too wide). No line = the slot is good.
+6. **Master's named yes** to save the place. Master approves the look.
+
+Every slot below works the moment the model is on the shelf: no code change.
+
+## Slots
+| Slot | Pivot | Rules | Today |
+|---|---|---|---|
+| `Templates/Clouds/<CloudType>` (13) | centre | `MeshArt` + `PartArt` folders | parts; Sunny has a mesh |
+| `Templates/Clouds/StormCloud` | centre | | storm clouds use Rainy |
+| `Templates/Plants/<Id>` (3) | bottom | | simple parts |
+| `Templates/Nimbus` | centre | parts `EyeL`, `EyeR` (they blink by squashing flat) | code parts |
+| `Templates/Pets/<CloudType>` | centre | about 2.5 studs; parts named `Puff` shimmer on Rainbow pets | code parts |
+| `Templates/Decor/<DecorId>` (9) | bottom | front -Z, at most 7 studs across | code shapes |
+| `Templates/Collectables/<Id>` | hats: bottom | hats weld on the head | code stand-ins |
+| `Templates/Storm/StormKing` | centre | optional `Face` + `FaceSad` (both needed for the swap) | code parts |
+| `World/Shared`, `Homes`, `Portals`, `Worlds`, `Critters` | see handoff | tags, reach, part budgets | hand-placed stand-ins |
+
+Nimbus and pets are drawn on each player's device: the server copies them to
+`ReplicatedStorage/ClientTemplates` at start, so Codex still only uses `Workspace/Templates`.
+
+## Codex's work so far (checked 2026-12-08)
+All `.blend` scenes plus review renders in `~/CIEL/Codex/Catch A Cloud <name> <id>/`. Nothing is
+exported, uploaded or on the shelf yet.
+
+| Folder | Goes to | Waiting on |
+|---|---|---|
+| art review, expanded plaza | `World/Shared` + plaza tags, StormKing, clouds | export, upload yes |
+| one island hub | **design change**: one plaza island + private "My Island" | Master's choice |
+| Sky Worlds | `World/Worlds/<id>` | export, upload yes |
+| Nimbus | `Templates/Nimbus` | export, upload yes |
+| Meadow and garden; Candy and Starry critters; final critters and island growth | critters, `Templates/Plants`, island pieces | export, upload yes; island pieces wait on the hub choice |
+| island decor | `Templates/Decor/<id>` | export, upload yes |
+| shop gear | `Templates/Collectables/<id>` | export, upload yes |
+| shop coils | coil thumbnails in the shop | wired (commit f49e440); emoji fallback open |
+| Robux shop | **design change**: coils for Robux, a Game Passes tab | Master's choice |
+| UI review, raised icons, shop redesign, shop reference | UI icons and style sheet | PNG files, upload yes, then Claude wires ids |
+| world backgrounds | skyboxes | six-face images, upload yes, then wiring |
