@@ -120,6 +120,9 @@ Asked in the morning report (five decisions, each with a recommendation). Emile'
 5. Strict type check in CI: "I will not add a strict type check to CI" **Rejected.** No luau-lsp in
    CI or rokit.toml.
 
+
+Later the same morning (2026-12-09, 17:01 UTC), Emile: "I want to save the real phone test for the absolute last park of the project so let's finish everything up until then" **Recorded:** the real-phone test (and with it the private tester place) moves to the very end of the project. Everything else comes first. The Robux war room was deferred "until after the playtest gate"; with the phone test last, when that war room happens is an open question for Emile.
+
 ### Deferred or not started
 
 Rebirth ("Rainbow Reset", D31 later slice), weather mutations from the storm, music, wider text and
