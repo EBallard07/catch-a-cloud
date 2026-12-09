@@ -217,12 +217,60 @@ function UiKit.skinPanel(panel: Frame, color: Color3, title: TextLabel?, icon: s
 		s.Parent = panel
 		scale = s
 	end
-	panel:GetPropertyChangedSignal("Visible"):Connect(function()
-		if panel.Visible and scale then
-			scale.Scale = 0.85
-			TweenService:Create(scale, POP, { Scale = 1 }):Play()
+	UiKit.popToFit(panel, scale :: UIScale)
+end
+
+-- Phone pass (D34): pixels kept clear at each screen edge around a panel.
+local FIT_MARGIN = 8
+
+-- The scale at which `panel` fits its screen: its natural size (what it
+-- would be at scale 1, HUD scale included) against the screen less margins.
+local function screenFit(panel: GuiObject, scale: UIScale): number
+	local screen = panel:FindFirstAncestorWhichIsA("LayerCollector")
+	if not (screen and screen:IsA("GuiBase2d")) then
+		return 1
+	end
+	local now = if scale.Scale > 0 then scale.Scale else 1
+	local natural = panel.AbsoluteSize / now
+	local avail = screen.AbsoluteSize - Vector2.new(FIT_MARGIN * 2, FIT_MARGIN * 2)
+	return UiMath.fitScale(natural.X, natural.Y, avail.X, avail.Y)
+end
+
+-- Pops `panel` in whenever it is shown, to the largest size that fits the
+-- screen (full size on big screens; a short phone shrinks tall panels so
+-- nothing is cut off), and keeps it fitting when its content or the screen
+-- changes while it is open.
+function UiKit.popToFit(panel: GuiObject, scale: UIScale)
+	local popping = false
+	local function refit()
+		if panel.Visible and not popping then
+			local fit = screenFit(panel, scale)
+			if math.abs(fit - scale.Scale) > 0.01 then
+				scale.Scale = fit
+			end
 		end
+	end
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not panel.Visible then
+			return
+		end
+		local fit = screenFit(panel, scale)
+		scale.Scale = 0.85 * fit
+		popping = true
+		local tween = TweenService:Create(scale, POP, { Scale = fit })
+		tween.Completed:Once(function()
+			popping = false
+			refit() -- content filled in while it popped
+		end)
+		tween:Play()
 	end)
+	panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			task.defer(refit)
+		end)
+	end
 end
 
 -- A pill counter with an icon bubble. Returns the pill and its number label.

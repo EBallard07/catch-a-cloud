@@ -13,6 +13,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
@@ -414,8 +416,7 @@ end
 
 function SnatchController.start()
 	buildSetting()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(view)
+	ViewStore.onChanged(function(view)
 		if type(view) == "table" and type(view.settings) == "table" then
 			snatchOn = view.settings.noSnatch ~= true
 			showSetting()

@@ -16,6 +16,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local CritterConfig = require(Shared.Config:WaitForChild("CritterConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 local EffectsController = require(script.Parent:WaitForChild("EffectsController"))
 
@@ -156,8 +157,7 @@ local function tryFind(model: Model)
 end
 
 function CritterController.start()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(view)
+	ViewStore.onChanged(function(view)
 		if type(view) == "table" and type(view.critters) == "table" then
 			found = view.critters
 			for model in tracked do

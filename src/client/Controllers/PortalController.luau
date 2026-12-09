@@ -12,10 +12,12 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local UiMath = require(Shared:WaitForChild("UiMath"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local PortalController = {}
@@ -139,8 +141,28 @@ local function drawCard()
 	openButton.BackgroundColor3 = if have >= def.price then SUN else GREY
 end
 
+-- HUD units kept clear around the card (D34 phone pass): the top message
+-- toast (68 down, 54 tall) and the bottom hint (22 up, 46 tall), plus a gap.
+local CARD_TOP, CARD_BOTTOM = 126, 74
+local CARD_HEIGHT = 250
+
+-- Centres the card between the toast and the hint, shrinking it on short
+-- phone screens so its title is never under the toast.
+local function placeCard()
+	local gui = HudController.getGui()
+	local hud = gui:FindFirstChildOfClass("UIScale")
+	local s = if hud and hud.Scale > 0 then hud.Scale else 1
+	local y, scale = UiMath.fitBetween(CARD_HEIGHT, gui.AbsoluteSize.Y / s, CARD_TOP, CARD_BOTTOM)
+	card.Position = UDim2.new(0.5, 0, 0, y)
+	local fit = card:FindFirstChild("ScreenFit") :: UIScale?
+	if fit then
+		fit.Scale = scale
+	end
+end
+
 local function showCard(worldId: string)
 	cardWorld = worldId
+	placeCard()
 	card.Visible = true
 	drawCard()
 end
@@ -215,6 +237,9 @@ local function buildCard()
 	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.Size = UDim2.fromOffset(320, 250)
 	card.BackgroundColor3 = CREAM
+	local fit = Instance.new("UIScale")
+	fit.Name = "ScreenFit"
+	fit.Parent = card
 	card.Visible = false
 	round(card, 18)
 	local pad = Instance.new("UIPadding")
@@ -269,8 +294,7 @@ end
 function PortalController.start()
 	buildCard()
 
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView: any)
+	ViewStore.onChanged(function(newView: any)
 		if type(newView) ~= "table" then
 			return
 		end

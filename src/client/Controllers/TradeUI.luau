@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
@@ -510,8 +512,7 @@ end
 
 function TradeUI.start()
 	build()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView)
+	ViewStore.onChanged(function(newView)
 		if type(newView) == "table" then
 			view = newView
 			if panel.Visible then

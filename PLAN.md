@@ -1651,3 +1651,10 @@ StyLua, Selene.
 - Fix: at map placement, `WorldMaps` clears each part's TextureID and applies a flat paint from `MapPaint` (pure, Lune-tested): colour, material, transparency per world and part base name, with a per-world default for unknown names.
 - Files: new `src/shared/MapPaint.luau`, `tests/MapPaint.spec.luau`; changed `src/server/WorldMaps.luau`, `tests/run.luau`.
 - Check: every map part name in the staged maps has its own entry; colours in range; parts stay visible; stripes alternate; in Play each world shows its own palette with no checkerboard and the D32 fit and collision are unchanged.
+
+## 29. D34 Phone pass (Master 2026-12-09: "It's on, go" with the Device Emulator)
+
+- Panels taller than a short phone screen pop in scaled to fit (`UiKit.popToFit`, `UiMath.fitScale`).
+- The portal world card sits between the top toast and the bottom hint (`UiMath.fitBetween`).
+- `ViewStore` holds the latest player view so screens that start listening late still draw (the blank portal card).
+- Check: at 750x381 every panel is inside the screen, the card title is clear of the toast, the card has its text, no console errors.

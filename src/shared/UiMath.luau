@@ -47,4 +47,31 @@ function UiMath.tagFade(distance: number, fadeStart: number, fadeEnd: number): n
 	return 1 - (distance - fadeStart) / (fadeEnd - fadeStart)
 end
 
+-- Phone pass (D34): the scale that makes a panel of natural size (w, h) fit
+-- inside the space (availW, availH). Never grows past 1 and never shrinks
+-- below `floor` (text must stay readable); sizes that are not positive
+-- numbers leave the panel at 1.
+UiMath.FIT_FLOOR = 0.5
+
+function UiMath.fitScale(w: number, h: number, availW: number, availH: number, floor: number?): number
+	if not (w > 0 and h > 0 and availW > 0 and availH > 0) then
+		return 1
+	end
+	if w ~= w or h ~= h or availW ~= availW or availH ~= availH then
+		return 1
+	end
+	local fit = math.min(1, availW / w, availH / h)
+	return math.max(floor or UiMath.FIT_FLOOR, fit)
+end
+
+-- The centre Y and scale for a card of natural height `h` placed between a
+-- band kept clear at the top (`top`) and one at the bottom (`bottom`) of a
+-- screen `screenH` tall, all in the same units. The card is centred in the
+-- space left and scaled down to fit it.
+function UiMath.fitBetween(h: number, screenH: number, top: number, bottom: number): (number, number)
+	local space = screenH - top - bottom
+	local scale = UiMath.fitScale(1, h, 1, space)
+	return top + space / 2, scale
+end
+
 return UiMath

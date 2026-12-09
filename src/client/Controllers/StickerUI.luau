@@ -9,11 +9,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local Critters = require(Shared:WaitForChild("Critters"))
-local Remotes = require(Shared:WaitForChild("Remotes"))
 local CritterConfig = require(Shared.Config:WaitForChild("CritterConfig"))
 local StickerImageIds = require(Shared.Config:WaitForChild("StickerImageIds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local StickerUI = {}
@@ -271,8 +271,7 @@ end
 function StickerUI.start()
 	build()
 	draw()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(view)
+	ViewStore.onChanged(function(view)
 		if type(view) == "table" and type(view.critters) == "table" then
 			found = view.critters
 			draw()

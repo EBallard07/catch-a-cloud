@@ -9,13 +9,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
-local Remotes = require(Shared:WaitForChild("Remotes"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
 local BookUI = {}
@@ -306,8 +306,7 @@ end
 function BookUI.start()
 	build()
 	draw()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView)
+	ViewStore.onChanged(function(newView)
 		if type(newView) == "table" and type(newView.book) == "table" then
 			view = newView
 			book = newView.book

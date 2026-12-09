@@ -14,6 +14,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SoundConfig = require(Shared.Config:WaitForChild("SoundConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 
 local Controllers = script.Parent
@@ -216,8 +218,7 @@ end
 
 function SoundController.start()
 	local lastCurrency, lastFluff = nil :: number?, nil :: number?
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(view)
+	ViewStore.onChanged(function(view)
 		if type(view) ~= "table" then
 			return
 		end

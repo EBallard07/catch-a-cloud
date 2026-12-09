@@ -15,6 +15,8 @@ local Pens = require(Shared:WaitForChild("Pens"))
 local Fuse = require(Shared:WaitForChild("Fuse"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
@@ -381,8 +383,7 @@ end
 
 function PenController.start()
 	buildPanel()
-	local dataChanged = Remotes.get("DataChanged") :: RemoteEvent
-	dataChanged.OnClientEvent:Connect(function(newView)
+	ViewStore.onChanged(function(newView)
 		if type(newView) == "table" then
 			view = newView
 			if panel and panel.Visible then
