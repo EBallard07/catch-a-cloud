@@ -58,7 +58,7 @@ products or destructive edits. Each still needs its own named yes.
 | D11 | Architecture | Approved | Rojo, private Git repo, services and controllers | Phase 0 |
 | D12 | Art pipeline | Approved, then changed by D28 | Models in the repo, synced by Rojo, Blender pieces added one at a time. D28 moved all model making to Codex | PR #2 |
 | D13 | Dependencies and tools | Approved | Rojo, ProfileStore, Lune test harness, Studio MCP, no third-party services | Phase 0, PR #2 |
-| D14 | Publishing, ads, spending | Needs War Room | Nothing. Place saves to Roblox were each approved one at a time; nothing has been published | Not built |
+| D14 | Publishing, ads, spending | One private test place approved (2026-12-09); the rest needs a War Room | One private, tester-only place for the playtest gate. Public release, ads and spending are not approved | Not built |
 | D15 | Catch style | Approved and closed | Ring and Track prototyped; Emile then chose Track for everyone (D27: "I want everyone to use the Track") | PR #2, #5 |
 | D16 | Garden loop | Approved, then retired | Emile retired the garden in D31 ("Remove the plots so the island centers on the pens and decorating your island") | PR #2; removed in PR #7 |
 | D17 | Progression and upgrades | Approved, then changed | Short upgrade list, no levels, nothing gated. Changed by D25 (worlds opened with Sunbeams, Emile approved the plan), D27 (island levels, Emile's pick) and D31 (net tiers add luck; one ladder) | PR #2, #4, #5, #7 |
@@ -101,6 +101,24 @@ products or destructive edits. Each still needs its own named yes.
    phone, at least two testers aged 9 to 11 with a parent's consent (D21).
 8. **HANDOFF.md section 5 is out of date.** It still lists the state at the end of Phase 1. This
    section is the current one.
+
+### Emile's answers to the overnight report (2026-12-09, 16:52 UTC)
+
+Asked in the morning report (five decisions, each with a recommendation). Emile's exact words:
+
+1. Merges and approval: "I approve the war-room rule for real decisions without asking about comment
+   fixes." **Approved scope:** option (b). Merging a PR that only fixes code, comments, tests or
+   docs counts as approval of it. Any new major decision still needs Emile's own words, even if it
+   arrives in a PR he merges.
+2. Robux war room (D6, D7, D8): "I'll hold off the war room until after the playtest gate, so prices
+   come from real play" **Deferred** until the Phase 1 playtest gate passes. The Sun Crown stays off.
+3. D29 hub layout: "I will keep today's layout until two-player tests show whether the shared sky
+   works" **Deferred**: today's 8 home islands round the plaza stay; revisit after two-player tests.
+4. D14 test place: "I approve  one private place for testers only." **Approved scope:** one private
+   Roblox place, reachable by invited testers only, for the playtest gate. Not public, no ads, no
+   Robux spending, no live products. Public release stays a separate D14 decision.
+5. Strict type check in CI: "I will not add a strict type check to CI" **Rejected.** No luau-lsp in
+   CI or rokit.toml.
 
 ### Deferred or not started
 
@@ -268,6 +286,7 @@ Recorded 2026-12-07 during Phase 0 and 1. None changes scope, player data, monet
 
 | Date | Change |
 | --- | --- |
+| 2026-12-09 | Emile answered the overnight report: merges of fixes and docs count as approval, new decisions still need his words; Robux war room (D6 to D8) deferred until after the playtest gate; D29 layout kept until two-player tests; one private tester-only place approved (D14, partial); no strict type check in CI. |
 | 2026-12-09 | Emile chose "Merges count as approval": everything built in PRs #2 to #10 is approved as built, except Robux products (D6 to D8) and actions that need their own yes. Statuses updated in the glance table and register. |
 | 2026-12-09 | Decision log audit (PR from `claude/project-thread-xawf6q`). Added "Status at a glance" with every decision D1 to D34, how each status is read, the conflicts and open items, and register rows for D28 to D34. Corrected stale register statuses (D1, D3, D6, D8, D9, D10, D12, D15, D16, D17, D19, D20) to match later decisions. No decision was approved or changed by this audit. |
 | 2026-12-07 | D26 C6 checks: Codex review of the whole branch against main found "no definite, actionable bugs". Phone check in the Device Simulator (iPhone 7, 667x375, the smallest phone listed): the four HUD buttons, the Cloud Book with six tabs in two rows of three, and the Sticker Page (0/46, scrolls down to Bubble Bay) all fit on screen. Small touch targets noted for later: book tabs are 27 points tall and Close buttons 27 to 30 (44 recommended). Part counts per world: 454 to 673, budget 1,200. A real-phone frame-rate test with several players is still open. |
