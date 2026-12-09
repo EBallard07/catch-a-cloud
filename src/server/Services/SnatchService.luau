@@ -84,6 +84,7 @@ local function finish(ownerId: number, reason: string, leaving: Player?)
 	local ownerData = owner and DataService.read(owner)
 	if ownerData then
 		Loaned.clear(ownerData, loan.uid) -- home again: it can be placed or traded
+		DataService.refresh(owner :: Player)
 	end
 	local fromName = if owner then owner.DisplayName else "someone"
 	if borrower then
@@ -184,6 +185,7 @@ local function onSnatch(player: Player, kind: any, ownerId: any, key: any): Resu
 	end
 	local loan = Snatch.start(cfg, st, attempt, slot, entry, t)
 	Loaned.mark(ownerData, uid) -- still in the owner's save, but not theirs to move until home
+	DataService.refresh(owner)
 	if slot then
 		PenService.pause(owner, slot, {
 			by = player.DisplayName,

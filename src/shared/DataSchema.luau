@@ -763,7 +763,9 @@ function DataSchema.transferConfig(): Transfer.Config
 end
 
 -- The trimmed copy sent to the client for display. Never read back.
-function DataSchema.view(data: Data): { [string]: any }
+-- `away` is the set of uids out on loan (server only, see Loaned.luau): they
+-- are left out of cloudStacks, so the picker and trade screen don't offer them.
+function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: any }
 	local byType = {}
 	for _, id in DataSchema.CLOUD_TYPES do
 		byType[id] = 0
@@ -786,7 +788,7 @@ function DataSchema.view(data: Data): { [string]: any }
 		byType[cloud.type] = (byType[cloud.type] or 0) + 1
 		local kind = cloud.type .. ":" .. (cloud.variant or "Normal")
 		kinds[kind] = (kinds[kind] or 0) + 1
-		if not penned[uid] then
+		if not penned[uid] and not (away and away[uid]) then
 			local stack = Transfer.stackKey(cloud)
 			stacks[stack] = (stacks[stack] or 0) + 1
 		end

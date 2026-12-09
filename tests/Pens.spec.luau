@@ -164,6 +164,20 @@ tests["Pens: a cloud in a pen can't be traded and isn't offered"] = function()
 	assert(loaded.pens["1"].uid == a, "pens survive a load")
 end
 
+-- Two-player test fix: a cloud snatched from a tow stayed in the owner's list.
+tests["Pens: a cloud out on loan is not shown as free"] = function()
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, "Epic"))
+	local b = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, "Epic"))
+	assert(DataSchema.view(d).cloudStacks["Sunny:Normal:Epic"] == 2, "both free with no loans")
+	assert(
+		DataSchema.view(d, { [a] = true }).cloudStacks["Sunny:Normal:Epic"] == 1,
+		"the loaned one is hidden"
+	)
+	local both = DataSchema.view(d, { [a] = true, [b] = true })
+	assert(both.cloudStacks["Sunny:Normal:Epic"] == nil, "no stack left when all are away")
+end
+
 -- D31 S7: quests and decor keep their worth as pens grow.
 tests["Pens: quests pay at least a few minutes of pen income"] = function()
 	local Quests = require("../src/shared/Quests")

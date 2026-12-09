@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 
 local ProfileStore =
 	require(script.Parent.Parent:WaitForChild("Packages"):WaitForChild("ProfileStore")) :: any
@@ -48,7 +49,8 @@ end
 local function sendView(player: Player)
 	local session = activeSession(player)
 	if session then
-		dataChanged:FireClient(player, DataSchema.view(session.profile.Data))
+		local data = session.profile.Data
+		dataChanged:FireClient(player, DataSchema.view(data, Loaned.of(data)))
 	end
 end
 
@@ -166,6 +168,12 @@ end
 
 -- Asks ProfileStore to save now (after a Robux purchase, D28c). Returns false
 -- if the session has ended. ProfileStore queues the write; it does not yield.
+-- Re-sends the player's view after a change made outside update (a loan
+-- starting or ending changes which clouds are free).
+function DataService.refresh(player: Player)
+	sendView(player)
+end
+
 function DataService.saveNow(player: Player): boolean
 	local session = activeSession(player)
 	if not session then
