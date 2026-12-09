@@ -23,6 +23,7 @@ local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
+local WorldMaps = require(script.Parent.Parent:WaitForChild("WorldMaps"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -247,6 +248,11 @@ function WorldService.init()
 		end
 	end
 
+	-- each world's Codex map over its stand-in ground (D32), before reading it
+	local mapped = WorldMaps.apply(world_:FindFirstChild("Worlds"))
+	if #mapped > 0 then
+		print("[WorldService] island maps: " .. table.concat(mapped, ", "))
+	end
 	readSkyWorlds(world_)
 
 	-- falling no longer kills (D21): the plane, and a height check in start()

@@ -1586,3 +1586,61 @@ Verdict "needs-attention", five findings. All accepted; the slices above change 
 Per the working rules: Codex adversarial review of this plan, then slices of 20 files or fewer,
 each with all checks and a Studio playtest. Codex owns new art (pens, tier effects, new cloud
 kinds); Claude builds stand-ins first.
+
+## 27. D32 Island maps: each Sky World stands on its own Codex map (Master 2026-12-08: "fix the models so they match each island", confirmed "Yes, the island maps")
+
+**Today.** All five Sky Worlds stand on the same code-built ground: a 220-stud cylinder `Top`
+(top face at y = 52), `Layer1`-`Layer4`, `Rim`, three `Isle_n`, `Bridges`, and a `Decor` folder of
+300 to 500 visual-only parts (no tags, scripts or prompts). Critters, clouds and pets already match
+each world. Codex made one map per world (`ServerStorage/CodexArtReview/<id>`, 101 to 144
+MeshParts, about 118 x 106 studs, pivot at the surface centre, its own props, a `Spawn` and `Gate`
+marker, and its own return-portal art). Codex's intake handoff gives the swap to Claude.
+
+**Blocker (art, Codex).** The staged maps render as a pastel checkerboard (UVs span many palette
+cells of texture 140194402961492). Handoff sent:
+`~/CIEL/Claude/_handoffs/outbox/catch-a-cloud-world-map-textures-to-codex-2026-12-08.md`. The code
+below works with today's models and picks up the fixed ones with no change.
+
+### Design
+
+1. **Asset contract.** A map is an optional template at `Templates/Maps/<WorldId>` (moved to
+   ServerStorage by `Assets.init`, like every template). No map: the stand-in ground stays, as
+   today. Moving the five staged maps there is a place edit and needs Master's yes to save.
+2. **Fit (pure, `src/shared/MapFit.luau`, Lune tested).** Uniform scale so the map's long axis
+   equals the live `Top` diameter (220 / 118 = about 1.86; uniform so props are not sheared). The
+   map's pivot goes to the world pivot (the top centre of `Top`); then it is raised or lowered so
+   the top of the `<id> surface` part sits on y = 52. Yaw stays as Codex modelled it.
+3. **Swap (server, `src/server/WorldMaps.luau`, called by WorldService before it reads the
+   worlds).** For each world with a map: clone, fit, parent to `World/Worlds/<id>/Map`. Make the
+   stand-in `Top` invisible but keep it as the floor (scripts can't set CollisionFidelity, so the
+   flat cylinder stays the walking surface everywhere critters, pads and portals already sit);
+   make `Layer1`-`Layer4` and `Rim` invisible and not collidable; destroy `Decor`. Hide the map's
+   own `Spawn`, `Gate` and `Return *` pieces: the live `Spawn` and `PortalHome/Gate` stay the real
+   ones (the manifest says so, and the play spots are measured from them). Map props keep
+   collisions as Codex set them, except flat or airy pieces on a no-collide list in
+   `MapFit` (`Cloud fringe`, `Visitor trail*`, `Waterfall mist`, `Waterfall ribbon`, `Rainbow
+   ribbon`, `Lagoon*`, `Skate pond`, `Constellation marker`, `Bubble glint`, `Impact foam`).
+4. **Unchanged.** `Spawn`, `PortalHome`, `BounceCloud`, `Isle_n` (cloud roaming spots read their
+   pivots), `Bridges`, critters, play pieces (`PlayConfig` offsets are from the world pivot,
+   which does not move). The world's PrimaryPart stays `Top`, so `radius` and cloud spots are the
+   same.
+
+### Edge cases
+
+- The map is an ellipse (220 x about 197 after scale) on a 220 circle: a strip at the north and
+  south edges is floor with no map over it. Codex's `Cloud fringe` ring may cover it; check in
+  screenshots. If not, add an invisible edge or ask Codex for a rounder rim.
+- A critter, play piece or bounce cloud may land inside a map prop (a hut, terrace or tree).
+  Found by screenshots per world; fixed by moving our piece's offset, never by editing Codex's
+  model.
+- A broken map (no `<id> surface`, no MeshParts) is skipped with one `[Assets]` warning, and the
+  stand-in stays.
+- Streaming: worlds are Atomic models, so the map streams with its world.
+
+### Test
+
+Lune: scale, raise and no-collide list in `MapFit`. Studio Play (maps copied into
+`Templates/Maps` in Edit, unsaved): each world shows its map, the stand-in ground is hidden,
+spawn and the home portal work, a catch, the bounce cloud, the world's play activity, critters
+visible and not buried, no new console errors. Screenshots of all five. Checks: Lune, syntax,
+StyLua, Selene.
