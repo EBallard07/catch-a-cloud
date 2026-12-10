@@ -43,6 +43,7 @@ local specs = {
 	require("./Fuse.spec"),
 	require("./MapFit.spec"),
 	require("./MapPaint.spec"),
+	require("./ModelPaint.spec"),
 	require("./Loaned.spec"),
 }
 

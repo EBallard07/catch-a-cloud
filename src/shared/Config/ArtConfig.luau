@@ -7,8 +7,12 @@
 
 export type ArtChoice = "Mesh" | "Parts"
 
-local ArtConfig: { CloudArt: ArtChoice } = {
+local ArtConfig: { CloudArt: ArtChoice, PaletteTexture: string } = {
 	CloudArt = "Mesh",
+	-- Codex's shared palette texture. Its UVs cross many colour cells, so a
+	-- mesh wearing it shows a checkerboard; the server swaps it for flat
+	-- colours (D33 maps, D35 every other model).
+	PaletteTexture = "rbxassetid://140194402961492",
 }
 
 return ArtConfig
