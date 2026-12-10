@@ -8,13 +8,17 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Boosts = require(Shared:WaitForChild("Boosts"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
+local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local BoostStore = require(script.Parent:WaitForChild("BoostStore"))
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 
@@ -43,6 +47,7 @@ local page = WorldConfig.Hub
 local panel: Frame
 local title: TextLabel
 local hint: TextLabel
+local odds: TextLabel
 local grid: Frame
 local tabs: { [string]: TextButton } = {}
 local cells: { [string]: TextLabel } = {}
@@ -104,6 +109,15 @@ local function draw()
 	hint.Text = if open
 		then "Catch every cloud! New ones give Sunbeams. Fill a page for a big bonus."
 		else "Find this world's rainbow portal on the Meadow to visit it."
+	-- D7: the odds a catch rolls with right now (the net's luck times any paid
+	-- luck), shown in numbers and updated while a boost runs
+	local netTier = UpgradeConfig.net.tiers[if view and view.upgrades then view.upgrades.net else 0]
+	local netLuck = if netTier and netTier.luck then netTier.luck else 1
+	local paid = BoostStore.get().paidLuck
+	local head = if paid > 1
+		then string.format("Your catch odds (🍀 luck boost x%s on): ", tostring(paid))
+		else "Your catch odds: "
+	odds.Text = head .. Boosts.oddsLine(RarityConfig :: any, netLuck * paid) .. " (rounded)"
 	for worldId, tab in tabs do
 		local done = view ~= nil and type(view.bookPages) == "table" and view.bookPages[worldId] == true
 		tab.Text = WorldConfig.Worlds[worldId].displayName .. (if done then " ✓" else "")
@@ -246,9 +260,15 @@ local function build()
 	hint.TextWrapped = true
 	hint.LayoutOrder = 3
 
+	odds = label(panel, "", MUTED)
+	odds.Name = "Odds"
+	odds.Size = UDim2.new(1, 0, 0, 52)
+	odds.TextWrapped = true
+	odds.LayoutOrder = 4
+
 	grid = Instance.new("Frame")
 	grid.Name = "PageGrid"
-	grid.LayoutOrder = 4
+	grid.LayoutOrder = 5
 	grid.BackgroundTransparency = 1
 	grid.Parent = panel
 	local gridLayout = Instance.new("UIGridLayout")
@@ -259,7 +279,7 @@ local function build()
 	buildGrid()
 
 	local close = Instance.new("TextButton")
-	close.LayoutOrder = 5
+	close.LayoutOrder = 6
 	close.Size = UDim2.new(1, 0, 0, 40)
 	close.Font = Enum.Font.FredokaOne
 	close.TextSize = 18
@@ -312,6 +332,9 @@ function BookUI.start()
 			book = newView.book
 			draw()
 		end
+	end)
+	BoostStore.onChanged(function()
+		draw()
 	end)
 end
 
