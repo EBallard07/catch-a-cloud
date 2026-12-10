@@ -1,7 +1,7 @@
 # Catch the Cloud: Handoff
 
-Last updated: 2026-12-07. Owner: Emile (GitHub `EBallard07`).
-Repo: https://github.com/EBallard07/catch-the-cloud (private), branch `main`.
+Last updated: 2026-12-09 (sections 3, 5 to 8 refreshed). Owner: Emile (GitHub `EBallard07`).
+Repo: https://github.com/EBallard07/catch-a-cloud (public; the old name `catch-the-cloud` redirects), branch `main`.
 War Room Brief: https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc
 Decision log: `docs/DECISIONS.md` (the source of truth for what is approved).
 
@@ -9,8 +9,9 @@ Decision log: `docs/DECISIONS.md` (the source of truth for what is approved).
 
 Emile war-rooms every major decision before approving it.
 
-- Build only what an approved phase and approved decisions cover. **Today that is Phase 0 and
-  Phase 1 only** (both built). Phases 2 to 6 are **not approved**.
+- Build only what approved decisions cover. **Today that is everything merged in PRs #2 to #10**
+  (see section 5 and `docs/DECISIONS.md`). Robux products, publishing and D29's open items are
+  not approved.
 - Before any dependent work, present each major decision with options, tradeoffs, a
   recommendation and what depends on it, then **wait for Emile's explicit approval**.
   Silence, enthusiasm, or "finish the game" is not approval of a specific decision.
@@ -25,36 +26,29 @@ Emile war-rooms every major decision before approving it.
 
 ## 2. Game in one paragraph
 
-Cozy Roblox collection and decoration game. Players catch friendly clouds with a skill-based
-net minigame, bring them to a floating home island, and use their Sunny, Rainy or Windy weather
-to grow a garden. They decorate their home, collect cloud varieties, and join a cooperative
-storm event. Bright, chunky low-poly look. Mobile first. All ages (proposed, D2).
+Cozy Roblox collection and decoration game. Players catch friendly clouds with a drag-the-net
+minigame; every catch rolls a rarity tier. They tow clouds home to their floating island, where
+cloud pens earn Sunbeams every second, decorate and level up the island, explore Sky Worlds,
+trade and gift at the Grand Sky Plaza, and join the hub storm boss. Bright, chunky low-poly look.
+Mobile first. All ages, core 9 to 14 (D2).
 
-## 3. Current state (end of Phase 1)
+## 3. Current state (after PR #10, 2026-12-09)
+
+Sections 3, 5 to 8 were refreshed on 2026-12-09. Everything below section 4 that still says
+"Phase 1" in older wording is replaced by this section.
 
 | Area | State |
 | --- | --- |
-| Code | Phase 0 setup + Phase 1 catch prototype on `main` (Rojo project, 17 Luau files) |
-| Checks in repo | `rojo build` passes, StyLua clean, all files compile, 20 Lune unit tests pass |
-| Not yet run | Selene lint with Roblox std, Luau strict type check, real-phone test |
-| Studio | Built in Emile's place "Catch A Cloud" via the Studio MCP; playtest started cleanly (server starts, island and 7 clouds spawn, HUD loads, no game errors) |
-| Catch minigames | **Never played end to end yet.** Ring and Track both need a real playtest |
-| Saving | None (session-only cloud count). Phase 2 |
-| Garden, storm, shop, art, sound | Not built |
-
-### What Phase 1 contains
-
-- Gray-box island built by `WorldService` (no assets), placeholder beacon, 6 plot markers,
-  spawn pad, fall reset.
-- One cloud type (Sunny): one easy starter cloud in front of spawn plus 6 roaming clouds.
-  Cloud motion is deterministic from a seed (`CloudPath`), so the server validates range
-  without streaming positions and clients animate locally.
-- Two switchable catch styles (D15): **Ring** (tap when the shrinking ring hits the gold band)
-  and **Track** (drag the net onto the wobbling cloud for 2.5 s).
-- Server-authoritative catching (`CatchService`): single-use challenges, range checks,
-  recent-timestamp checks, cooldowns, plausibility checks on drag samples (`CatchMath`).
-- Caught cloud follows the player. Telemetry compares the styles and measures time to first
-  catch (`Telemetry`, AnalyticsService custom events, server output summary every 2 min).
+| Code | Rojo project, 134 Luau files (plus ProfileStore in `src/server/Packages`), all decisions through D34 built and merged (PRs #2 to #10) |
+| Checks | GitHub Actions "Checks" runs Lune tests, syntax, StyLua, Selene and a Rojo build on every PR and on `main`. All green on `main` at PR #10 (286 Lune tests) |
+| Catching | Track for everyone (D15 closed in D27). Every catch rolls one of seven rarity tiers (D31) |
+| Home | Home islands round the Grand Sky Plaza. Cloud pens pay Sunbeams every second (D31); the garden is retired |
+| Saving | ProfileStore with session locking, schema versions and capped offline earnings (D5) |
+| Worlds | Five Sky Worlds on Codex's island maps with their own colours (D25, D26, D32, D33), three playable islands (D30) |
+| Social | Towing, soft stealing with a pen lock and an opt out, gifts, plaza trades, island visits, the hub storm boss (D27, D28, D31) |
+| Shop | Sunbeam Sky Shop. The one Robux cosmetic (Sun Crown) is in config with product id 0, so it is off. Robux products, prices and shop placement (D6 to D8) are not approved |
+| Phone | Panels fit a 750x381 landscape phone (D34). Not yet tested on a real phone |
+| Not done | Phase 1 playtest gate with real testers, real two-player tests of trades, gifts and snatching, publishing (D14) |
 
 ## 4. Setup
 
@@ -88,73 +82,65 @@ selene generate-roblox-std && selene src
 
 ## 5. Decision status
 
-| ID | Decision | Status | Approved scope or note |
-| --- | --- | --- | --- |
-| D1 | Core loop | **Approved** | Catch, home, grow, decorate, co-op storm; built in phases, catching first |
-| D2 | Audience and maturity | Needs War Room | Proposed: all ages, core 9 to 14, Minimal or Mild label |
-| D3 | First playable scope | **Approved** | Rundown slice; only Phases 0 and 1 approved to build so far |
-| D4 | Currencies | Needs War Room | Proposed: one soft currency + cloud fluff, no premium currency |
-| D5 | Saving and player data | Needs War Room | Proposed: session-locked ProfileStore, schema versions, capped offline growth |
-| D6 | When to monetize | **Discussing** | Emile: "keep paid products because the goal is being optimized for revenue." No-products option rejected; timing (soft launch vs launch) open |
-| D7 | Products and prices | Needs War Room | Must be war-roomed before any product work |
-| D8 | Shop presentation | Needs War Room | Must be war-roomed before any shop UI |
-| D9 | Multiplayer rules | Needs War Room | Prototype uses per-player catches as a config flag, not a decision |
-| D10 | Event cadence | Needs War Room | Proposed: server-local storm every 15 to 20 min |
-| D11 | Architecture | **Approved** | Rojo + private Git repo, services/controllers layout |
-| D12 | Art pipeline | Needs War Room | Proposed: Studio parts + some Blender, modular kits |
-| D13 | Dependencies and tools | **Approved** | Rojo, ProfileStore, a Luau test runner (Lune harness), Studio MCP, no third-party services |
-| D14 | Publishing, ads, spending | Needs War Room | Separate approval at Phase 5 |
-| D15 | Catch style | **Approved** | Prototype Ring and Track, keep the better one after playtests |
+`docs/DECISIONS.md` is the source of truth, starting with its "Status at a glance" table (added
+in PR #11). In short, as of 2026-12-09:
+
+- Approved: everything Emile merged in PRs #2 to #10 (his answer "Merges count as approval"),
+  plus the decisions he approved in words (D1 to D5, D11, D13, D15, D25, D28b, D32 to D34).
+- Not approved: Robux products, prices and shop placement (D6, D7, D8), the Sun Crown's price,
+  D29's open items (Codex's one-island hub with a private My Island, Codex's Robux coils),
+  and publishing, ads and spending (D14).
+- Whether future merges count as approval was not asked. Ask before treating a merge that way.
 
 ### Standing product rules (project instructions)
 
-Keep catching, collecting, gardening and basic progression free. No paid random rewards,
+Keep catching, collecting, pens and basic progression free. No paid random rewards,
 misleading odds, hard progression walls or pressure prompts. Emile has set revenue as an
 explicit goal; these rules still apply unless he changes them. If revenue ideas conflict with
 them, raise it as a war-room decision instead of choosing.
 
-## 6. Remaining phases (each needs approval before it starts)
+## 6. What comes next (each needs Emile's approval before it starts)
 
-| Phase | Goal | Decisions needed first | Gate to pass |
-| --- | --- | --- | --- |
-| 1 gate (now) | Playtest catching | None | 5+ testers say catching feels good; first catch within 10 s on mobile; pick Ring or Track (closes D15) |
-| 2 Core loop | 3 cloud types, weather garden, soft currency, upgrades, saving with session locking | D4, D5 (and D2 for tone) | Loop playable end to end; data survives rejoin, server hop, forced shutdown, schema migration |
-| 3 Storm and social | Shared island with personal plots, co-op storm, rewards | D9, D10 | 4 to 8 player storm test with no desync or exploits |
-| 4 Art and polish | Original low-poly kits, cloud models, VFX, UI art, sound, tutorial | D12 | Mobile FPS targets met; tutorial funnel above 70% in tests |
-| 5 Soft launch | Private test, then public with small ad budget, thumbnails, gameplay video | D14 | Day-1 retention, playtime and funnel reviewed before continuing |
-| 6 Shop | Products, prices, placement, purchase handling | D6, D7, D8, plus separate approval to create live products | Purchases tested end to end in Studio and a private server |
+| Step | Decisions needed first | Gate |
+| --- | --- | --- |
+| Playtest gate | None | 5+ testers, first catch within 10 s on a real phone, two testers aged 9 to 11 with a parent's consent (D21); soft stealing still feels kind |
+| Two-player tests | None | Trades, gifts, snatching, take back and loans tested with two real players, no duplicated or lost clouds |
+| Robux shop | D6, D7, D8, then a separate yes to create each live product | Purchases tested end to end in Studio and a private server |
+| Soft launch | D14 | Day-1 retention, playtime and funnel reviewed before continuing |
+| Later ideas | Their own war room | Rebirth ("Rainbow Reset"), weather mutations, music, localization, private servers |
 
-Technical requirements that carry through all phases: server-authoritative state, validated
-and rate-limited remotes, one `ProcessReceipt` handler that records each PurchaseId and saves
-before returning `PurchaseGranted`, PolicyService gating where required, AnalyticsService
-funnels (onboarding, economy, custom), mobile performance budgets (ShadowMap lighting,
-CastShadow off on small parts, simple collision on decor). Re-check APIs against the current
-Roblox Creator Hub docs before using them.
+Technical requirements that carry through: server-authoritative state, validated and
+rate-limited remotes, one `ProcessReceipt` handler that records each PurchaseId and saves before
+returning `PurchaseGranted`, PolicyService gating where required, AnalyticsService funnels,
+mobile performance budgets. Re-check APIs against the current Roblox Creator Hub docs.
 
 ## 7. Known issues and loose ends
 
-1. **The Studio place may be unsaved.** It was built in the open session. Emile needs to use
-   File > Save to File As > `~/Documents/catch-the-cloud/build/catch-the-cloud-phase1.rbxl`
-   (the folder is gitignored). Rebuilding from the repo with Rojo is always possible.
-2. **Old SpawnLocation at the world origin** remains from the Baseplate template, with no
-   floor under it. Players may spawn there, fall and respawn. Delete it in the Studio place
-   (waiting on Emile's go-ahead).
-3. **Lighting.Technology** must be set to ShadowMap by hand in Studio Properties (scripts
-   can't set it). `default.project.json` sets it when built with Rojo.
-4. Catch minigames not yet played end to end; Selene lint and strict type checking not yet run.
-5. Track style has no gamepad support yet. Touch movement on the thumbstick may also move the
-   Track reticle; check on a real phone.
-6. A perfect Ring tap can be forged by an exploiter within the 0.4 s latency window. Accepted
-   for a cozy non-competitive game; range, cooldowns and single-use challenges still apply.
-7. Six of nine reference images were never viewed (bridge, net, cloud pet, home garden,
-   weather plants, storm). Ask Emile to attach them before Phase 4 art.
+1. **The repo is public.** The developer code lives only in the place (`ServerStorage/DevCode`,
+   D28a); `tools/DevCode.example.luau` shows the shape. Never commit the real code or
+   limited-time codes.
+2. **Studio place edits need their own yes to save** (D14). Codex's maps were staged in
+   `ServerStorage/CodexArtReview`; D32 says moving them to `Templates/Maps` is a place edit.
+3. **Selene can't run in a cloud container** (it can't fetch the Roblox API dump through the
+   proxy). The Checks workflow runs it on every PR.
+4. **A strict type check (luau-lsp) is not part of the checks.** A trial run on 2026-12-09
+   reported about 670 messages, almost all from mixed-type tables and the old type solver;
+   a sample found no real bugs.
+5. **Snatching after a server crash** can pay an owner for at most one loan (3 minutes of one
+   cloud), as accepted in PLAN.md section 26 (Codex finding 2).
+6. A perfect catch can be forged by an exploiter within the latency window. Accepted for a
+   cozy non-competitive game; range, cooldowns and single-use challenges still apply.
+7. Track has no gamepad support yet; check touch movement against the Track reticle on a real
+   phone.
 
 ## 8. Where things are
 
 | Thing | Location |
 | --- | --- |
-| Code | `src/shared`, `src/server`, `src/client` (see README layout) |
-| Tunable numbers | `src/shared/Config/CatchConfig.luau`, `CloudTypes.luau` |
+| Code | `src/shared` (pure rules and config), `src/server/Services`, `src/client/Controllers` (see README layout) |
+| Plan, slice by slice | `PLAN.md` (sections 13 to 29 cover D12 to D34) |
+| Checks workflow | `.github/workflows/` |
+| Tunable numbers | `src/shared/Config/` (one file per system: Catch, Pen, Rarity, Tow, Snatch, Economy, ...) |
 | Tests | `tests/` (Lune) |
 | Conventions | `docs/CONVENTIONS.md` |
 | Playtest guide | `docs/PLAYTEST_PHASE1.md` |
