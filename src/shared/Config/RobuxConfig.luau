@@ -20,6 +20,10 @@ export type Pass = {
 	sunbeams: number?, -- multiplies Sunbeams earned
 	penRate: number?, -- multiplies pen earnings
 	pens: number?, -- extra pen slots
+	tag: string?, -- a tag over the owner's head and before their chat name
+	chestSunbeams: number?, -- VIP daily chest: at least this many Sunbeams...
+	chestPenMinutes: number?, -- ...or this many minutes of the player's pen income, if more
+	chestFluff: number?,
 }
 
 export type Product = {
@@ -72,6 +76,10 @@ local RobuxConfig = {
 			icon = "💎",
 			order = 5,
 			blurb = "A VIP name tag, chat colour and a daily chest of Sunbeams and fluff.",
+			tag = "💎 VIP",
+			chestSunbeams = 500,
+			chestPenMinutes = 5,
+			chestFluff = 15,
 		},
 		SupporterPack = {
 			id = 0,
@@ -79,6 +87,7 @@ local RobuxConfig = {
 			icon = "💖",
 			order = 6,
 			blurb = "Three looks and a Supporter name tag. Thank you!",
+			tag = "💖 Supporter",
 		},
 	} :: { [string]: Pass },
 

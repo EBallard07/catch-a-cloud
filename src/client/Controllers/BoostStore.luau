@@ -21,10 +21,19 @@ export type State = {
 
 local latest: State = { paidLuck = 1, serverLuckUntil = nil, owned = {}, luckOffered = false }
 local listeners: { (State) -> () } = {}
+local chestListeners: { (number, number) -> () } = {}
 
 local feed = Remotes.get("BoostFeed") :: RemoteEvent
 feed.OnClientEvent:Connect(function(state: any)
 	if type(state) ~= "table" then
+		return
+	end
+	-- the VIP daily chest is news, not state
+	if type(state.chest) == "table" then
+		local sunbeams, fluff = tonumber(state.chest.sunbeams) or 0, tonumber(state.chest.fluff) or 0
+		for _, listener in chestListeners do
+			task.spawn(listener, sunbeams, fluff)
+		end
 		return
 	end
 	local luck = state.paidLuck
@@ -45,6 +54,11 @@ end)
 function BoostStore.onChanged(listener: (State) -> ())
 	table.insert(listeners, listener)
 	task.spawn(listener, latest)
+end
+
+-- Called with (sunbeams, fluff) when the VIP daily chest is given.
+function BoostStore.onChest(listener: (number, number) -> ())
+	table.insert(chestListeners, listener)
 end
 
 function BoostStore.get(): State

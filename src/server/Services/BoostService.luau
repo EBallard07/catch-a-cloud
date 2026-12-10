@@ -15,8 +15,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boosts = require(Shared:WaitForChild("Boosts"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
+local Economy = require(Shared:WaitForChild("Economy"))
+local Pens = require(Shared:WaitForChild("Pens"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local RobuxConfig = require(Shared.Config:WaitForChild("RobuxConfig"))
+
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local BoostService = {}
 
@@ -171,8 +178,88 @@ local function loadPasses(player: Player)
 	end
 end
 
+-- The VIP daily chest: given once a UTC day when a VIP's save is loaded (no
+-- button, no prompt). The day is kept in the save's `purchases` record.
+local function giveChest(player: Player)
+	if not DataService.isLoaded(player) then
+		return
+	end
+	local today = os.time() // 86400
+	local gave: { sunbeams: number, fluff: number }? = nil
+	DataService.update(player, function(data)
+		local rate = Pens.totalRate(DataSchema.penCtx(), data)
+		local sunbeams, fluff =
+			Boosts.vipChest(cfg, BoostService.owned(player), data.purchases.vipChestDay, today, rate)
+		if not (sunbeams and fluff) then
+			return
+		end
+		local currency = Economy.addToBalance(data.currency, sunbeams, EconomyConfig.MaxBalance)
+		local fluffTotal = Economy.addToBalance(data.fluff, fluff, EconomyConfig.MaxBalance)
+		data.currency = currency or data.currency
+		data.fluff = fluffTotal or data.fluff
+		data.purchases.vipChestDay = today -- given, even if a full balance took less
+		gave = { sunbeams = if currency then sunbeams else 0, fluff = if fluffTotal then fluff else 0 }
+	end)
+	if gave then
+		local feed = Remotes.get("BoostFeed") :: RemoteEvent
+		feed:FireClient(player, { chest = gave })
+		local data = DataService.read(player)
+		local balance = if data then data.currency else 0
+		Telemetry.economy(player, "Source", "Sunbeams", gave.sunbeams, balance, "Gameplay", "VipChest")
+	end
+end
+
+-- The VIP and Supporter tag, over the head (everyone sees it) and as an
+-- attribute the chat reads for the name colour.
+local function showTag(player: Player)
+	local tag = Boosts.tagFor(cfg, BoostService.owned(player))
+	player:SetAttribute("BoostTag", tag)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild("BoostTag")
+	if old then
+		old:Destroy()
+	end
+	if not tag then
+		return
+	end
+	local board = Instance.new("BillboardGui")
+	board.Name = "BoostTag"
+	board.Adornee = head
+	board.Size = UDim2.fromOffset(140, 26)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+	board.MaxDistance = 70
+	board.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextStrokeTransparency = 0.3
+	label.Text = tag
+	label.Parent = board
+	board.Parent = head
+end
+
 function BoostService.start()
+	DataService.onLoaded(function(player)
+		giveChest(player)
+	end)
+	BoostService.onChanged(function(player)
+		if player then
+			giveChest(player)
+			showTag(player)
+		end
+	end)
 	local function add(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			character:WaitForChild("Head", 10)
+			showTag(player)
+		end)
 		owned[player] = owned[player] or {}
 		task.spawn(loadPolicy, player)
 		task.spawn(loadPasses, player)

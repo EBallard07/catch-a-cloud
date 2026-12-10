@@ -165,4 +165,33 @@ tests["Boosts: a pen boost raises the pen rate and its hold together"] = functio
 	assert(math.abs(held3 - held1 * 3) < 1e-6, "the hold didn't grow with the rate")
 end
 
+tests["Boosts: the VIP chest comes once a day, scales with pens, and never when off"] = function()
+	local cfg = onConfig()
+	local vip = cfg.Passes.VIP
+	local s, f = Boosts.vipChest(cfg, { VIP = true }, nil, 100, 0)
+	assert(s == vip.chestSunbeams and f == vip.chestFluff, "first chest")
+	assert(Boosts.vipChest(cfg, { VIP = true }, 100, 100, 0) == nil, "a second chest the same day")
+	assert(Boosts.vipChest(cfg, { VIP = true }, 99, 100, 0) ~= nil, "no chest the next day")
+	assert(Boosts.vipChest(cfg, { VIP = true }, "junk", 100, 0) ~= nil, "junk day blocked the chest")
+	local big = Boosts.vipChest(cfg, { VIP = true }, nil, 100, 50)
+	assert(big == vip.chestPenMinutes * 60 * 50, "chest didn't follow pen income: " .. tostring(big))
+	assert(Boosts.vipChest(cfg, {}, nil, 100, 0) == nil, "a chest without VIP")
+	assert(
+		Boosts.vipChest(RobuxConfig :: any, { VIP = true }, nil, 100, 0) == nil,
+		"a chest while VIP is off"
+	)
+end
+
+tests["Boosts: tags show only for owned, switched-on passes"] = function()
+	local cfg = onConfig()
+	assert(Boosts.tagFor(cfg, {}) == nil, "a tag with nothing owned")
+	assert(Boosts.tagFor(cfg, { VIP = true }) == cfg.Passes.VIP.tag, "VIP tag")
+	local both = Boosts.tagFor(cfg, { VIP = true, SupporterPack = true })
+	assert(
+		both and string.find(both, "VIP", 1, true) and string.find(both, "Supporter", 1, true),
+		"both tags"
+	)
+	assert(Boosts.tagFor(RobuxConfig :: any, { VIP = true }) == nil, "a tag while VIP is off")
+end
+
 return tests
