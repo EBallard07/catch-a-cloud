@@ -11,9 +11,15 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local BoostStore = {}
 
-export type State = { paidLuck: number, serverLuckUntil: number?, serverLuckBy: string? }
+export type State = {
+	paidLuck: number,
+	serverLuckUntil: number?,
+	serverLuckBy: string?,
+	owned: { [string]: boolean },
+	luckOffered: boolean,
+}
 
-local latest: State = { paidLuck = 1, serverLuckUntil = nil }
+local latest: State = { paidLuck = 1, serverLuckUntil = nil, owned = {}, luckOffered = false }
 local listeners: { (State) -> () } = {}
 
 local feed = Remotes.get("BoostFeed") :: RemoteEvent
@@ -28,6 +34,8 @@ feed.OnClientEvent:Connect(function(state: any)
 		serverLuckBy = if type(state.serverLuckBy) == "string"
 			then string.sub(state.serverLuckBy, 1, 40)
 			else nil,
+		owned = if type(state.owned) == "table" then state.owned else {},
+		luckOffered = state.luckOffered == true,
 	}
 	for _, listener in listeners do
 		task.spawn(listener, latest)

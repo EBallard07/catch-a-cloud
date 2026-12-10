@@ -20,6 +20,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
 
 local Controllers = script.Parent
+local BoostShop = require(Controllers:WaitForChild("BoostShop"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 
 local ShopUI = {}
@@ -27,7 +28,9 @@ local ShopUI = {}
 local C = UiKit.Colors
 local cfg = CollectableConfig :: any
 local player = Players.LocalPlayer
-local STALL_KIND = { Coils = "Coil", Movement = "Movement", Pets = "Pet", Cosmetics = "Cosmetic" }
+local STALL_KIND =
+	{ Coils = "Coil", Movement = "Movement", Pets = "Pet", Cosmetics = "Cosmetic", Boosts = "Boost" }
+local BOOST = "Boost" -- D7: the Robux passes and Server Luck (BoostShop)
 local REASONS = {
 	sunbeams = "Not enough Sunbeams yet. Catch more clouds!",
 	fluff = "Not enough fluff yet. Catch more clouds!",
@@ -158,7 +161,7 @@ local function wear(item: any)
 	end
 end
 
-local function buildPage(kind: string, parent: Instance)
+local function buildPage(kind: string, parent: Instance): ScrollingFrame
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = kind .. "Page"
 	scroll.LayoutOrder = 3
@@ -254,6 +257,7 @@ local function buildPage(kind: string, parent: Instance)
 		end)
 		table.insert(rows, { item = item, owned = owned, buy = buyButton, wear = wearButton })
 	end
+	return scroll
 end
 
 local function build()
@@ -302,8 +306,9 @@ local function build()
 	tabRow.Size = UDim2.new(1, 0, 0, 44)
 	tabRow.Parent = panel
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromScale(0.235, 1)
-	grid.CellPadding = UDim2.fromScale(0.02, 0)
+	-- four item tabs plus Boosts (D7)
+	grid.CellSize = UDim2.fromScale(0.19, 1)
+	grid.CellPadding = UDim2.fromScale(0.0125, 0)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = tabRow
 	for i, kind in cfg.Kinds do
@@ -321,6 +326,19 @@ local function build()
 		tabs[kind] = t
 		buildPage(kind, panel)
 	end
+	local boostTab = Instance.new("TextButton")
+	boostTab.Name = BOOST
+	boostTab.LayoutOrder = #cfg.Kinds + 1
+	boostTab.TextScaled = true
+	boostTab.Text = "Boosts"
+	boostTab.Parent = tabRow
+	UiKit.skinButton(boostTab, C.Sun)
+	boostTab.Activated:Connect(function()
+		current = BOOST
+		draw()
+	end)
+	tabs[BOOST] = boostTab
+	BoostShop.build(buildPage(BOOST, panel), panel)
 
 	local close = Instance.new("TextButton")
 	close.LayoutOrder = 9
@@ -341,7 +359,7 @@ local function build()
 	end)
 end
 
--- Opens the shop on the tab for `kind` (Coil, Movement, Pet or Cosmetic).
+-- Opens the shop on the tab for `kind` (Coil, Movement, Pet, Cosmetic or Boost).
 function ShopUI.open(kind: string?)
 	for _, other in gui:GetChildren() do
 		if other ~= panel and other:IsA("Frame") and other.Name:match("Panel$") then
