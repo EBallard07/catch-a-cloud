@@ -26,6 +26,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local HomePortals = require(script.Parent.Parent:WaitForChild("HomePortals"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
 local WorldMaps = require(script.Parent.Parent:WaitForChild("WorldMaps"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -66,6 +67,7 @@ local owners: { [Player]: Home } = {}
 local homesFolder: Instance? = nil -- Workspace/World/Homes, where shown homes live
 local hiddenHomes: Folder? = nil -- ServerStorage/HiddenHomes, unowned homes (D36)
 local visibilityListeners: { (Home, boolean) -> () } = {}
+local ringGates: { [Home]: { HomePortals.Gate } } = {} -- D36: each home's portal ring
 local assignedListeners: { (Player, Home) -> () } = {}
 local fellListeners: { (Player) -> () } = {}
 local fallPlane: BasePart? = nil
@@ -179,6 +181,30 @@ local function readSpots(model: Model, center: Vector3, radius: number): { World
 	return spots
 end
 
+-- D36: a portal ring round every home, and a "My Island" portal on the plaza,
+-- copied from the plaza's own portal art.
+local function buildPortalRings(world: Instance)
+	local portals = world:FindFirstChild("Portals")
+	local function template(id: string): Model?
+		local m = portals and portals:FindFirstChild(id)
+		return if m and m:IsA("Model") then m else nil
+	end
+	for _, home in homes do
+		ringGates[home] = HomePortals.build(home.model, home.center, home.front, home.radius, template)
+	end
+	local base = template("CandySky")
+	if base and portals and not gates.MyIsland then
+		local c = WorldService.IslandCenter
+		local at = c + Vector3.new(cfg.PlazaHomeGate.x, 0, cfg.PlazaHomeGate.z)
+		local model, gate = HomePortals.copyPortal(base, at, c, "MyIsland")
+		if model and gate then
+			model.Name = "MyIsland"
+			model.Parent = portals
+			gates.MyIsland = gate
+		end
+	end
+end
+
 -- The Sky Worlds placed in World/Worlds and their portals (D25). A world
 -- whose model is missing or broken is skipped; its portal stays shut.
 local function readSkyWorlds(world: Instance)
@@ -251,6 +277,17 @@ function WorldService.init()
 	table.sort(found, function(a, b)
 		return a.index < b.index
 	end)
+	-- D36: each home stands alone on the far home ring, in the direction it was placed
+	if cfg.HomeRing > 0 then
+		local c = WorldService.IslandCenter
+		for _, entry in found do
+			if entry.model.PrimaryPart then
+				local pivot = entry.model:GetPivot()
+				local x, z = Worlds.homeSite(pivot.X - c.X, pivot.Z - c.Z, cfg.HomeRing)
+				entry.model:PivotTo(pivot.Rotation + Vector3.new(c.X + x, pivot.Y, c.Z + z))
+			end
+		end
+	end
 	for _, entry in found do
 		local home = readHome(entry.index, entry.model)
 		if home then
@@ -274,6 +311,7 @@ function WorldService.init()
 		print("[WorldService] island maps: " .. table.concat(mapped, ", "))
 	end
 	readSkyWorlds(world_)
+	buildPortalRings(world_)
 
 	-- falling no longer kills (D21): the plane, and a height check in start()
 	-- for falls fast enough to skip Touched, send the player home
@@ -395,6 +433,13 @@ local function homeCFrame(player: Player): CFrame
 	return CFrame.lookAt(at, at + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis))
 end
 
+-- D36: where a trip to the plaza (or a fall off it) lands: its spawn, facing the middle.
+local function plazaCFrame(): CFrame
+	local at = WorldService.SpawnPosition + Vector3.new(0, 3, 0)
+	local flat = (WorldService.IslandCenter - at) * Vector3.new(1, 0, 1)
+	return CFrame.lookAt(at, at + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis))
+end
+
 -- Moves the character home and tells its client, which owns the character's
 -- physics, to do the same (and to turn the camera; with `fell`, to fade too).
 local function sendHome(player: Player, character: Model, fell: boolean)
@@ -426,16 +471,96 @@ function WorldService.returnHome(player: Player)
 	for _, listener in fellListeners do
 		task.spawn(listener, player)
 	end
+	-- D36: a fall off the plaza lands back on the plaza, not on the far home
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and WorldService.worldOf(player) == HUB then
+		local flat = (root.Position - WorldService.IslandCenter) * Vector3.new(1, 0, 1)
+		if flat.Magnitude <= cfg.PlazaFallReach then
+			local target = plazaCFrame()
+			root.AssemblyLinearVelocity = Vector3.zero
+			character:PivotTo(target)
+			local event = Remotes.get("SentHome") :: RemoteEvent
+			event:FireClient(player, target, true)
+			return
+		end
+	end
 	sendHome(player, character, true)
 end
 
 type TripResult = { ok: boolean, reason: string?, world: string?, price: number? }
+
+-- D36: a gate of `portal` on the ring of a home that is in the world, within
+-- reach of `position`, or nil.
+local function ringGateNear(position: Vector3, portal: string): BasePart?
+	for home, list in ringGates do
+		if home.model.Parent == homesFolder then
+			for _, g in list do
+				if
+					g.portal == portal
+					and (position - g.gate.Position).Magnitude <= WorldConfig.PortalRange
+				then
+					return g.gate
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- D36: the two portals that are not Sky Worlds. "Plaza" stands on every home's
+-- ring; "MyIsland" on the plaza and on every ring (a visitor's way home).
+local function specialTrip(player: Player, portal: string): TripResult
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return { ok = false, reason = "no_portal" }
+	end
+	if WorldService.worldOf(player) ~= HUB then
+		return { ok = false, reason = "wrong_side" }
+	end
+	local near = ringGateNear(root.Position, portal)
+	if not near and portal == "MyIsland" then
+		local gate = gates.MyIsland
+		if gate and (root.Position - gate.Position).Magnitude <= WorldConfig.PortalRange then
+			near = gate
+		end
+	end
+	if not near then
+		return { ok = false, reason = "too_far" }
+	end
+	local ok, reason
+	if portal == "Plaza" then
+		ok, reason = WorldService.toPlaza(player, false)
+	else
+		local home = owners[player]
+		if not home then
+			return { ok = false, reason = "no_portal" }
+		end
+		if
+			Worlds.standsOnHome(root.Position.X, root.Position.Z, {
+				x = home.center.X,
+				z = home.center.Z,
+				r = home.radius,
+			}, cfg.HomeReach, { x = 0, z = 0, r = 0 })
+		then
+			return { ok = false, reason = "home_already" }
+		end
+		ok, reason = WorldService.visit(player, home)
+	end
+	if ok then
+		Telemetry.event(player, "WorldTrip_" .. portal)
+	end
+	return { ok = ok, reason = reason, world = portal }
+end
 
 -- A portal trip (D25). The player must be in the world where the portal
 -- stands, close to its Gate, and the destination must be open.
 local function onUsePortal(player: Player, portal: any): TripResult
 	if type(portal) ~= "string" or #portal > 32 then
 		return { ok = false, reason = "bad_portal" }
+	end
+	if portal == "Plaza" or portal == "MyIsland" then
+		return specialTrip(player, portal)
 	end
 	local here = WorldService.worldOf(player)
 	local destination, why = Worlds.portalTarget(cfg, portal, here)
@@ -445,7 +570,15 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	local gate = gates[if portal == "Home" then "Home:" .. here else portal]
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not (gate and character and root and root:IsA("BasePart")) then
+	if not (character and root and root:IsA("BasePart")) then
+		return { ok = false, reason = "no_portal" }
+	end
+	-- D36: a Sky World portal on a home's ring counts like the plaza's own
+	local ring = if portal ~= "Home" then ringGateNear(root.Position, portal) else nil
+	if ring then
+		gate = ring
+	end
+	if not gate then
 		return { ok = false, reason = "no_portal" }
 	end
 	if (root.Position - gate.Position).Magnitude > WorldConfig.PortalRange then
@@ -566,9 +699,7 @@ function WorldService.toPlaza(player: Player, force: boolean?): (boolean, string
 	lastTrip[player] = t
 	travelling[player] = t + 3
 	setWorld(player, HUB)
-	local at = WorldService.SpawnPosition + Vector3.new(0, 3, 0)
-	local flat = (WorldService.IslandCenter - at) * Vector3.new(1, 0, 1)
-	local target = CFrame.lookAt(at, at + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis))
+	local target = plazaCFrame()
 	pcall(function()
 		player:RequestStreamAroundAsync(target.Position, 5)
 	end)

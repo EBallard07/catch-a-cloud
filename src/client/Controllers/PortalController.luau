@@ -34,6 +34,7 @@ local REASON_TEXT = {
 	not_ready = "Loading your save, one moment...",
 	short = "Not enough Sunbeams yet. Keep catching!",
 	no_portal = "This portal is resting. Try again soon.",
+	home_already = "You're already home!",
 }
 
 local cfg = WorldConfig :: any
@@ -89,6 +90,12 @@ local function drawLabel(gate: BasePart)
 	end
 	if portal == "Home" then
 		text.Text = "Home to " .. cfg.Worlds[cfg.Hub].displayName
+		return
+	elseif portal == "Plaza" then -- D36: the portal ring round each home
+		text.Text = cfg.PlazaName
+		return
+	elseif portal == "MyIsland" then
+		text.Text = "My Island"
 		return
 	end
 	local def = cfg.Worlds[portal]
@@ -193,7 +200,9 @@ local function travel(portal: string, gate: BasePart?)
 	if result.ok then
 		hideCard()
 		local def = cfg.Worlds[result.world]
-		if def then
+		if result.world == "Plaza" then
+			HudController.showFeedback("Welcome to the " .. cfg.PlazaName .. "!", GOOD, 2.5)
+		elseif def then
 			HudController.showFeedback("Welcome to " .. def.displayName .. "!", GOOD, 2.5)
 		end
 	elseif result.reason == "locked" and type(result.world) == "string" then

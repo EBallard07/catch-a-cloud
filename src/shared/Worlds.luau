@@ -167,6 +167,47 @@ function Worlds.cloudTypesIn(
 	return list
 end
 
+-- D36: a home's place on the home ring (x, z), keeping the direction it was
+-- placed in, pushed out to `ring` studs from the plaza centre.
+function Worlds.homeSite(x: number, z: number, ring: number): (number, number)
+	local d = math.sqrt(x * x + z * z)
+	if ring <= 0 or d < 1e-6 then
+		return x, z
+	end
+	return x / d * ring, z / d * ring
+end
+
+-- D36: where a portal island stands around a home, as (forward, right) studs
+-- from the home centre; `angle` is degrees from the home's front.
+function Worlds.portalOffset(angle: number, ring: number): (number, number)
+	local a = math.rad(angle)
+	return math.cos(a) * ring, math.sin(a) * ring
+end
+
+-- D36: the narrowest empty gaps, in studs, between two neighbouring homes,
+-- between a home and the plaza, and between a home and any Sky World slot,
+-- for homes at `count` even angles (the first at 0) on a ring of `homeRing`.
+function Worlds.homeGaps(
+	layout: Layout,
+	homeRing: number,
+	homeReach: number,
+	count: number
+): (number, number, number)
+	local step = 2 * math.pi / count
+	local between = 2 * homeRing * math.sin(step / 2) - 2 * homeReach
+	local fromPlaza = homeRing - homeReach - layout.HubReach
+	local fromWorld = math.huge
+	for i = 0, count - 1 do
+		local hx, hz = math.cos(i * step) * homeRing, math.sin(i * step) * homeRing
+		for slot = 1, layout.Slots do
+			local wx, wz = Worlds.slotCenter(layout, slot)
+			local d = math.sqrt((wx - hx) ^ 2 + (wz - hz) ^ 2) - layout.Reach - homeReach
+			fromWorld = math.min(fromWorld, d)
+		end
+	end
+	return between, fromPlaza, fromWorld
+end
+
 -- D36: whether a flat point (x, z) counts as standing on a home island that is
 -- going away: within its top radius plus `margin` (grown land), but not on the
 -- plaza itself, since grown land fans away from the plaza.

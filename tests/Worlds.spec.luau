@@ -146,4 +146,47 @@ tests["Worlds: D36 hiding settings are sane"] = function()
 	assert(cfg.HomeEvacuateMargin >= 40, "covers level 10 land")
 end
 
+tests["Worlds: D36 homes stand out of sight of each other, the plaza and every world"] = function()
+	local between, fromPlaza, fromWorld = Worlds.homeGaps(cfg, cfg.HomeRing, cfg.HomeReach, 8)
+	local r = cfg.StreamingRadius
+	assert(between > r, "home to home " .. between)
+	assert(fromPlaza > r, "home to plaza " .. fromPlaza)
+	assert(fromWorld > r, "home to a world " .. fromWorld)
+end
+
+tests["Worlds: D36 a home keeps its direction on the ring"] = function()
+	local x, z = Worlds.homeSite(84, 0, 1050)
+	assert(math.abs(x - 1050) < 1e-6 and math.abs(z) < 1e-6, "pushed out along +X")
+	x, z = Worlds.homeSite(-59.4, 59.4, 1050)
+	assert(math.abs(math.sqrt(x * x + z * z) - 1050) < 1e-6 and x < 0 and z > 0, "diagonal kept")
+	x, z = Worlds.homeSite(84, 0, 0)
+	assert(x == 84 and z == 0, "ring 0 keeps the placed spot")
+end
+
+tests["Worlds: D36 portal islands clear the home, each other and the back"] = function()
+	local hp = cfg.HomePortals
+	local seen = {}
+	for i, slot in hp.slots do
+		assert(math.abs(slot.angle) < 130, slot.portal .. " leaves the back free for grown land")
+		local f, rgt = Worlds.portalOffset(slot.angle, hp.ring)
+		assert(math.abs(math.sqrt(f * f + rgt * rgt) - hp.ring) < 1e-6, "on the ring")
+		for j, other in hp.slots do
+			if j > i then
+				local f2, r2 = Worlds.portalOffset(other.angle, hp.ring)
+				local d = math.sqrt((f - f2) ^ 2 + (rgt - r2) ^ 2)
+				assert(d > 2 * hp.islandRadius + 4, slot.portal .. " and " .. other.portal .. " overlap")
+			end
+		end
+		assert(not seen[slot.portal], "one gate each")
+		seen[slot.portal] = true
+		assert(slot.portal == "Plaza" or slot.portal == "MyIsland" or cfg.Worlds[slot.portal], slot.portal)
+	end
+	for _, id in cfg.Order do
+		if id ~= cfg.Hub then
+			assert(seen[id], "a portal to " .. id)
+		end
+	end
+	assert(hp.ring + hp.islandRadius <= cfg.HomeReach, "ring inside the home reach")
+end
+
 return tests
