@@ -1669,16 +1669,18 @@ Brief: https://claude.ai/artifact/JoK3kL7M8rM4xkRSZtSBb9. No save changes in any
   `HomeFadeTime`. `WorldService.onHomeVisibility` lets CloudService hide each home's starter cloud.
 - Client `HomeFadeController`: fade in with a sparkle, fade out, undo if the owner returns.
 
-### Slice 2: travel
-- Built: Plaza button beside Go home in the Visit panel (`VisitPlaza`, `WorldService.toPlaza`).
-- Waits for slice 3: the homes stand in an 84-stud ring touching the plaza, so a portal pair adds
-  nothing yet. When the bigger plaza pushes the ring outward, each home gets a "To the Plaza" gate
-  and the plaza a "My Island" gate (server-built stand-ins, tagged `Portal`).
+### Slice 2: travel (built, layout revised by Master 2026-12-10: portal ring round my island)
+- Plaza button beside Go home in the Visit panel (`VisitPlaza`, `WorldService.toPlaza`).
+- Each home is moved at runtime to `Worlds.homeSite` on `WorldConfig.HomeRing` (1050), out of sight.
+- `HomePortals.build` rings each home with portal isles and bridges (`WorldConfig.HomePortals`):
+  Plaza in front, the five Sky Worlds around, the back kept free. The plaza has a "My Island" gate.
+- A fall near the plaza (`PlazaFallReach`) lands on the plaza, otherwise at home.
+- Still to do: two-player test (visitor sent to the plaza, visiting another ring).
 
 ### Slice 3: the bigger plaza (next)
 - Stand-in layout in Studio first for Master to look at: about twice today's 140-stud plaza, zones
-  for trading, the storm arena, shops, portals, and the new activities. The home ring moves out to
-  fit (a place edit: needs Master's yes to save).
+  for trading, the storm arena, shops, portals, and the new activities. The plaza is now its own
+  place, so it can grow freely.
 - Then from config, like D30: bounce and glide course, dance and emote stage, "Island of the hour"
   showcase with a Visit button, Gift Post. Codex gets a brief for the final art.
 
