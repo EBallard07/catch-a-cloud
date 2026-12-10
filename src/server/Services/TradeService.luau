@@ -26,6 +26,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Transfer = require(Shared:WaitForChild("Transfer"))
 local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
+local SocialConfig = require(Shared.Config:WaitForChild("SocialConfig"))
 
 local TransferLog = require(script.Parent.Parent:WaitForChild("TransferLog"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -41,7 +42,7 @@ local REQUEST_SECONDS = 30
 local IDLE_SECONDS = 90
 local LOCK_SECONDS = 3
 local SAVE_WAIT = 20
-local NEAR_FALLBACK = 30 -- studs, used only until Codex's plaza has a TradeCircle
+local NEAR_FALLBACK = 30 -- studs, used only if no TradeCircle exists (no hub to build one on)
 
 type Result = { ok: boolean, reason: string?, message: string? }
 type Gift = { id: string, from: Player, to: Player, offer: any, at: number }
@@ -294,6 +295,53 @@ local function onGiftAnswer(player: Player, id: any, accept: any): Result
 end
 
 -- Trades ---------------------------------------------------------------------
+
+-- A stand-in Trade Circle on the shared island when the place has none, so trades
+-- happen in one marked spot (D28d). Codex's plaza replaces it: any part already
+-- tagged TradeCircle wins and nothing is built.
+local function makeCircle()
+	if #CollectionService:GetTagged("TradeCircle") > 0 then
+		return
+	end
+	local world = workspace:FindFirstChild("World")
+	local shared = world and world:FindFirstChild("Shared")
+	if not shared then
+		return -- no hub: the 30-stud fallback in together() still works
+	end
+	local radius = SocialConfig.TradeCircleRadius
+	local at = SocialConfig.TradeCircleAt
+	local ground = Vector3.new(at[1], at[2], at[3])
+	local pad = Instance.new("Part")
+	pad.Name = "TradeCircle"
+	pad.Shape = Enum.PartType.Cylinder
+	pad.Size = Vector3.new(0.4, radius * 2, radius * 2) -- X is the cylinder's height
+	pad.CFrame = CFrame.new(ground + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	pad.Color = Color3.fromRGB(255, 214, 120)
+	pad.Material = Enum.Material.SmoothPlastic
+	pad.Transparency = 0.15
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CanTouch = false
+	pad.CanQuery = false
+	pad.CastShadow = false
+	local label = Instance.new("BillboardGui")
+	label.Size = UDim2.fromOffset(200, 50)
+	label.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	label.MaxDistance = 80
+	label.LightInfluence = 0
+	label.Parent = pad
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(255, 255, 255)
+	text.TextStrokeTransparency = 0.4
+	text.Text = "Trade Circle"
+	text.Parent = label
+	CollectionService:AddTag(pad, "TradeCircle")
+	pad.Parent = shared
+end
 
 local function inCircle(player: Player): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -584,6 +632,7 @@ local function onAction(player: Player, name: any, arg: any): Result
 end
 
 function TradeService.start()
+	makeCircle()
 	event = Remotes.get("TradeEvent") :: RemoteEvent
 	local giftSend = Remotes.get("GiftSend") :: RemoteFunction
 	giftSend.OnServerInvoke = onGiftSend
