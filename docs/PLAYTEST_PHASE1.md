@@ -1,5 +1,8 @@
 # Phase 1 playtest guide: catching
 
+> Out of date since D27 (Track for everyone) and D31 (pens, towing, soft stealing). Use
+> `docs/PLAYTEST.md` for current sessions. Kept for the history of the D15 Ring and Track test.
+
 Goal of this phase: find out whether catching feels good on a phone, and which catch style
 (Ring or Track) to keep (decision D15).
 
