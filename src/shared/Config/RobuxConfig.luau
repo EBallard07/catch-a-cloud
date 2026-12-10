@@ -103,6 +103,17 @@ local RobuxConfig = {
 		},
 	} :: { [string]: Product },
 
+	-- Private servers (0 to 100 Robux a month): Roblox sells these on the
+	-- game's page (Servers tab), never in game, and the price is set on the
+	-- Creator Dashboard. `on` adds a plain info row to the Boosts tab once
+	-- Emile turns private servers on there; nothing else in the game changes.
+	PrivateServer = {
+		on = false,
+		displayName = "Private Server",
+		icon = "🏝️",
+		blurb = "Play with just your friends: on the game's page, under Servers.",
+	},
+
 	-- Caps: whatever a pass or product says, the game never goes past these.
 	MaxPaidLuck = 2, -- all paid luck together, on top of the net's own luck
 	MaxSunbeams = 2,

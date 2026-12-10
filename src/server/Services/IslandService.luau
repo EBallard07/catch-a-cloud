@@ -22,6 +22,7 @@ local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
+local IslandPaint = require(script.Parent.Parent:WaitForChild("IslandPaint"))
 
 local IslandService = {}
 
@@ -90,6 +91,15 @@ function IslandService.buildClouds(player: Player, force: boolean?)
 end
 
 -- Rebuilds the grown land on the player's home island from their save.
+-- D7 island theme: the owner's home island in their theme's colours (or its own)
+function IslandService.paint(player: Player)
+	local home = WorldService.getHome(player)
+	if home then
+		local theme = player:GetAttribute("IslandTheme")
+		IslandPaint.apply(home.model, if type(theme) == "string" then theme else nil)
+	end
+end
+
 function IslandService.build(player: Player)
 	local home = WorldService.getHome(player)
 	local data = DataService.read(player)
@@ -97,6 +107,7 @@ function IslandService.build(player: Player)
 		return
 	end
 	IslandBuilder.build(home.model, home.center, home.front, data.island.level, home.index)
+	IslandService.paint(player)
 	IslandService.buildDecor(player)
 	IslandService.buildClouds(player, true)
 	IslandService.refreshSign(player)
@@ -294,7 +305,15 @@ function IslandService.start()
 	WorldService.onHomeAssigned(function(player)
 		IslandService.build(player)
 	end)
+	-- the theme is set by ShopService (on load and on Use); repaint when it changes
+	local function watchTheme(player: Player)
+		player:GetAttributeChangedSignal("IslandTheme"):Connect(function()
+			IslandService.paint(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watchTheme)
 	for _, player in Players:GetPlayers() do
+		watchTheme(player)
 		IslandService.build(player)
 	end
 	makeBoard()

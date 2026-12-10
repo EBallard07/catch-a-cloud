@@ -39,7 +39,10 @@ end
 
 tests["Pens: open pens follow the island level"] = function()
 	assert(Pens.count(PenConfig, 1) == 2, "two pens at level 1")
-	assert(Pens.count(PenConfig, 99) == PenConfig.MaxPens, "never past the max")
+	local top = PenConfig.PensByLevel[#PenConfig.PensByLevel]
+	assert(Pens.count(PenConfig, 99) == top, "the top level opens every hand-placed plot")
+	assert(top < PenConfig.MaxPens, "a spot is left for the Extra Pen pass")
+	assert(Pens.count(PenConfig, 99, 5) == PenConfig.MaxPens, "never past the max")
 	assert(Pens.count(PenConfig, nil) == 2, "a bad level reads as level 1")
 	for i = 2, #PenConfig.PensByLevel do
 		assert(PenConfig.PensByLevel[i] >= PenConfig.PensByLevel[i - 1], "pens never go down a level")
@@ -203,6 +206,63 @@ tests["Pens: decor costs a few minutes of income where players buy it"] = functi
 	assert(low / start <= 60, "the first decor is within a minute at the start")
 	local minutes = high / mid / 60
 	assert(minutes >= 3 and minutes <= 15, string.format("the top decor takes %.1f min mid-game", minutes))
+end
+
+tests["Pens: the Extra Pen pass opens one more pen (D7)"] = function()
+	local Boosts = require("../src/shared/Boosts")
+	local RobuxConfig = require("../src/shared/Config/RobuxConfig")
+	assert(Pens.count(PenConfig, 1, 1) == PenConfig.PensByLevel[1] + 1, "one more at level 1")
+	assert(Pens.count(PenConfig, 1, -3) == PenConfig.PensByLevel[1], "a bad extra adds nothing")
+	assert(
+		PenConfig.PensByLevel[#PenConfig.PensByLevel] + (RobuxConfig :: any).MaxExtraPens == PenConfig.MaxPens,
+		"MaxPens is the top level plus the pass"
+	)
+	assert(
+		#PenConfig.ExtraPlotSpots == PenConfig.MaxPens - DataSchema.PLOT_COUNT,
+		"a spot for each extra pen"
+	)
+	for _, at in PenConfig.ExtraPlotSpots do
+		-- the pen's rim is 5.9 studs square: every corner stays on the 36-stud top,
+		-- and it stays clear of the hand-placed plots (x -7, 0, 7; z 3 and 10)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local x, z = at[1] + sx * 2.95, at[3] + sz * 2.95
+				assert(math.sqrt(x * x + z * z) <= 18, "the extra pen stays on the island top")
+			end
+		end
+		for _, px in { -7, 0, 7 } do
+			assert(math.abs(at[1] - px) >= 5.9, "the extra pen clears the plots")
+		end
+	end
+	assert(Boosts.extraPens(RobuxConfig :: any, { ExtraPen = true }) == 0, "off (id 0) gives nothing")
+	local on: any = table.clone(RobuxConfig :: any)
+	on.Passes = table.clone(on.Passes)
+	on.Passes.ExtraPen = table.clone(on.Passes.ExtraPen)
+	on.Passes.ExtraPen.id = 1
+	assert(Boosts.extraPens(on, { ExtraPen = true }) == 1, "once on, the pass gives one pen")
+
+	local d = save(1)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	local open = PenConfig.PensByLevel[1]
+	local extraKey = tostring(open + 1)
+	local withPass = table.clone(ctx)
+	withPass.extra = 1
+	assert(Pens.open(withPass, d) == open + 1 and Pens.open(ctx, d) == open, "open counts the pass")
+	local ok = Pens.place(ctx, d, extraKey, a, T0)
+	assert(not ok, "without the pass the extra pen is locked")
+	ok = Pens.place(withPass, d, extraKey, a, T0)
+	assert(ok, "with the pass the extra pen takes a cloud")
+	-- loading keeps it (ownership is checked after load)
+	local kept = Pens.clean(d.pens, ctx, d, T0 + 10, 1)
+	assert(kept[extraKey], "a pass pen survives loading")
+	assert(next(Pens.clean(d.pens, ctx, d, T0 + 10)) == nil, "without passPens it is dropped")
+	-- the pass gone: it can't be collected but can be emptied, paying nothing
+	d.pens = kept
+	local paid = Pens.collect(ctx, d, extraKey, T0 + 100)
+	assert(paid == 0, "a locked pass pen pays nothing")
+	local cleared, _, got = Pens.clear(ctx, d, extraKey, T0 + 100)
+	assert(cleared and got == 0 and d.pens[extraKey] == nil, "it can still be emptied")
+	assert(not (Pens.clear(ctx, d, "99", T0)), "slots past the max are refused")
 end
 
 return tests

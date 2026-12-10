@@ -374,7 +374,10 @@ local function refreshBoards()
 				b.label.TextColor3 = C.White
 			else
 				local at = pad:GetAttribute("OpensAt")
-				b.label.Text = UiKit.Icons.Lock .. " Island level " .. tostring(at or "?")
+				local with = pad:GetAttribute("OpensWith")
+				b.label.Text = if at == nil and type(with) == "string"
+					then UiKit.Icons.Lock .. " " .. with
+					else UiKit.Icons.Lock .. " Island level " .. tostring(at or "?")
 				b.label.TextColor3 = C.Cream
 			end
 		end

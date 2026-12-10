@@ -66,6 +66,8 @@ local function effectText(item: any): string
 		return string.format("Walk faster (%d)", e.walkSpeed)
 	elseif e and e.glideFall then
 		return "Tap jump in the air to glide"
+	elseif item.theme then
+		return "Your home island in new colours"
 	end
 	return "Looks only"
 end
@@ -118,7 +120,13 @@ local function draw()
 		if row.wear then
 			local have = (owned[item.id] or 0) > 0
 			row.wear.Visible = have
-			row.wear.Text = if equipped[item.slot] == item.id then "Take off" else "Wear"
+			local on = equipped[item.slot] == item.id
+			if item.slot == "theme" then
+				-- an island theme repaints your home island, it isn't worn
+				row.wear.Text = if on then "Plain island" else "Use"
+			else
+				row.wear.Text = if on then "Take off" else "Wear"
+			end
 			row.buy.Visible = not have
 				or (item.robuxProduct == nil and not item.stormOnly and not item.supporterOnly)
 		end

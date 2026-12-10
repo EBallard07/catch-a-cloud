@@ -200,6 +200,40 @@ function BoostShop.build(scroll: ScrollingFrame, panel: Frame)
 		table.insert(rows, { entry = entry, note = note, buy = buy })
 	end
 
+	-- private servers (D7): Roblox sells them on the game's page, not in game,
+	-- so this row only says where; no button, no prompt
+	local ps = cfg.PrivateServer
+	if ps and ps.on then
+		local row = Instance.new("Frame")
+		row.Name = "PrivateServer"
+		row.LayoutOrder = 200
+		row.Size = UDim2.new(1, -12, 0, 60)
+		row.BackgroundColor3 = C.White
+		row.BackgroundTransparency = 0.2
+		row.Parent = scroll
+		UiKit.corner(row, UDim.new(0, 14))
+		local icon = UiKit.iconBubble(row, ps.icon, C.Sun, 48)
+		icon.Position = UDim2.fromOffset(6, 6)
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Position = UDim2.fromOffset(62, 6)
+		name.Size = UDim2.new(1, -70, 0, 26)
+		name.TextScaled = true
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.Text = ps.displayName
+		name.Parent = row
+		UiKit.styleText(name, C.Ink)
+		local note = Instance.new("TextLabel")
+		note.BackgroundTransparency = 1
+		note.Position = UDim2.fromOffset(62, 34)
+		note.Size = UDim2.new(1, -70, 0, 18)
+		note.TextScaled = true
+		note.TextXAlignment = Enum.TextXAlignment.Left
+		note.Text = ps.blurb
+		note.Parent = row
+		UiKit.styleText(note, Color3.fromRGB(120, 110, 150))
+	end
+
 	-- the odds sheet: shown before any luck purchase, closed by the player
 	confirm = Instance.new("Frame")
 	confirm.Name = "LuckOdds"

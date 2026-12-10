@@ -141,6 +141,11 @@ end
 -- Puts the save's worn items on the character: speed, jump, glide and looks.
 function ShopService.apply(player: Player)
 	local data = DataService.read(player)
+	if data then
+		-- D7 island theme: IslandService repaints the home island from this
+		local themeItem = cfg.Items[data.shop.equipped.theme or ""]
+		player:SetAttribute("IslandTheme", themeItem and themeItem.theme)
+	end
 	local character = player.Character
 	if not (data and character) then
 		return
