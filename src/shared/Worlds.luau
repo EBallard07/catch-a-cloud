@@ -167,4 +167,23 @@ function Worlds.cloudTypesIn(
 	return list
 end
 
+-- D36: whether a flat point (x, z) counts as standing on a home island that is
+-- going away: within its top radius plus `margin` (grown land), but not on the
+-- plaza itself, since grown land fans away from the plaza.
+function Worlds.standsOnHome(
+	x: number,
+	z: number,
+	home: { x: number, z: number, r: number },
+	margin: number,
+	plaza: { x: number, z: number, r: number }
+): boolean
+	local hx, hz = x - home.x, z - home.z
+	local px, pz = x - plaza.x, z - plaza.z
+	if px * px + pz * pz <= plaza.r * plaza.r then
+		return false
+	end
+	local reach = home.r + margin
+	return hx * hx + hz * hz <= reach * reach
+end
+
 return Worlds

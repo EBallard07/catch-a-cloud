@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -35,10 +36,13 @@ export type CloudRecord = {
 	expiresAt: number, -- server time it drifts somewhere new (D27); math.huge for starters
 	moving: boolean, -- a move is already scheduled (after a catch or its lifetime)
 	isStorm: boolean?, -- a Storm King cloud (D28e): poofs for good, never moves elsewhere
+	hidden: boolean?, -- a hidden home's starter cloud (D36): out of the world, can't be caught
 }
 
 local clouds: { [string]: CloudRecord } = {}
 local folder: Folder
+local hiddenFolder: Folder -- D36: starter clouds of hidden home islands
+local homeStarters: { [number]: CloudRecord } = {} -- by home index
 local nextId = 0 -- ids are never reused, so a moved cloud is a new record (D27)
 local rng = Random.new()
 local roam = CatchConfig.Roaming
@@ -206,7 +210,11 @@ function CloudService.clearStorm()
 end
 
 function CloudService.getCloud(id: string): CloudRecord?
-	return clouds[id]
+	local record = clouds[id]
+	if record and record.hidden then
+		return nil -- its island isn't in the world (D36)
+	end
+	return record
 end
 
 -- Golden or Rainbow (D23), or nil. The model's attributes are the truth, so
@@ -285,6 +293,15 @@ function CloudService.init()
 	folder = Instance.new("Folder")
 	folder.Name = "Clouds"
 	folder.Parent = Workspace
+	hiddenFolder = Instance.new("Folder")
+	hiddenFolder.Name = "HiddenStarterClouds"
+	hiddenFolder.Parent = ServerStorage
+end
+
+-- A home's starter cloud comes and goes with its island (D36).
+local function setStarterShown(record: CloudRecord, shown: boolean)
+	record.hidden = not shown
+	record.model.Parent = if shown then folder else hiddenFolder
 end
 
 -- Roaming clouds over one world's islands (D27): each type keeps its own
@@ -310,8 +327,18 @@ function CloudService.start()
 	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true, hub)
 	-- and one in front of each home island's spawn pad, facing the shared island
 	for _, home in WorldService.getHomes() do
-		spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true, hub)
+		local record = spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true, hub)
+		if record then
+			homeStarters[home.index] = record
+			setStarterShown(record, WorldService.isShown(home))
+		end
 	end
+	WorldService.onHomeVisibility(function(home, shown)
+		local record = homeStarters[home.index]
+		if record then
+			setStarterShown(record, shown)
+		end
+	end)
 
 	-- the hub's roaming clouds, then each placed Sky World's own (D25)
 	for _, world in WorldConfig.Order do

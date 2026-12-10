@@ -177,6 +177,11 @@ local WorldConfig = {
 	BounceMaxHeight = 45, -- studs; the speed is capped to reach at most this
 	BounceCooldown = 0.8, -- seconds between two bounces
 
+	-- D36: a home island is shown only while its owner is in the server
+	HideFreeHomes = true, -- false brings back the old labelled "Free island" homes
+	HomeFadeTime = 1.2, -- seconds a leaving owner's island takes to fade out
+	HomeEvacuateMargin = 50, -- studs past the island top that count as standing on it (level 10 land reaches ~70)
+
 	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip
 	TravelCooldown = 2, -- seconds between two trips by one player
 	TouchRange = 7, -- the client asks to travel at this distance from a Gate

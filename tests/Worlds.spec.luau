@@ -129,4 +129,21 @@ tests["Worlds: Sky World clouds earn their own world's pen rate (D31)"] = functi
 	assert(view.cloudStacks["CottonCandy:Normal:Common"] == 1, "free stack listed")
 end
 
+tests["Worlds: D36 a leaving owner's island clears only who stands on it"] = function()
+	local home = { x = 84, z = 0, r = 18 }
+	local plaza = { x = 0, z = 0, r = 70 }
+	local m = cfg.HomeEvacuateMargin
+	assert(Worlds.standsOnHome(84, 0, home, m, plaza), "middle of the island")
+	assert(Worlds.standsOnHome(84 + 18 + m - 1, 0, home, m, plaza), "far edge of grown land")
+	assert(not Worlds.standsOnHome(84 + 18 + m + 1, 0, home, m, plaza), "past the grown land")
+	assert(not Worlds.standsOnHome(60, 0, home, m, plaza), "on the plaza next to it")
+	assert(not Worlds.standsOnHome(-84, 0, home, m, plaza), "another home")
+end
+
+tests["Worlds: D36 hiding settings are sane"] = function()
+	assert(type(cfg.HideFreeHomes) == "boolean", "HideFreeHomes")
+	assert(cfg.HomeFadeTime > 0 and cfg.HomeFadeTime <= 3, "fade within 3 s")
+	assert(cfg.HomeEvacuateMargin >= 40, "covers level 10 land")
+end
+
 return tests

@@ -240,16 +240,43 @@ local function build()
 	rows.SortOrder = Enum.SortOrder.LayoutOrder
 	rows.Parent = list
 
+	-- D36: Go home and Plaza share one row, so the panel keeps its D34 phone height
+	local trips = Instance.new("Frame")
+	trips.Name = "Trips"
+	trips.LayoutOrder = 9
+	trips.Size = UDim2.new(1, 0, 0, 48)
+	trips.BackgroundTransparency = 1
+	trips.Parent = panel
+	local tripRow = Instance.new("UIListLayout")
+	tripRow.FillDirection = Enum.FillDirection.Horizontal
+	tripRow.Padding = UDim.new(0, 8)
+	tripRow.SortOrder = Enum.SortOrder.LayoutOrder
+	tripRow.Parent = trips
+
 	local home = Instance.new("TextButton")
 	home.Name = "GoHome"
-	home.LayoutOrder = 9
-	home.Size = UDim2.new(1, 0, 0, 48)
+	home.LayoutOrder = 1
+	home.Size = UDim2.new(0.5, -4, 1, 0)
 	home.TextSize = 22
 	home.Text = "Go home"
-	home.Parent = panel
+	home.Parent = trips
 	UiKit.skinButton(home, C.Sun, UiKit.Icons.Island)
 	home.Activated:Connect(function()
 		if ask("VisitIsland", player.UserId) then
+			panel.Visible = false
+		end
+	end)
+
+	local plaza = Instance.new("TextButton")
+	plaza.Name = "GoPlaza"
+	plaza.LayoutOrder = 2
+	plaza.Size = UDim2.new(0.5, -4, 1, 0)
+	plaza.TextSize = 22
+	plaza.Text = "Plaza"
+	plaza.Parent = trips
+	UiKit.skinButton(plaza, C.Mint, UiKit.Icons.Visit)
+	plaza.Activated:Connect(function()
+		if ask("VisitPlaza") then
 			panel.Visible = false
 		end
 	end)
@@ -387,6 +414,12 @@ local function watchHomes(homes: Instance)
 		end
 	end
 	homes.ChildAdded:Connect(add)
+	-- a home streams out, or goes away with its owner (D36)
+	homes.ChildRemoved:Connect(function(home)
+		if home:IsA("Model") then
+			clearHome(home)
+		end
+	end)
 	for _, home in homes:GetChildren() do
 		add(home)
 	end

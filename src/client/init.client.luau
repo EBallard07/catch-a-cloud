@@ -41,6 +41,7 @@ local order = {
 	"ShopUI",
 	"TradeUI",
 	"GlideController",
+	"HomeFadeController", -- D36: home islands come and go with their owners
 }
 local loaded = {}
 for _, name in order do
