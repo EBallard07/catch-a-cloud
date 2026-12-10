@@ -49,7 +49,16 @@ tests["Shop: every item is well formed and its effects stay a small edge"] = fun
 	for id, item in cfg.Items do
 		assert(item.id == id, id .. " id mismatch")
 		assert(table.find(cfg.Kinds, item.kind), id .. " bad kind")
-		assert(item.sunbeams or item.robuxProduct or item.stormOnly, id .. " has no price")
+		assert(
+			item.sunbeams or item.robuxProduct or item.stormOnly or item.supporterOnly,
+			id .. " has no price"
+		)
+		if item.supporterOnly then
+			assert(
+				not item.sunbeams and not item.robuxProduct and not item.effect,
+				id .. ": Supporter Pack looks are free looks with the pass"
+			)
+		end
 		if item.stormOnly then
 			assert(
 				not item.sunbeams and not item.robuxProduct and not item.effect,
@@ -186,6 +195,31 @@ tests["Shop: the client view shows owned and worn items, never receipts"] = func
 	local v = DataSchema.view(d)
 	assert(v.owned.CloudHat == 1 and v.equipped.hat == "CloudHat")
 	assert(v.receipts == nil and v.shop == nil)
+end
+
+tests["Shop: D7 Robux looks and skins are off, looks only and never traded"] = function()
+	local Transfer = require("../src/shared/Transfer")
+	local DataSchema = require("../src/shared/DataSchema")
+	local tcfg = DataSchema.transferConfig()
+	for id, item in cfg.Items do
+		if item.robuxProduct then
+			assert(item.robuxProduct == 0, id .. " is switched on in config")
+			assert(item.kind == "Cosmetic" and not item.effect, id .. " is more than a look")
+		end
+	end
+	assert(table.find(cfg.Slots, "skin"), "no skin slot")
+	local d: any = DataSchema.template()
+	d.shop.owned.SupporterTrail = 1
+	d.shop.owned.SkinCandy = 1
+	for _, id in { "SupporterTrail", "SkinCandy" } do
+		local ok, why = Transfer.checkOffer(d, { clouds = {}, decor = {}, items = { [id] = 1 } }, tcfg)
+		assert(not ok and why == "robux", id .. " could be traded: " .. tostring(why))
+	end
+	local ok, why = Collectables.canBuy(d, cfg.Items.SupporterTrail, cfg, 0, 100)
+	assert(not ok and why == "not_sold", "a Supporter look could be bought alone: " .. tostring(why))
+	assert(Collectables.equip(d, "SkinCandy", cfg), "a skin couldn't be worn")
+	assert(d.shop.equipped.skin == "SkinCandy", "the skin isn't in the skin slot")
+	assert(Collectables.unequip(d, "skin", cfg) and d.shop.equipped.skin == nil, "the skin couldn't come off")
 end
 
 return tests

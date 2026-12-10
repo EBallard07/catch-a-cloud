@@ -166,7 +166,7 @@ function Transfer.checkOffer(
 		if not item or item.kind == "Pet" or not wholeCount(n) then
 			return false, "bad_offer"
 		end
-		if item.robuxProduct then
+		if item.robuxProduct or item.supporterOnly then
 			return false, "robux"
 		end
 		if (data.shop.owned[id] or 0) < n then

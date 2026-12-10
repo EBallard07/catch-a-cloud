@@ -25,13 +25,14 @@ export type Item = {
 	cloud: { type: string, variant: string? }?, -- Pet items
 	robuxProduct: number?, -- Robux-only cosmetics
 	stormOnly: boolean?, -- won from the Storm King only, never sold (D28e)
+	supporterOnly: boolean?, -- D7: comes with the Supporter Pack pass, never sold alone or traded
 	color: { number }?, -- stand-in colour (0..255 RGB) until Codex's model exists
 }
 
 local CollectableConfig = {
 	Kinds = { "Coil", "Movement", "Pet", "Cosmetic" },
 	KindNames = { Coil = "Coils", Movement = "Movement", Pet = "Pets", Cosmetic = "Looks" },
-	Slots = { "coil", "movement", "trail", "aura", "hat" },
+	Slots = { "coil", "movement", "trail", "aura", "hat", "skin" }, -- skin: D7 pet colour
 	MaxOwned = 99, -- of one item (spares can be traded or gifted)
 
 	BaseWalkSpeed = 16,
@@ -158,6 +159,112 @@ local CollectableConfig = {
 			order = 4,
 			robuxProduct = 0, -- off until Master creates the product
 			color = { 255, 200, 60 },
+		},
+		-- D7 Robux looks (Robux war room 2026-12-10): looks only, never
+		-- tradeable, 0 Island Score. Small looks 49 to 99 Robux, big looks 149
+		-- to 249, cloud skins 99 to 199; the price lives on Roblox.
+		HeartTrail = {
+			id = "HeartTrail",
+			kind = "Cosmetic",
+			slot = "trail",
+			displayName = "Heart Trail",
+			icon = "💕",
+			order = 10,
+			robuxProduct = 0,
+			color = { 255, 130, 180 },
+		},
+		MoonHalo = {
+			id = "MoonHalo",
+			kind = "Cosmetic",
+			slot = "hat",
+			displayName = "Moon Halo",
+			icon = "🌙",
+			order = 11,
+			robuxProduct = 0,
+			color = { 200, 220, 255 },
+		},
+		CometTrail = {
+			id = "CometTrail",
+			kind = "Cosmetic",
+			slot = "trail",
+			displayName = "Comet Trail",
+			icon = "☄️",
+			order = 12,
+			robuxProduct = 0,
+			color = { 140, 200, 255 },
+		},
+		GalaxyAura = {
+			id = "GalaxyAura",
+			kind = "Cosmetic",
+			slot = "aura",
+			displayName = "Galaxy Aura",
+			icon = "🌌",
+			order = 13,
+			robuxProduct = 0,
+			color = { 170, 120, 255 },
+		},
+		-- cloud skins: a new colour for the pet that follows you; it plays
+		-- the same and is not a Cloud Book entry, variant or rarity
+		SkinCandy = {
+			id = "SkinCandy",
+			kind = "Cosmetic",
+			slot = "skin",
+			displayName = "Candy Pet Skin",
+			icon = "🍬",
+			order = 20,
+			robuxProduct = 0,
+			color = { 255, 170, 210 },
+		},
+		SkinMidnight = {
+			id = "SkinMidnight",
+			kind = "Cosmetic",
+			slot = "skin",
+			displayName = "Midnight Pet Skin",
+			icon = "🌃",
+			order = 21,
+			robuxProduct = 0,
+			color = { 90, 100, 170 },
+		},
+		SkinMint = {
+			id = "SkinMint",
+			kind = "Cosmetic",
+			slot = "skin",
+			displayName = "Mint Pet Skin",
+			icon = "🍃",
+			order = 22,
+			robuxProduct = 0,
+			color = { 150, 235, 200 },
+		},
+		-- the Supporter Pack's three looks: given with the pass, never sold alone
+		SupporterTrail = {
+			id = "SupporterTrail",
+			kind = "Cosmetic",
+			slot = "trail",
+			displayName = "Supporter Trail",
+			icon = "💖",
+			order = 30,
+			supporterOnly = true,
+			color = { 255, 110, 160 },
+		},
+		SupporterAura = {
+			id = "SupporterAura",
+			kind = "Cosmetic",
+			slot = "aura",
+			displayName = "Supporter Aura",
+			icon = "💗",
+			order = 31,
+			supporterOnly = true,
+			color = { 255, 160, 200 },
+		},
+		SupporterHat = {
+			id = "SupporterHat",
+			kind = "Cosmetic",
+			slot = "hat",
+			displayName = "Supporter Bow",
+			icon = "🎀",
+			order = 32,
+			supporterOnly = true,
+			color = { 255, 120, 170 },
 		},
 	} :: { [string]: Item },
 }
