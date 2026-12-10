@@ -1658,3 +1658,27 @@ StyLua, Selene.
 - The portal world card sits between the top toast and the bottom hint (`UiMath.fitBetween`).
 - `ViewStore` holds the latest player view so screens that start listening late still draw (the blank portal card).
 - Check: at 750x381 every panel is inside the screen, the card title is clear of the toast, the card has its text, no console errors.
+
+## 30. D36 Personal islands and one big shared island (Master 2026-12-10: "Approve A1, B1 and C1")
+
+Brief: https://claude.ai/artifact/JoK3kL7M8rM4xkRSZtSBb9. No save changes in any slice.
+
+### Slice 1: homes only for players here (built)
+- `WorldConfig.HideFreeHomes`: unowned homes wait in `ServerStorage/HiddenHomes`; `assign` brings
+  one back (`ShownAt`), `release` evacuates visitors to the plaza, sets `Fading`, hides after
+  `HomeFadeTime`. `WorldService.onHomeVisibility` lets CloudService hide each home's starter cloud.
+- Client `HomeFadeController`: fade in with a sparkle, fade out, undo if the owner returns.
+
+### Slice 2: travel
+- Built: Plaza button beside Go home in the Visit panel (`VisitPlaza`, `WorldService.toPlaza`).
+- Waits for slice 3: the homes stand in an 84-stud ring touching the plaza, so a portal pair adds
+  nothing yet. When the bigger plaza pushes the ring outward, each home gets a "To the Plaza" gate
+  and the plaza a "My Island" gate (server-built stand-ins, tagged `Portal`).
+
+### Slice 3: the bigger plaza (next)
+- Stand-in layout in Studio first for Master to look at: about twice today's 140-stud plaza, zones
+  for trading, the storm arena, shops, portals, and the new activities. The home ring moves out to
+  fit (a place edit: needs Master's yes to save).
+- Then from config, like D30: bounce and glide course, dance and emote stage, "Island of the hour"
+  showcase with a Visit button, Gift Post. Codex gets a brief for the final art.
+
