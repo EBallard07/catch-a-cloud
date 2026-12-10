@@ -113,9 +113,11 @@ local function draw()
 	-- luck), shown in numbers and updated while a boost runs
 	local netTier = UpgradeConfig.net.tiers[if view and view.upgrades then view.upgrades.net else 0]
 	local netLuck = if netTier and netTier.luck then netTier.luck else 1
-	local paid = BoostStore.get().paidLuck
+	local boost = BoostStore.get()
+	local paid = boost.paidLuck
+	local by = if boost.serverLuckBy then " · 🌈 Server Luck from " .. boost.serverLuckBy else ""
 	local head = if paid > 1
-		then string.format("Your catch odds (🍀 luck boost x%s on): ", tostring(paid))
+		then string.format("Your catch odds (🍀 luck boost x%s on%s): ", tostring(paid), by)
 		else "Your catch odds: "
 	odds.Text = head .. Boosts.oddsLine(RarityConfig :: any, netLuck * paid) .. " (rounded)"
 	for worldId, tab in tabs do

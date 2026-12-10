@@ -22,8 +22,10 @@ local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
+local RobuxConfig = require(Shared.Config:WaitForChild("RobuxConfig"))
 
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -264,7 +266,32 @@ local function productItems(): { [number]: any }
 	return map
 end
 
+-- D7: a boost product (Server Luck). The receipt is saved first, so a repeat
+-- of the same receipt never starts the boost twice.
+local function processBoost(receipt: any, productId: string): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not (player and DataService.isLoaded(player)) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local fresh = false
+	local written = DataService.update(player, function(d)
+		fresh = Collectables.recordReceipt(d, tostring(receipt.PurchaseId))
+	end)
+	if not written or not DataService.saveAndWait(player, 20) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if fresh and productId == "ServerLuck" then
+		BoostService.addServerLuck(player.DisplayName)
+		Telemetry.event(player, "Robux_" .. productId)
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
+	local boost = BoostService.productFor(receipt.ProductId)
+	if boost then
+		return processBoost(receipt, boost)
+	end
 	local item = productItems()[receipt.ProductId]
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not (item and player and DataService.isLoaded(player)) then
@@ -295,7 +322,11 @@ function ShopService.start()
 	buyRemote.OnServerInvoke = onBuy
 	local equipRemote = Remotes.get("EquipItem") :: RemoteFunction
 	equipRemote.OnServerInvoke = onEquip
-	if next(productItems()) then
+	local anyBoost = false
+	for _, product in (RobuxConfig :: any).Products do
+		anyBoost = anyBoost or product.id > 0
+	end
+	if next(productItems()) or anyBoost then
 		MarketplaceService.ProcessReceipt = processReceipt
 	end
 	local function watch(player: Player)

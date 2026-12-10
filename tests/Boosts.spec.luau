@@ -137,4 +137,32 @@ tests["Boosts: percentages read cleanly"] = function()
 	assert(string.find(line, "Secret 0.01%", 1, true), "odds line: " .. line)
 end
 
+tests["Boosts: pen boost is Fast Pens times 2x Sunbeams, and Sunbeams round down"] = function()
+	local cfg = onConfig()
+	assert(Boosts.penBoost(cfg, {}) == 1, "pen boost with nothing")
+	assert(Boosts.penBoost(cfg, { FastPens = true }) == 1.5, "Fast Pens alone")
+	assert(Boosts.penBoost(cfg, { DoubleSunbeams = true }) == 2, "2x Sunbeams alone")
+	assert(Boosts.penBoost(cfg, { FastPens = true, DoubleSunbeams = true }) == 3, "both")
+	assert(Boosts.sunbeams(cfg, { DoubleSunbeams = true }, 75) == 150, "2x quest reward")
+	assert(Boosts.sunbeams(cfg, {}, 75) == 75, "no pass, same reward")
+	assert(Boosts.sunbeams(cfg, { DoubleSunbeams = true }, -5) == 0, "never negative")
+	assert(Boosts.sunbeams(RobuxConfig :: any, { DoubleSunbeams = true }, 75) == 75, "off pass doubled")
+end
+
+tests["Boosts: a pen boost raises the pen rate and its hold together"] = function()
+	local Pens = require("../src/shared/Pens")
+	local DataSchema = require("../src/shared/DataSchema")
+	local base = DataSchema.penCtx() :: any
+	local boosted = table.clone(base)
+	boosted.boost = 3
+	local entry = { type = "Sunny", caughtAt = 0 }
+	local r1, r3 = Pens.rate(base, entry), Pens.rate(boosted, entry)
+	assert(r1 > 0 and math.abs(r3 - r1 * 3) < 1e-9, "boosted rate " .. r3 .. " vs " .. r1)
+	local data = { clouds = { ["1"] = entry } }
+	local pen = { uid = "1", pending = 0, since = 0 }
+	local held1 = Pens.held(base, data, pen, 1e9)
+	local held3 = Pens.held(boosted, data, pen, 1e9)
+	assert(math.abs(held3 - held1 * 3) < 1e-6, "the hold didn't grow with the rate")
+end
+
 return tests

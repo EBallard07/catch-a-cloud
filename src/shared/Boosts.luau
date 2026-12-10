@@ -73,6 +73,17 @@ function Boosts.penRate(cfg: Config, owned: { [string]: boolean }): number
 	return passMultiplier(cfg, owned, "penRate", cfg.MaxPenRate)
 end
 
+-- What a pen's rate is multiplied by: Fast Pens times 2x Sunbeams, each
+-- capped (pens pay Sunbeams, so 2x Sunbeams counts there too).
+function Boosts.penBoost(cfg: Config, owned: { [string]: boolean }): number
+	return Boosts.penRate(cfg, owned) * Boosts.sunbeamMultiplier(cfg, owned)
+end
+
+-- Sunbeams after the 2x Sunbeams pass, whole Sunbeams.
+function Boosts.sunbeams(cfg: Config, owned: { [string]: boolean }, amount: number): number
+	return math.floor(math.max(0, amount) * Boosts.sunbeamMultiplier(cfg, owned))
+end
+
 function Boosts.extraPens(cfg: Config, owned: { [string]: boolean }): number
 	local n = 0
 	for id, pass in cfg.Passes do

@@ -22,6 +22,7 @@ export type Ctx = {
 	cfg: Config,
 	cloudTypes: { [string]: any }, -- CloudTypes: each has `world`
 	rarity: Rarity.Config,
+	boost: number?, -- D7: Fast Pens and 2x Sunbeams for this player (nil = 1)
 }
 
 -- How many pens are open at an island level.
@@ -43,7 +44,8 @@ function Pens.rate(ctx: Ctx, entry: any): number
 		return 0
 	end
 	local variant = if entry.variant then ctx.cfg.VariantIncome[entry.variant] or 1 else 1
-	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier)
+	local boost = if type(ctx.boost) == "number" and ctx.boost > 0 then ctx.boost else 1
+	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier) * boost
 end
 
 -- What a pen holds at `now`: its pending plus what it made since, up to the hold.
