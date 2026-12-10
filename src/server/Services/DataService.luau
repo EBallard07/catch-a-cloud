@@ -166,14 +166,14 @@ function DataService.update(player: Player, mutate: (DataSchema.Data) -> ()): bo
 	return true
 end
 
--- Asks ProfileStore to save now (after a Robux purchase, D28c). Returns false
--- if the session has ended. ProfileStore queues the write; it does not yield.
 -- Re-sends the player's view after a change made outside update (a loan
 -- starting or ending changes which clouds are free).
 function DataService.refresh(player: Player)
 	sendView(player)
 end
 
+-- Asks ProfileStore to save now (after a Robux purchase, D28c). Returns false
+-- if the session has ended. ProfileStore queues the write; it does not yield.
 function DataService.saveNow(player: Player): boolean
 	local session = activeSession(player)
 	if not session then
@@ -222,13 +222,16 @@ function DataService.onMessage(handler: (Player, any, () -> ()) -> ())
 	messageHandler = handler
 end
 
--- Calls `listener(player, offlineSeconds)` each time a save finishes loading.
 -- Runs `listener(player)` when a player leaves, before their save ends, so
 -- in-memory state can still be written with DataService.update. Must not yield.
+-- When the session ends from outside (another server took the save, or the
+-- server is closing), it runs after the save has closed: updates are refused
+-- there, so only in-memory state (and the other player's save) is settled.
 function DataService.onLeaving(listener: (Player) -> ())
 	table.insert(leavingListeners, listener)
 end
 
+-- Calls `listener(player, offlineSeconds)` each time a save finishes loading.
 function DataService.onLoaded(listener: (Player, number) -> ())
 	table.insert(loadedListeners, listener)
 end
