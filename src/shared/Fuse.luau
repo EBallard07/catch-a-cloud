@@ -60,7 +60,10 @@ function Fuse.fuse(
 	if #free < Fuse.COUNT then
 		return nil, "not_enough"
 	end
+	-- a fused cloud made from any cloud caught with paid luck stays lucky (D7)
+	local lucky = false
 	for i = 1, Fuse.COUNT do
+		lucky = lucky or data.clouds[free[i]].lucky == true
 		data.clouds[free[i]] = nil
 	end
 	local uid = tostring(data.nextCloudUid)
@@ -70,6 +73,7 @@ function Fuse.fuse(
 		caughtAt = now,
 		variant = if variant ~= "Normal" then variant else nil,
 		tier = nextTier, -- never Common: the lowest result is Uncommon
+		lucky = if lucky then true else nil,
 	}
 	return uid, nextTier
 end

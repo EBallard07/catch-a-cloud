@@ -15,7 +15,7 @@
 
 local Transfer = {}
 
-export type CloudCopy = { type: string, variant: string?, tier: string? } -- tier: D31, nil = Common
+export type CloudCopy = { type: string, variant: string?, tier: string?, lucky: boolean? } -- tier: D31, nil = Common; lucky: D7
 export type Bundle = { clouds: { CloudCopy }, decor: { [string]: number }, items: { [string]: number } }
 export type Offer = { clouds: { string }, decor: { [string]: number }, items: { [string]: number } }
 export type Entry = { to: number, kind: string, at: number, bundle: Bundle }
@@ -237,7 +237,7 @@ function Transfer.bundleOf(data: any, offer: Offer): Bundle
 	local b: Bundle = { clouds = {}, decor = table.clone(offer.decor), items = table.clone(offer.items) }
 	for _, uid in offer.clouds do
 		local c = data.clouds[uid]
-		table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier })
+		table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier, lucky = c.lucky })
 	end
 	return b
 end
@@ -308,7 +308,7 @@ function Transfer.add(
 	data: any,
 	b: Bundle,
 	cfg: Config,
-	addCloud: (any, string, number, number, string?, string?) -> string?,
+	addCloud: (any, string, number, number, string?, string?, boolean?) -> string?,
 	now: number,
 	cap: number,
 	refund: boolean?
@@ -316,7 +316,7 @@ function Transfer.add(
 	local cloudCap = if refund then cap + Transfer.REFUND_CLOUDS else cap + Transfer.ROOM
 	local room = if refund then Transfer.REFUND_ROOM else 0
 	for _, c in b.clouds do
-		addCloud(data, c.type, now, cloudCap, c.variant, c.tier)
+		addCloud(data, c.type, now, cloudCap, c.variant, c.tier, c.lucky)
 	end
 	for id, n in b.decor do
 		data.island.items[id] = Transfer.capAdd(data.island.items[id] or 0, n, cfg.decorMax + room)
@@ -402,7 +402,8 @@ function Transfer.cleanBundle(raw: any, cfg: Config): Bundle?
 				and (c.tier == nil or (cfg.tiers ~= nil and cfg.tiers[c.tier] ~= nil))
 				and #b.clouds < Transfer.MAX_CLOUDS * 2
 			then
-				table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier })
+				local lucky = if c.lucky == true then true else nil
+				table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier, lucky = lucky })
 				any = true
 			end
 		end

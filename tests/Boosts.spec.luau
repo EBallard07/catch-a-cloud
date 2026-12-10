@@ -1,0 +1,101 @@
+--!strict
+-- Paid boosts and their guardrails (D7, Robux war room 2026-12-10).
+local Boosts = require("../src/shared/Boosts")
+local RobuxConfig = require("../src/shared/Config/RobuxConfig")
+
+local tests = {}
+
+local OPEN = { randomRestricted = false, paidTradingAllowed = true }
+
+-- A copy of the config with every pass and product switched on (ids > 0).
+local function onConfig(): any
+	local cfg = table.clone(RobuxConfig :: any)
+	cfg.Passes = {}
+	for id, pass in (RobuxConfig :: any).Passes do
+		cfg.Passes[id] = table.clone(pass)
+		cfg.Passes[id].id = 1000
+	end
+	cfg.Products = {}
+	for id, product in (RobuxConfig :: any).Products do
+		cfg.Products[id] = table.clone(product)
+		cfg.Products[id].id = 2000
+	end
+	return cfg
+end
+
+tests["Boosts: every Robux product ships switched off"] = function()
+	for id, pass in (RobuxConfig :: any).Passes do
+		assert(pass.id == 0, id .. " pass is switched on in config")
+	end
+	for id, product in (RobuxConfig :: any).Products do
+		assert(product.id == 0, id .. " product is switched on in config")
+	end
+end
+
+tests["Boosts: with everything off, owning a pass changes nothing"] = function()
+	local cfg = RobuxConfig :: any
+	local owned = { LuckyCatch = true, DoubleSunbeams = true, FastPens = true, ExtraPen = true }
+	assert(Boosts.paidLuck(cfg, owned, 1e9, 0, OPEN) == 1, "luck from an off pass")
+	assert(Boosts.sunbeamMultiplier(cfg, owned) == 1, "Sunbeams from an off pass")
+	assert(Boosts.penRate(cfg, owned) == 1, "pen rate from an off pass")
+	assert(Boosts.extraPens(cfg, owned) == 0, "a pen from an off pass")
+end
+
+tests["Boosts: Lucky Catch and Server Luck stack up to the cap"] = function()
+	local cfg = onConfig()
+	assert(Boosts.paidLuck(cfg, {}, nil, 0, OPEN) == 1, "luck with nothing bought")
+	assert(Boosts.paidLuck(cfg, { LuckyCatch = true }, nil, 0, OPEN) == 1.5, "Lucky Catch alone")
+	assert(Boosts.paidLuck(cfg, {}, 100, 50, OPEN) == 2, "Server Luck alone")
+	assert(Boosts.paidLuck(cfg, {}, 100, 100, OPEN) == 1, "Server Luck after it ended")
+	local both = Boosts.paidLuck(cfg, { LuckyCatch = true }, 100, 50, OPEN)
+	assert(both == cfg.MaxPaidLuck, "both together pass the cap: " .. both)
+end
+
+tests["Boosts: a player restricted from paid random items gets no paid luck"] = function()
+	local cfg = onConfig()
+	local luck = Boosts.paidLuck(cfg, { LuckyCatch = true }, 100, 50, Boosts.STRICT_POLICY)
+	assert(luck == 1, "restricted player got paid luck " .. luck)
+end
+
+tests["Boosts: a config typo can't pass a cap or go below 1"] = function()
+	local cfg = onConfig()
+	cfg.Passes.LuckyCatch.luck = 50
+	cfg.Passes.DoubleSunbeams.sunbeams = 10
+	cfg.Passes.FastPens.penRate = 0.2
+	cfg.Passes.ExtraPen.pens = 9
+	local owned = { LuckyCatch = true, DoubleSunbeams = true, FastPens = true, ExtraPen = true }
+	assert(Boosts.paidLuck(cfg, owned, nil, 0, OPEN) == cfg.MaxPaidLuck, "luck over the cap")
+	assert(Boosts.sunbeamMultiplier(cfg, owned) == cfg.MaxSunbeams, "Sunbeams over the cap")
+	assert(Boosts.penRate(cfg, owned) == 1, "a pen rate below 1")
+	assert(Boosts.extraPens(cfg, owned) == cfg.MaxExtraPens, "pens over the cap")
+end
+
+tests["Boosts: Server Luck time stacks up to the most minutes"] = function()
+	local cfg = onConfig()
+	local first = Boosts.extendServerLuck(cfg, nil, 0)
+	assert(first == 15 * 60, "one buy runs 15 minutes")
+	local second = Boosts.extendServerLuck(cfg, first, 60)
+	assert(second == 30 * 60, "a second buy adds 15 minutes")
+	local t = nil
+	for _ = 1, 10 do
+		t = Boosts.extendServerLuck(cfg, t, 0)
+	end
+	assert(t == cfg.MaxServerLuckMinutes * 60, "stacked past the most minutes")
+end
+
+tests["Boosts: lucky clouds move only between players allowed to trade paid items"] = function()
+	assert(Boosts.luckyMayMove(OPEN, OPEN), "two allowed players")
+	assert(not Boosts.luckyMayMove(OPEN, Boosts.STRICT_POLICY), "the receiver may not")
+	assert(not Boosts.luckyMayMove(Boosts.STRICT_POLICY, OPEN), "the giver may not")
+end
+
+tests["Boosts: lucky uids and union"] = function()
+	local data = { clouds = { ["1"] = { lucky = true }, ["2"] = {}, ["3"] = { lucky = true } } }
+	local lucky = Boosts.luckyUids(data)
+	assert(lucky["1"] and lucky["3"] and not lucky["2"], "lucky set")
+	local both = Boosts.union({ ["7"] = true }, lucky)
+	assert(both["7"] and both["1"] and both["3"], "union keeps both")
+	assert(next(Boosts.union(nil, nil)) == nil, "union of nothing is empty")
+end
+
+return tests
