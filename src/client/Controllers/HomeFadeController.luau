@@ -25,10 +25,9 @@ local original: { [BasePart]: number } = {}
 
 local function eachPart(home: Model, fn: (BasePart) -> ())
 	for _, d in home:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 then
+		-- visible parts, and parts we already faded (their original is kept)
+		if d:IsA("BasePart") and (d.Transparency < 1 or original[d] ~= nil) then
 			fn(d)
-		elseif d:IsA("BasePart") and original[d] ~= nil then
-			fn(d) -- already faded by us
 		end
 	end
 end
