@@ -23,6 +23,7 @@ local DecorConfig = require(Config:WaitForChild("DecorConfig"))
 local CollectableConfig = require(Config:WaitForChild("CollectableConfig"))
 local PlayConfig = require(Config:WaitForChild("PlayConfig"))
 local Worlds = require(Config.Parent:WaitForChild("Worlds"))
+local ModelPaint = require(Config.Parent:WaitForChild("ModelPaint"))
 
 local Assets = {}
 
@@ -70,10 +71,81 @@ local function shelf(): Instance?
 	return ServerStorage:FindFirstChild("Templates") or Workspace:FindFirstChild("Templates")
 end
 
+local CREAM = Color3.fromRGB(255, 250, 240)
+
+-- The body and accent colours a model's "body"/"accent" paint stands for:
+-- the cloud type's for clouds, the critter's own for critters.
+local function roleColours(kind: string, id: string): (Color3, Color3)
+	local def: any = nil
+	if kind == "Clouds" then
+		def = (CloudTypes :: any)[id]
+	elseif kind == "Critters" then
+		for _, c in (CritterConfig :: any).List do
+			if c.id == id then
+				def = c
+			end
+		end
+	end
+	local body = (def and def.color) or CREAM
+	return body, (def and def.accent) or body
+end
+
+-- Swaps Codex's palette texture (a checkerboard on these meshes) for flat
+-- colours from ModelPaint (D35). Only parts that wear that texture change.
+-- Returns how many parts were painted.
+function Assets.paint(kind: string, id: string, model: Instance): number
+	local body, accent = roleColours(kind, id)
+	local count = 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("MeshPart") and d.TextureID == ArtConfig.PaletteTexture then
+			local p = ModelPaint.paint(kind, id, d.Name)
+			if p then
+				d.TextureID = ""
+				d.Color = if p.color
+					then Color3.fromRGB(p.color[1], p.color[2], p.color[3])
+					elseif p.role == "accent" then accent
+					else body
+				local ok, material = pcall(function()
+					return (Enum.Material :: any)[p.material]
+				end)
+				d.Material = if ok and material then material else Enum.Material.SmoothPlastic
+				d.Transparency = p.transparency
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- Paints every model on the shelf (Maps are left to WorldMaps) and every
+-- critter placed in the world.
+local function paintAll(templates: Instance?)
+	for _, kind in ModelPaint.kinds do
+		local node = templates and templates:FindFirstChild(kind)
+		if node and node:IsA("Model") then
+			Assets.paint(kind, kind, node) -- one model, such as Nimbus
+		elseif node then
+			for _, model in node:GetChildren() do
+				Assets.paint(kind, model.Name, model)
+			end
+		end
+	end
+	local world = Workspace:FindFirstChild("World")
+	local critters = world and world:FindFirstChild("Critters")
+	if critters then
+		for _, island in critters:GetChildren() do
+			for _, critter in island:GetChildren() do
+				Assets.paint("Critters", critter.Name, critter)
+			end
+		end
+	end
+end
+
 -- Moves the template shelf out of Workspace, so players never see or touch
 -- it. Called by the server bootstrap before any service's init().
 function Assets.init()
 	local templates = Workspace:FindFirstChild("Templates")
+	paintAll(templates) -- before the client copy, so clients get colours too
 	if templates then
 		-- kinds each client draws (Nimbus, pets) get a copy clients can see (D29)
 		local clientShelf = Instance.new("Folder")
