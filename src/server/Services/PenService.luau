@@ -588,7 +588,8 @@ local function collectAll(player: Player): number
 			"PenBridge"
 		)
 		QuestService.record(player, "collect", nil, paid)
-		PenService.build(player)(Remotes.get("IslandFeed") :: RemoteEvent):FireClient(player, "bridge", paid)
+		PenService.build(player);
+		(Remotes.get("IslandFeed") :: RemoteEvent):FireClient(player, "bridge", paid)
 	end
 	return paid
 end
@@ -622,7 +623,8 @@ local function watchBridge()
 end
 
 function PenService.start()
-	task.spawn(watchBridge)(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
+	task.spawn(watchBridge);
+	(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
 	(Remotes.get("PlacePen") :: RemoteFunction).OnServerInvoke = onPlace;
 	(Remotes.get("ClearPen") :: RemoteFunction).OnServerInvoke = onClear
 	DataService.onLoaded(function(player)
