@@ -102,6 +102,47 @@ function Boosts.extendServerLuck(cfg: Config, until_: number?, now: number): num
 	return math.min(start + minutes * 60, now + cfg.MaxServerLuckMinutes * 60)
 end
 
+-- The VIP daily chest (one a UTC day, never clouds): Sunbeams and fluff if it
+-- is due today, else nil. `lastDay` is the day it was last given (any junk
+-- reads as never); `penRate` is the player's pen income per second.
+function Boosts.vipChest(
+	cfg: Config,
+	owned: { [string]: boolean },
+	lastDay: any,
+	today: number,
+	penRate: number
+): (number?, number?)
+	local vip = cfg.Passes.VIP
+	if not (vip and owned.VIP and Boosts.isOn(vip)) then
+		return nil, nil
+	end
+	if type(lastDay) == "number" and lastDay >= today then
+		return nil, nil
+	end
+	local fromPens = num(vip.chestPenMinutes, 0) * 60 * math.max(0, num(penRate, 0))
+	local sunbeams = math.floor(math.max(num(vip.chestSunbeams, 0), fromPens))
+	return sunbeams, math.floor(math.max(0, num(vip.chestFluff, 0)))
+end
+
+-- The tags a player shows (VIP, Supporter), joined; nil when none.
+function Boosts.tagFor(cfg: Config, owned: { [string]: boolean }): string?
+	local list = {}
+	local ids = {}
+	for id in cfg.Passes do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(a, b)
+		return cfg.Passes[a].order < cfg.Passes[b].order
+	end)
+	for _, id in ids do
+		local pass = cfg.Passes[id]
+		if owned[id] and Boosts.isOn(pass) and type(pass.tag) == "string" then
+			table.insert(list, pass.tag)
+		end
+	end
+	return if #list > 0 then table.concat(list, "  ") else nil
+end
+
 -- Can a cloud caught with paid luck move between these two players? Both must
 -- be allowed to trade paid items.
 function Boosts.luckyMayMove(a: Policy, b: Policy): boolean

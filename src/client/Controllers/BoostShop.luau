@@ -264,6 +264,18 @@ function BoostShop.build(scroll: ScrollingFrame, panel: Frame)
 	BoostStore.onChanged(function()
 		BoostShop.draw()
 	end)
+	BoostStore.onChest(function(sunbeams, fluff)
+		HudController.showFeedback(
+			string.format(
+				"VIP daily chest: +%d %s  +%d %s",
+				sunbeams,
+				UiKit.Icons.Sunbeams,
+				fluff,
+				UiKit.Icons.Fluff
+			),
+			C.Sun
+		)
+	end)
 	ViewStore.onChanged(function()
 		if confirm.Visible and pending then
 			confirmText.Text = oddsWith(pending)

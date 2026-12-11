@@ -38,6 +38,7 @@ local order = {
 	"VisitUI",
 	"DevUI",
 	"CodesUI",
+	"ChatTagController", -- D7: VIP and Supporter chat names
 	"ShopUI",
 	"TradeUI",
 	"GlideController",
