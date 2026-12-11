@@ -1689,5 +1689,5 @@ Brief: https://claude.ai/artifact/JoK3kL7M8rM4xkRSZtSBb9. No save changes in any
   `ShopStall` stalls (Coils, Movement, Pets, Cosmetics) that open the Shop. Bounce Course: four
   jelly pads (BounceController, each hop aimed at the next) up to a 24-stud deck; no Glider needed.
 - Roaming clouds and drops now use the whole grown plaza (`IslandRadius` grows to 100).
-- Layout picture: /mnt/project-files/d36/grown-plaza-layout.png. Not yet run in Studio
-  (Master asked Claude off his screen on 2026-12-11). Codex gets the art brief after his look.
+- Layout picture: /mnt/project-files/d36/grown-plaza-layout.png. Run in Studio Play 2026-12-11
+  (plugin only): every zone works, the jelly climb lands on the deck. Codex art brief after his look.
