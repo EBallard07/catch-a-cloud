@@ -189,6 +189,14 @@ local function drawList()
 					)
 					closePanel()
 					RevealUI.show(name, answer.tier)
+					if answer.gaveBack then
+						-- D37 Cloud Workshop
+						HudController.showFeedback(
+							"🛠️ Cloud Workshop: one of the three came back to you!",
+							C.Mint,
+							4
+						)
+					end
 				end
 			end)
 		end

@@ -112,6 +112,7 @@ export type Data = {
 	lastSeen: number,
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
+	buildings: { pondSince: number, palaceDay: number }, -- D37: Fluff Pond clock (0 = not started), last Palace chest UTC day
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
@@ -170,6 +171,7 @@ function DataSchema.template(): Data
 			harvests = 0,
 		},
 		purchases = {},
+		buildings = { pondSince = 0, palaceDay = 0 },
 		book = {},
 		quests = {},
 		questsDone = 0,
@@ -509,6 +511,13 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.purchases) ~= "table" then
 		return false, "bad_purchases"
+	end
+	if
+		type(data.buildings) ~= "table"
+		or not isCount(data.buildings.pondSince)
+		or not isCount(data.buildings.palaceDay)
+	then
+		return false, "bad_buildings"
 	end
 	if type(data.book) ~= "table" then
 		return false, "bad_book"

@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Island = require(Shared:WaitForChild("Island"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 
@@ -40,8 +41,13 @@ function IslandService.refreshSign(player: Player)
 	local home = WorldService.getHome(player)
 	local data = DataService.read(player)
 	if home and home.sign and data then
+		-- D37: a Sky Palace island wears its title on the sign
+		local title = if Island.has(cfg, data.island.level, "SkyPalace")
+			then (BuildingConfig :: any).SkyPalace.title .. " "
+			else ""
 		home.sign.Text = string.format(
-			"%s's island\nLevel %d · %d points",
+			"%s%s's island\nLevel %d · %d points",
+			title,
 			player.DisplayName,
 			data.island.level,
 			Island.score(data, cfg, decor)

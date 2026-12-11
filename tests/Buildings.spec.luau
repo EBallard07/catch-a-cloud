@@ -31,4 +31,53 @@ tests["Buildings: Nursery, Telescope and Weather Vane numbers"] = function()
 	assert(v.warnSeconds > 0 and v.rewardMult > 1 and v.rewardMult <= 1.5, "the Vane is a small edge")
 end
 
+tests["Buildings: the Fluff Pond fills, caps and carries over"] = function()
+	local Buildings = require("../src/shared/Buildings")
+	local cfg = BuildingConfig.FluffPond
+	assert(Buildings.pondStock(cfg, 0, 1000) == 0, "a pond that never started is empty")
+	assert(Buildings.pondStock(cfg, 1000, 1000 + cfg.everySeconds * 3 + 10) == 3)
+	assert(Buildings.pondStock(cfg, 1000, 1000 + cfg.everySeconds * 999) == cfg.max, "capped")
+	local got, since = Buildings.pondCollect(cfg, 1000, 1000 + cfg.everySeconds * 2 + 7)
+	assert(got == 2 and since == 1000 + cfg.everySeconds * 2, "the part-made fluff carries over")
+	local t = 1000 + cfg.everySeconds * 999
+	got, since = Buildings.pondCollect(cfg, 1000, t)
+	assert(got == cfg.max and since == t, "a full pond restarts now")
+	got, since = Buildings.pondCollect(cfg, 1000, 1001)
+	assert(got == 0 and since == 1000, "nothing to take changes nothing")
+end
+
+tests["Buildings: the Palace chest comes once a day"] = function()
+	local Buildings = require("../src/shared/Buildings")
+	local cfg = BuildingConfig.SkyPalace
+	local s, f = Buildings.palaceChest(cfg, 0, 20000, 0)
+	assert(s == cfg.chestSunbeams and f == cfg.chestFluff, "the floor with no pens")
+	s = Buildings.palaceChest(cfg, 0, 20000, 100)
+	assert(s == 100 * 60 * cfg.chestPenMinutes, "minutes of pen income")
+	assert(Buildings.palaceChest(cfg, 20000, 20000, 100) == nil, "once a day")
+	assert(Buildings.palaceChest(cfg, 0, 20000, 0 / 0) == cfg.chestSunbeams, "a bad rate is the floor")
+end
+
+tests["Buildings: the Workshop's give-back keeps one of the three"] = function()
+	local Fuse = require("../src/shared/Fuse")
+	local DataSchema = require("../src/shared/DataSchema")
+	local RarityConfig = require("../src/shared/Config/RarityConfig")
+	local d: any = DataSchema.template()
+	for i = 1, 3 do
+		DataSchema.addCloud(d, "Sunny", 1000 + i, 200, nil, "Common")
+	end
+	local stack = "Sunny:Normal:Common"
+	local made = Fuse.fuse(RarityConfig :: any, d, stack, 2000, nil, true)
+	assert(made, "the fuse works")
+	assert(#Fuse.free(d, stack) == 1, "one Common came back")
+	assert(BuildingConfig.Workshop.refundChance > 0 and BuildingConfig.Workshop.refundChance < 0.5)
+end
+
+tests["Buildings: old saves get the buildings record"] = function()
+	local DataSchema = require("../src/shared/DataSchema")
+	local d: any = DataSchema.template()
+	assert(DataSchema.validate(d), "a new save is valid")
+	d.buildings.pondSince = -1
+	assert(not DataSchema.validate(d), "a bad pond clock is refused")
+end
+
 return tests
