@@ -147,6 +147,10 @@ function ShopService.apply(player: Player)
 	end
 	local fx = Collectables.effects(data, cfg)
 	player:SetAttribute("GlideFall", fx.glideFall)
+	-- D7 cloud skin: every client recolours this player's pet from it
+	local skinItem = cfg.Items[data.shop.equipped.skin or ""]
+	local c = skinItem and skinItem.color
+	player:SetAttribute("PetSkin", if c then Color3.fromRGB(c[1], c[2], c[3]) else nil)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = fx.walkSpeed * towFactor(player)
@@ -345,6 +349,36 @@ function ShopService.start()
 	end
 	DataService.onLoaded(function(player)
 		ShopService.apply(player)
+	end)
+	-- D7: the Supporter Pack's looks, given once its owner's save is loaded
+	local function supporterLooks(player: Player)
+		local pass = (RobuxConfig :: any).Passes.SupporterPack
+		if not (pass and pass.id > 0 and BoostService.owned(player).SupporterPack) then
+			return
+		end
+		if not DataService.isLoaded(player) then
+			return
+		end
+		local gave = false
+		DataService.update(player, function(d)
+			for id, item in cfg.Items do
+				if item.supporterOnly and (d.shop.owned[id] or 0) < 1 then
+					d.shop.owned[id] = 1
+					gave = true
+				end
+			end
+		end)
+		if gave then
+			ShopService.apply(player)
+		end
+	end
+	BoostService.onChanged(function(player)
+		if player then
+			supporterLooks(player)
+		end
+	end)
+	DataService.onLoaded(function(player)
+		supporterLooks(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)

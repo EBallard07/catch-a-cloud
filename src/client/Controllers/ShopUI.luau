@@ -81,6 +81,9 @@ local function priceText(item: any): string
 	if item.stormOnly then
 		return "Storm prize"
 	end
+	if item.supporterOnly then
+		return "Supporter"
+	end
 	return if (item.robuxProduct or 0) > 0 then "Robux" else "Soon"
 end
 
@@ -116,7 +119,8 @@ local function draw()
 			local have = (owned[item.id] or 0) > 0
 			row.wear.Visible = have
 			row.wear.Text = if equipped[item.slot] == item.id then "Take off" else "Wear"
-			row.buy.Visible = not have or (item.robuxProduct == nil and not item.stormOnly)
+			row.buy.Visible = not have
+				or (item.robuxProduct == nil and not item.stormOnly and not item.supporterOnly)
 		end
 	end
 	for kind, tab in tabs do
@@ -130,6 +134,10 @@ end
 local function buy(item: any)
 	if item.stormOnly then
 		HudController.showFeedback("Win it by driving off the Storm King at the plaza!", C.Lilac)
+		return
+	end
+	if item.supporterOnly then
+		HudController.showFeedback("It comes with the Supporter Pack (Boosts tab).", C.Lilac)
 		return
 	end
 	if not item.sunbeams then
@@ -252,6 +260,17 @@ local function buildPage(kind: string, parent: Instance): ScrollingFrame
 		local buyButton = smallButton(buttons, "Buy", priceText(item), 106, C.Sun)
 		buyButton.LayoutOrder = 2
 		buyButton.TextScaled = true
+		if (item.robuxProduct or 0) > 0 then
+			-- D8: the Robux price is read live from Roblox, never typed in code
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfo(item.robuxProduct, Enum.InfoType.Product)
+				end)
+				if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+					buyButton.Text = "R$ " .. tostring(info.PriceInRobux)
+				end
+			end)
+		end
 		buyButton.Activated:Connect(function()
 			buy(item)
 		end)
