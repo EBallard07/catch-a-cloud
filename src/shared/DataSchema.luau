@@ -97,7 +97,7 @@ for _, id in DataSchema.VARIANTS do
 end
 
 export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
-export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string? } -- tier: D31, nil = Common
+export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string?, lucky: boolean? } -- tier: D31, nil = Common; lucky: caught with paid luck (D7)
 export type Data = {
 	version: number,
 	currency: number,
@@ -477,6 +477,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 		if cloud.tier ~= nil and not (RarityConfig :: any).Tiers[cloud.tier] then
 			return false, "bad_cloud_entry"
 		end
+		if cloud.lucky ~= nil and cloud.lucky ~= true then
+			return false, "bad_cloud_entry"
+		end
 	end
 	if type(data.plots) ~= "table" or #data.plots ~= DataSchema.PLOT_COUNT then
 		return false, "bad_plots"
@@ -719,13 +722,15 @@ end
 -- the type is unknown. Owned clouds are never removed to make room.
 -- `variant` is "Golden" or "Rainbow" (D23), or nil for a normal cloud.
 -- `tier` is a rarity tier (D31); nil or the lowest tier is stored as nil.
+-- `lucky` marks a cloud caught with paid luck (D7); it keeps the mark for life.
 function DataSchema.addCloud(
 	data: Data,
 	cloudType: string,
 	now: number,
 	cap: number,
 	variant: string?,
-	tier: string?
+	tier: string?,
+	lucky: boolean?
 ): string?
 	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
 		return nil
@@ -741,7 +746,13 @@ function DataSchema.addCloud(
 	end
 	local uid = tostring(data.nextCloudUid)
 	data.nextCloudUid += 1
-	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant, tier = tier }
+	data.clouds[uid] = {
+		type = cloudType,
+		caughtAt = now,
+		variant = variant,
+		tier = tier,
+		lucky = if lucky == true then true else nil,
+	}
 	return uid
 end
 

@@ -11,6 +11,7 @@ Assets.init()
 local order = {
 	"Telemetry",
 	"DataService",
+	"BoostService", -- D7: passes, Roblox policy and Server Luck (all off until Emile creates them)
 	"WorldService",
 	"InventoryService",
 	"EconomyService",

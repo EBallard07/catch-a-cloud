@@ -19,6 +19,7 @@ local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
@@ -41,6 +42,7 @@ type Challenge = {
 	style: string, -- always "Track" (D27); kept so Telemetry lines up with older events
 	variant: string?, -- Golden or Rainbow when the catch began (D23); kept even if it ends mid-minigame
 	tier: string, -- rarity rolled when the catch began (D31); locked like the variant
+	lucky: boolean, -- paid luck was part of the roll (D7): the cloud is marked lucky
 	startTime: number, -- server time the minigame begins
 	seed: number,
 	trackDifficulty: number,
@@ -115,7 +117,8 @@ local function grant(
 		Telemetry.catchResult(player, challenge.style, false, { reason = "other_world" })
 		return { success = false, reason = "other_world" }
 	end
-	local reward = EconomyService.rewardCatch(player, cloud, challenge.variant, challenge.tier)
+	local reward =
+		EconomyService.rewardCatch(player, cloud, challenge.variant, challenge.tier, challenge.lucky)
 	if not reward.granted then
 		Telemetry.catchResult(player, challenge.style, false, { reason = "save_unavailable" })
 		return { success = false, reason = "not_ready" }
@@ -195,9 +198,12 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	-- D31: the rarity is rolled now and locked; starter clouds stay Common
 	local netTier = UpgradeConfig.net.tiers[if data then data.upgrades.net else 0]
 	local luck = if netTier and netTier.luck then netTier.luck else 1
+	-- D7: paid luck (Lucky Catch, Server Luck) multiplies the net's, capped; 1
+	-- for players Roblox restricts from paid random items
+	local paidLuck = if cloud.isStarter then 1 else BoostService.paidLuck(player)
 	local tier = if cloud.isStarter
 		then RarityConfig.StarterTier
-		else Rarity.roll(RarityConfig :: any, math.random(), luck)
+		else Rarity.roll(RarityConfig :: any, math.random(), luck * paidLuck)
 
 	local challenge: Challenge = {
 		id = HttpService:GenerateGUID(false),
@@ -207,6 +213,7 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 		-- a player's very first catch is always Golden (D27 S4b): a big first moment
 		variant = CloudService.variantOf(cloud) or (if data and firstCatch(data) then "Golden" else nil),
 		tier = tier,
+		lucky = paidLuck > 1,
 		startTime = t + CatchConfig.LeadIn,
 		seed = math.random(1, 2 ^ 30),
 		-- the starter cloud wobbles less and has a bigger net so the first catch is easy

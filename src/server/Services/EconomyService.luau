@@ -60,7 +60,8 @@ function EconomyService.rewardCatch(
 	player: Player,
 	cloud: { id: string, cloudType: string, isStarter: boolean },
 	variant: string?,
-	tier: string?
+	tier: string?,
+	lucky: boolean?
 ): CatchReward
 	local reward: CatchReward = {
 		granted = false,
@@ -102,8 +103,15 @@ function EconomyService.rewardCatch(
 		end
 
 		if not full then
-			local uid =
-				DataSchema.addCloud(data, cloud.cloudType, os.time(), DataConfig.CollectionCap, variant, tier)
+			local uid = DataSchema.addCloud(
+				data,
+				cloud.cloudType,
+				os.time(),
+				DataConfig.CollectionCap,
+				variant,
+				tier,
+				lucky
+			)
 			reward.addedToCollection = uid ~= nil
 			reward.uid = uid
 		end

@@ -45,6 +45,8 @@ local specs = {
 	require("./MapPaint.spec"),
 	require("./ModelPaint.spec"),
 	require("./Loaned.spec"),
+	require("./Boosts.spec"),
+	require("./LuckyClouds.spec"),
 }
 
 local passed, failed = 0, 0
