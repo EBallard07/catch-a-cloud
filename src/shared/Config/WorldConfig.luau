@@ -211,6 +211,16 @@ local WorldConfig = {
 	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip
 	TravelCooldown = 2, -- seconds between two trips by one player
 	TouchRange = 7, -- the client asks to travel at this distance from a Gate
+
+	-- How bright the portals are. Their rainbow arches were all Neon, and under
+	-- the place's Bloom they flooded the screen while a player faced them to
+	-- catch the starter cloud. The arches keep their colours but stop glowing;
+	-- the Gate keeps a soft glow so a portal still reads as a door.
+	PortalLook = {
+		ArchMaterial = "SmoothPlastic", -- every Neon part of a portal but its Gate
+		GateTransparency = 0.75, -- at least this see-through (the models use 0.55)
+		SparkleLightEmission = 0.25, -- at most this for the Gate's sparkles (0.6 to 0.7)
+	},
 }
 
 return WorldConfig

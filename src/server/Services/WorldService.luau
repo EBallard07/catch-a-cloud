@@ -12,6 +12,7 @@
 -- leaving owner's island fades out after visitors are sent to the plaza.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -148,12 +149,54 @@ local function fallReset(world: Instance): BasePart
 	return plane
 end
 
+-- Tones a portal down to cfg.PortalLook: the arches stop glowing, the Gate
+-- and its sparkles glow softly (they flooded the screen under Bloom).
+local function softenPortal(model: Instance)
+	local look = cfg.PortalLook
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local material, transparency = Worlds.portalPart(look, d.Name, d.Material.Name, d.Transparency)
+			if material then
+				d.Material = (Enum.Material :: any)[material]
+			end
+			if transparency then
+				d.Transparency = transparency
+			end
+		elseif d:IsA("ParticleEmitter") then
+			d.LightEmission = Worlds.portalSparkle(look, d.LightEmission)
+		end
+	end
+end
+
+-- Lighting's post effects once each: a second Bloom doubles every glow.
+local POST_EFFECTS =
+	{ "BloomEffect", "SunRaysEffect", "ColorCorrectionEffect", "Atmosphere", "DepthOfFieldEffect" }
+local function dropExtraEffects()
+	local children = Lighting:GetChildren()
+	local names = {}
+	for i, child in children do
+		names[i] = child.ClassName
+	end
+	local dropped = {}
+	for _, i in Worlds.extraEffects(names, POST_EFFECTS) do
+		table.insert(dropped, children[i].ClassName)
+		children[i]:Destroy()
+	end
+	if #dropped > 0 then
+		warn(
+			"[WorldService] Lighting had extra copies, removed for this server: "
+				.. table.concat(dropped, ", ")
+		)
+	end
+end
+
 -- A portal's Gate part, tagged so clients can find the ones streamed in.
 local function readGate(model: Instance?, portal: string, key: string)
 	local gate = model and model:FindFirstChild("Gate")
 	if not (gate and gate:IsA("BasePart")) then
 		return
 	end
+	softenPortal(model :: Instance)
 	gate:SetAttribute("Portal", portal)
 	CollectionService:AddTag(gate, "Portal")
 	gates[key] = gate
@@ -312,6 +355,7 @@ function WorldService.init()
 	end
 	readSkyWorlds(world_)
 	buildPortalRings(world_)
+	dropExtraEffects()
 
 	-- falling no longer kills (D21): the plane, and a height check in start()
 	-- for falls fast enough to skip Touched, send the player home
