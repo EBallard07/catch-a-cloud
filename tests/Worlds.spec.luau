@@ -129,4 +129,35 @@ tests["Worlds: Sky World clouds earn their own world's pen rate (D31)"] = functi
 	assert(view.cloudStacks["CottonCandy:Normal:Common"] == 1, "free stack listed")
 end
 
+tests["Worlds: portals stop flooding the screen (glow on catch)"] = function()
+	local look = cfg.PortalLook
+	assert(look.ArchMaterial ~= "Neon", "arches no longer Neon")
+	local m, t = Worlds.portalPart(look, "Arc", "Neon", 0)
+	assert(m == look.ArchMaterial and t == nil, "a Neon arch loses its glow")
+	m, t = Worlds.portalPart(look, "Pad", "SmoothPlastic", 0)
+	assert(m == nil and t == nil, "a plain part is left alone")
+	m, t = Worlds.portalPart(look, "Gate", "Neon", 0.55)
+	assert(m == nil and t == look.GateTransparency, "the Gate keeps Neon, softer")
+	m, t = Worlds.portalPart(look, "Gate", "Neon", 0.9)
+	assert(m == nil and t == nil, "a fainter Gate stays as it is")
+	assert(Worlds.portalSparkle(look, 0.7) == look.SparkleLightEmission, "sparkles capped")
+	assert(Worlds.portalSparkle(look, 0.1) == 0.1, "dim sparkles kept")
+end
+
+tests["Worlds: a second Bloom or other post effect is an extra copy"] = function()
+	local classes = { "BloomEffect", "ColorCorrectionEffect", "Atmosphere" }
+	local names = {
+		"Sky",
+		"BloomEffect",
+		"ColorCorrectionEffect",
+		"BloomEffect",
+		"Atmosphere",
+		"ColorCorrectionEffect",
+		"Sky",
+	}
+	local extra = Worlds.extraEffects(names, classes)
+	assert(#extra == 2 and extra[1] == 4 and extra[2] == 6, "two extras: " .. table.concat(extra, ","))
+	assert(#Worlds.extraEffects({ "BloomEffect", "Sky" }, classes) == 0, "one of each is fine")
+end
+
 return tests
