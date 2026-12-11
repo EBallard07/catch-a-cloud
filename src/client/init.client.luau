@@ -39,6 +39,7 @@ local order = {
 	"DevUI",
 	"CodesUI",
 	"ChatTagController", -- D7: VIP and Supporter chat names
+	"BuildingsController", -- D37: island building news
 	"ShopUI",
 	"TradeUI",
 	"GlideController",

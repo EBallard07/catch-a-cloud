@@ -16,6 +16,8 @@ export type Config = {
 	BaseRate: { [string]: number },
 	VariantIncome: { [string]: number },
 	HoldSeconds: number,
+	HoldSteps: { { level: number, seconds: number } }?,
+	VariantBoost: { level: number, mult: number }?,
 }
 -- what the rules need besides the pen config
 export type Ctx = {
@@ -41,8 +43,30 @@ function Pens.open(ctx: Ctx, data: any): number
 	return Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1, ctx.extra)
 end
 
--- Sunbeams per second a cloud entry earns in a pen.
-function Pens.rate(ctx: Ctx, entry: any): number
+local function levelOf(data: any): number
+	return if type(data) == "table"
+			and type(data.island) == "table"
+			and type(data.island.level) == "number"
+		then data.island.level
+		else 1
+end
+
+-- How long a pen keeps filling at an island level (D37 Pen Barn, Sky Palace).
+function Pens.holdSeconds(cfg: Config, level: any): number
+	local hold = cfg.HoldSeconds
+	if type(level) == "number" then
+		for _, step in cfg.HoldSteps or {} do
+			if level >= step.level and step.seconds > hold then
+				hold = step.seconds
+			end
+		end
+	end
+	return hold
+end
+
+-- Sunbeams per second a cloud entry earns in a pen. `level` is the owner's
+-- island level (D37 Upper Tier); nil counts as no buildings.
+function Pens.rate(ctx: Ctx, entry: any, level: number?): number
 	if type(entry) ~= "table" then
 		return 0
 	end
@@ -52,14 +76,19 @@ function Pens.rate(ctx: Ctx, entry: any): number
 		return 0
 	end
 	local variant = if entry.variant then ctx.cfg.VariantIncome[entry.variant] or 1 else 1
+	local vb = ctx.cfg.VariantBoost
+	if variant > 1 and vb and type(level) == "number" and level >= vb.level then
+		variant *= vb.mult
+	end
 	local boost = if type(ctx.boost) == "number" and ctx.boost > 0 then ctx.boost else 1
 	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier) * boost
 end
 
 -- What a pen holds at `now`: its pending plus what it made since, up to the hold.
 function Pens.held(ctx: Ctx, data: any, pen: Pen, now: number): number
-	local rate = Pens.rate(ctx, data.clouds[pen.uid])
-	local cap = rate * ctx.cfg.HoldSeconds
+	local level = levelOf(data)
+	local rate = Pens.rate(ctx, data.clouds[pen.uid], level)
+	local cap = rate * Pens.holdSeconds(ctx.cfg, level)
 	local made = rate * math.max(0, now - pen.since)
 	return math.min(cap, math.max(0, pen.pending) + made)
 end
@@ -151,7 +180,7 @@ function Pens.cheer(ctx: Ctx, data: any, slot: any, seconds: number, now: number
 	if not pen then
 		return false, "empty"
 	end
-	local rate = Pens.rate(ctx, data.clouds[pen.uid])
+	local rate = Pens.rate(ctx, data.clouds[pen.uid], levelOf(data))
 	if rate <= 0 then
 		return false, "empty"
 	end
@@ -165,7 +194,7 @@ end
 function Pens.totalRate(ctx: Ctx, data: any): number
 	local total = 0
 	for _, pen in data.pens do
-		total += Pens.rate(ctx, data.clouds[pen.uid])
+		total += Pens.rate(ctx, data.clouds[pen.uid], levelOf(data))
 	end
 	return total
 end

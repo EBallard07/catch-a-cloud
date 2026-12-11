@@ -794,7 +794,7 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		local cloud = data.clouds[pen.uid]
 		pens[slot] = {
 			stack = Transfer.stackKey(cloud),
-			rate = Pens.rate(DataSchema.penCtx(), cloud),
+			rate = Pens.rate(DataSchema.penCtx(), cloud, data.island.level),
 			pending = pen.pending,
 			since = pen.since,
 		}

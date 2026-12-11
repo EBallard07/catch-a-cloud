@@ -17,7 +17,9 @@ local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Tow = require(Shared:WaitForChild("Tow"))
 local Transfer = require(Shared:WaitForChild("Transfer"))
+local Island = require(Shared:WaitForChild("Island"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
@@ -224,10 +226,11 @@ local function drawPen(
 		pad:SetAttribute("BackAt", away.backAt)
 		pad:SetAttribute("Pending", state.pending)
 	elseif entry and state then
-		pad:SetAttribute("Rate", Pens.rate(ownerCtx, entry))
+		local level = data.island.level
+		pad:SetAttribute("Rate", Pens.rate(ownerCtx, entry, level))
 		pad:SetAttribute("Pending", state.pending)
 		pad:SetAttribute("Since", state.since)
-		pad:SetAttribute("Hold", Pens.rate(ownerCtx, entry) * PenConfig.HoldSeconds)
+		pad:SetAttribute("Hold", Pens.rate(ownerCtx, entry, level) * Pens.holdSeconds(PenConfig, level))
 		pad:SetAttribute("Stack", Transfer.stackKey(entry))
 		local cloud = PenService.cloudModel(entry)
 		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
@@ -557,8 +560,69 @@ function PenService.rate(entry: any): number
 	return Pens.rate(ctx, entry)
 end
 
+-- D37 Cloud Bridge: landing on your own island pays every pen at once. Pens
+-- whose cloud is out on loan, and anything a full balance can't take, stay put.
+local function collectAll(player: Player): number
+	local paid = 0
+	DataService.update(player, function(data)
+		local t = now()
+		local c = ctxFor(player)
+		for key, pen in data.pens do
+			if not (paused[player] and paused[player][key]) then
+				local amount = Pens.collect(c, data, key, t)
+				local got = pay(data, amount)
+				pen.pending += amount - got
+				paid += got
+			end
+		end
+	end)
+	if paid > 0 then
+		local data = DataService.read(player)
+		Telemetry.economy(
+			player,
+			"Source",
+			"Sunbeams",
+			paid,
+			data and data.currency or 0,
+			"Gameplay",
+			"PenBridge"
+		)
+		QuestService.record(player, "collect", nil, paid)
+		PenService.build(player)(Remotes.get("IslandFeed") :: RemoteEvent):FireClient(player, "bridge", paid)
+	end
+	return paid
+end
+
+local BRIDGE_REACH = 30 -- studs from the home top's centre that count as "landed"
+local function watchBridge()
+	local home: { [Player]: boolean } = {}
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			local data = DataService.read(player)
+			local h = WorldService.getHome(player) :: any
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local here = false
+			if data and h and root and Island.has(IslandConfig, data.island.level, "CloudBridge") then
+				local d = root.Position - h.center
+				here = Vector3.new(d.X, 0, d.Z).Magnitude <= BRIDGE_REACH and math.abs(d.Y) < 20
+			end
+			if here and not home[player] then
+				collectAll(player)
+			end
+			home[player] = here
+		end
+		for player in home do
+			if player.Parent == nil then
+				home[player] = nil
+			end
+		end
+	end
+end
+
 function PenService.start()
-	(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
+	task.spawn(watchBridge)(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
 	(Remotes.get("PlacePen") :: RemoteFunction).OnServerInvoke = onPlace;
 	(Remotes.get("ClearPen") :: RemoteFunction).OnServerInvoke = onClear
 	DataService.onLoaded(function(player)

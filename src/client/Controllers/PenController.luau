@@ -117,7 +117,13 @@ local function drawList()
 	local rows = {}
 	for stack, n in view.cloudStacks or {} do
 		local name, tier, entry = describe(stack)
-		table.insert(rows, { stack = stack, name = name, tier = tier, n = n, rate = Pens.rate(ctx, entry) })
+		table.insert(rows, {
+			stack = stack,
+			name = name,
+			tier = tier,
+			n = n,
+			rate = Pens.rate(ctx, entry, view.island and view.island.level),
+		})
 	end
 	table.sort(rows, function(a, b)
 		if a.rate ~= b.rate then
