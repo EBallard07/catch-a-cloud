@@ -100,6 +100,10 @@ local IslandConfig = {
 	BlobsPerLevel = 8,
 	MaxGrowthParts = 350, -- the streaming budget for one island's growth (Codex review)
 	TopRadius = 18, -- the home island's own top (a 36-stud cylinder)
+	-- D38 (Emile approved 2026-12-11): every home is a full island from level 1,
+	-- as wide as a Sky World's 220-stud top; levels open zones on it
+	FullRadius = 110,
+	RimBlobs = 18, -- soft bumps round the edge so the island isn't a perfect disc
 	RingStep = 4.5, -- studs each level pushes the land outward
 
 	-- decor slots (Island.slotOffset): two on the home top, the rest in rows on

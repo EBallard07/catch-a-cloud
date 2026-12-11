@@ -2,6 +2,7 @@
 -- new cloud types and the save changes that hold them.
 local Worlds = require("../src/shared/Worlds")
 local WorldConfig = require("../src/shared/Config/WorldConfig")
+local IslandConfig = require("../src/shared/Config/IslandConfig")
 local CloudTypes = require("../src/shared/Config/CloudTypes")
 local DataSchema = require("../src/shared/DataSchema")
 
@@ -163,18 +164,19 @@ tests["Worlds: D36 a home keeps its direction on the ring"] = function()
 	assert(x == 84 and z == 0, "ring 0 keeps the placed spot")
 end
 
-tests["Worlds: D36 portal islands clear the home, each other and the back"] = function()
+tests["Worlds: D40 portal islands stand past the full island, spread apart"] = function()
 	local hp = cfg.HomePortals
 	local seen = {}
+	-- the island's rim bumps reach about 12 studs past FullRadius - 4
+	assert(hp.ring - hp.islandRadius >= IslandConfig.FullRadius + 12, "gate isles sit on the island's rim")
 	for i, slot in hp.slots do
-		assert(math.abs(slot.angle) < 130, slot.portal .. " leaves the back free for grown land")
 		local f, rgt = Worlds.portalOffset(slot.angle, hp.ring)
 		assert(math.abs(math.sqrt(f * f + rgt * rgt) - hp.ring) < 1e-6, "on the ring")
 		for j, other in hp.slots do
 			if j > i then
 				local f2, r2 = Worlds.portalOffset(other.angle, hp.ring)
 				local d = math.sqrt((f - f2) ^ 2 + (rgt - r2) ^ 2)
-				assert(d > 2 * hp.islandRadius + 4, slot.portal .. " and " .. other.portal .. " overlap")
+				assert(d >= 90, slot.portal .. " and " .. other.portal .. " are bunched together")
 			end
 		end
 		assert(not seen[slot.portal], "one gate each")

@@ -25,6 +25,7 @@ local FallCheck = require(Shared:WaitForChild("FallCheck"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
+local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
@@ -263,7 +264,9 @@ local function buildPortalRings(world: Instance)
 		return if m and m:IsA("Model") then m else nil
 	end
 	for _, home in homes do
-		ringGates[home] = HomePortals.build(home.model, home.center, home.front, home.radius, template)
+		-- D38: bridges start at the full island's edge
+		local edge = math.max(home.radius, IslandConfig.FullRadius)
+		ringGates[home] = HomePortals.build(home.model, home.center, home.front, edge, template)
 	end
 end
 

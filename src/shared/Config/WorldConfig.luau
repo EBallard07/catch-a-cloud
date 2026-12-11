@@ -180,28 +180,32 @@ local WorldConfig = {
 	-- D36: a home island is shown only while its owner is in the server
 	HideFreeHomes = true, -- false brings back the old labelled "Free island" homes
 	HomeFadeTime = 1.2, -- seconds a leaving owner's island takes to fade out
-	HomeEvacuateMargin = 50, -- studs past the island top that count as standing on it (level 10 land reaches ~70)
+	HomeEvacuateMargin = 135, -- studs past the island top that count as standing on it (D38 land and gate isles reach ~153)
 
 	-- D36 (revised 2026-12-10, Master: "The plaza should be a completely separate
 	-- world that you teleport to. Your home island is where you start. Each
 	-- portal should be where the home slot islands are."): every home stands
 	-- alone, far from the plaza and the other homes, ringed by portal islands.
-	HomeRing = 1050, -- studs from the plaza centre to each home; 0 keeps homes where placed
-	HomeReach = 100, -- every part of a home (grown land, portal ring) lies within this (flat)
+	-- D38 made homes 220 studs wide, so the ring moved out past the Sky Worlds
+	-- (about 1600 out) to keep homes out of each other's streaming range
+	HomeRing = 3200, -- studs from the plaza centre to each home; 0 keeps homes where placed
+	HomeReach = 155, -- every part of a home (its land, portal ring) lies within this (flat)
 	PlazaName = "Grand Sky Plaza",
 	HomePortals = {
-		ring = 62, -- studs from the home centre to each portal island's centre
-		islandRadius = 11,
+		-- D40 (Emile approved 2026-12-11): gates spread far apart round the full
+		-- island, each on its own islet past the edge, joined by a bridge
+		ring = 140, -- studs from the home centre to each portal island's centre
+		islandRadius = 13,
 		bridgeWidth = 6,
 		-- angle in degrees from the home's front (the way its spawn faces);
-		-- the back stays free for grown land (D27 S5 fans away from the front)
+		-- six gates evenly round the island, about 140 studs apart
 		slots = {
 			{ portal = "Plaza", angle = 0 },
-			{ portal = "CandySky", angle = 40 },
-			{ portal = "StarryNight", angle = -40 },
-			{ portal = "RainbowFalls", angle = 80 },
-			{ portal = "SnowglobeHills", angle = -80 },
-			{ portal = "BubbleBay", angle = 115 },
+			{ portal = "CandySky", angle = 60 },
+			{ portal = "StarryNight", angle = -60 },
+			{ portal = "RainbowFalls", angle = 120 },
+			{ portal = "SnowglobeHills", angle = -120 },
+			{ portal = "BubbleBay", angle = 180 },
 		},
 	},
 	-- D41 (Emile approved 2026-12-11): the My Island panel's Teleport home

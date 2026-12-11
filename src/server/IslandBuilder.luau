@@ -1,11 +1,11 @@
 --!strict
--- Builds a home island's extra land from its level (D27 S5). The land grows
--- outward, in a fan away from the shared island, so neighbouring homes never
--- touch: the gap between petals widens with distance from the hub. Soft grassy
--- blobs on rocky bottoms, one ring per level; level 5 adds a pond and a
--- waterfall, level 8 a second floating tier with a bridge, level 10 a little
--- Sky Palace. Seeded by the home's index, so an island looks the same on every
--- visit. Server only; everything sits in <home>/IslandGrowth.
+-- Builds a home island's land (D27 S5, D38). D38 (Emile approved 2026-12-11):
+-- every home is a full island from level 1, as big as a Sky World (FullRadius),
+-- and levels open zones on it instead of adding land: decor rows the level
+-- hasn't reached sit under cloud fog with an "Opens at level N" sign. Level 5
+-- adds a pond and a waterfall, level 8 a second floating tier with a bridge,
+-- level 10 a little Sky Palace. Seeded by the home's index, so an island looks
+-- the same on every visit. Server only; everything sits in <home>/IslandGrowth.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +31,8 @@ local WOOD = Color3.fromRGB(196, 150, 104)
 
 local TOP_RADIUS = IslandConfig.TopRadius
 local RING_STEP = IslandConfig.RingStep
+local FULL_RADIUS = IslandConfig.FullRadius
+local FOG = Color3.fromRGB(250, 250, 255)
 
 local function part(props: { [string]: any }, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -78,7 +80,8 @@ function IslandBuilder.slotPosition(centre: Vector3, outward: Vector3, n: number
 end
 
 -- The home's little fence along its outward edge would block the walk onto
--- grown land, so it hides from level 2 (and comes back when the home is freed).
+-- the land round it. With D38's full island it is always hidden (it comes back
+-- when the home is freed).
 function IslandBuilder.setFence(model: Model, shown: boolean)
 	local fence = model:FindFirstChild("Fence")
 	if not fence then
@@ -278,6 +281,61 @@ end
 -- Rebuilds the growth for `level` on a home model. `centre` is the top
 -- surface centre, `front` the unit vector toward the shared island, `seed` the
 -- home index. Returns the number of parts built.
+-- The lowest island level whose decor slots reach slot `n`.
+local function levelForSlot(n: number): number
+	for level = 1, IslandConfig.MaxLevel do
+		if Island.slots(IslandConfig :: any, level) >= n then
+			return level
+		end
+	end
+	return IslandConfig.MaxLevel
+end
+
+-- A soft cloud bank over a zone the island level hasn't opened yet (D38).
+local function fogPuff(pos: Vector3, parent: Instance)
+	for i, offset in { Vector3.new(0, 1.6, 0), Vector3.new(2.6, 1, 0.8), Vector3.new(-2.4, 1.1, -0.6) } do
+		part({
+			Name = "Fog",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * (if i == 1 then 6 else 4.4),
+			CFrame = CFrame.new(pos + offset),
+			Color = FOG,
+			Transparency = 0.1,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}, parent)
+	end
+end
+
+local function zoneSign(pos: Vector3, level: number, parent: Instance)
+	local anchor = part({
+		Name = "ZoneSign",
+		Size = Vector3.one,
+		CFrame = CFrame.new(pos + Vector3.new(0, 6, 0)),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, parent)
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(170, 36)
+	board.MaxDistance = 120
+	board.Parent = anchor
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	text.BackgroundTransparency = 0.15
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(80, 70, 110)
+	text.Text = "Opens at level " .. level
+	text.Parent = board
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = text
+end
+
 function IslandBuilder.build(
 	model: Model,
 	centre: Vector3,
@@ -289,29 +347,36 @@ function IslandBuilder.build(
 	if old then
 		old:Destroy()
 	end
-	IslandBuilder.setFence(model, level <= 1)
-	if level <= 1 then
-		return 0
-	end
+	IslandBuilder.setFence(model, false)
 	local folder = Instance.new("Folder")
 	folder.Name = "IslandGrowth"
 	local rng = Random.new(seed * 7919 + 13)
 	local outward = outwardOf(front)
 	local right = Vector3.new(-outward.Z, 0, outward.X)
 	local top = centre.Y
-	for ring = 2, math.min(level, IslandConfig.MaxLevel) do
-		local d = TOP_RADIUS + (ring - 1) * RING_STEP
-		local spread = math.rad(28 + ring * 3)
-		local count = IslandConfig.BlobsPerLevel
-		for i = 1, count do
-			local a = -spread + (i - 1) / (count - 1) * spread * 2 + rng:NextNumber(-0.05, 0.05)
-			local dir = outward * math.cos(a) + right * math.sin(a)
-			local pos = centre + dir * (d + rng:NextNumber(-1.5, 1.5))
-			local colour = if (i + ring) % 2 == 0 then GRASS else GRASS_LIGHT
-			blob(pos, rng:NextNumber(11, 15), top, colour, folder)
+	level = math.clamp(level, 1, IslandConfig.MaxLevel)
+	-- D38: the full island, a hair under the home top so the two never flicker
+	blob(centre, FULL_RADIUS * 2, top - 0.05, GRASS, folder)
+	local rim = IslandConfig.RimBlobs
+	for i = 1, rim do
+		local a = (i - 1) / rim * math.pi * 2 + rng:NextNumber(-0.06, 0.06)
+		local dir = outward * math.cos(a) + right * math.sin(a)
+		local pos = centre + dir * (FULL_RADIUS - rng:NextNumber(4, 8))
+		blob(pos, rng:NextNumber(24, 32), top - 0.1, if i % 2 == 0 then GRASS else GRASS_LIGHT, folder)
+	end
+	-- zones the level hasn't opened: fog on each slot, one sign per decor row
+	local signed: { [number]: boolean } = {}
+	for n = Island.slots(IslandConfig :: any, level) + 1, Island.slots(IslandConfig :: any, IslandConfig.MaxLevel) do
+		local pos = IslandBuilder.slotPosition(centre, outward, n)
+		fogPuff(pos, folder)
+		local _, _, rowD = Island.slotOffset(IslandConfig :: any, n)
+		if not signed[rowD] then
+			signed[rowD] = true
+			zoneSign(pos, levelForSlot(n), folder)
 		end
 	end
-	local far = TOP_RADIUS + (math.min(level, IslandConfig.MaxLevel) - 1) * RING_STEP
+	-- the pond, tier and palace keep the spots they had on level 10 land
+	local far = TOP_RADIUS + (IslandConfig.MaxLevel - 1) * RING_STEP
 	-- a point `d` studs out, `degrees` to the right of the outward line
 	local function at(d: number, degrees: number): Vector3
 		local a = math.rad(degrees)
@@ -331,7 +396,7 @@ function IslandBuilder.build(
 			Transparency = 0.2,
 			CanCollide = false,
 		}, folder)
-		local edge = at(far + 6, pondCfg.angle)
+		local edge = at(FULL_RADIUS + 2, pondCfg.angle)
 		part({
 			Name = "Waterfall",
 			Size = Vector3.new(5, 26, 0.6),
