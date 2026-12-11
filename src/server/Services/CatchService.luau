@@ -185,6 +185,10 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	if cloud.world ~= WorldService.worldOf(player) then
 		return nil, "other_world"
 	end
+	-- D37: a Nursery cloud is its island owner's alone
+	if cloud.onlyFor and cloud.onlyFor ~= player.UserId then
+		return nil, "not_yours"
+	end
 	if CatchConfig.PerPlayerCatches and (state.recatchUntil[cloudId] or 0) > t then
 		return nil, "recently_caught"
 	end

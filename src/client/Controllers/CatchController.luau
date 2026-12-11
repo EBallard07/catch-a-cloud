@@ -36,6 +36,7 @@ local REASON_TEXT = {
 	out_of_range = "Get a little closer!",
 	not_ready = "Loading your save, one moment...",
 	recently_caught = "You just caught that one!",
+	not_yours = "That Nursery cloud is waiting for its island's owner.",
 	cooldown = "One moment...",
 	no_cloud = "That cloud drifted away.",
 	missed = "So close! Try again.",
