@@ -201,7 +201,7 @@ local WorldConfig = {
 	-- D36: a home island is shown only while its owner is in the server
 	HideFreeHomes = true, -- false brings back the old labelled "Free island" homes
 	HomeFadeTime = 1.2, -- seconds a leaving owner's island takes to fade out
-	HomeEvacuateMargin = 135, -- studs past the island top that count as standing on it (D38 land and gate isles reach ~153)
+	HomeEvacuateMargin = 290, -- studs past the island top that count as standing on it (land and gate isles reach ~305)
 
 	-- D36 (revised 2026-12-10, Master: "The plaza should be a completely separate
 	-- world that you teleport to. Your home island is where you start. Each
@@ -210,16 +210,18 @@ local WorldConfig = {
 	-- D38 made homes 220 studs wide, so the ring moved out past the Sky Worlds
 	-- (about 1600 out) to keep homes out of each other's streaming range
 	HomeRing = 3200, -- studs from the plaza centre to each home; 0 keeps homes where placed
-	HomeReach = 155, -- every part of a home (its land, portal ring) lies within this (flat)
+	HomeReach = 310, -- every part of a home (its land, lobes, portal ring) lies within this (flat)
 	PlazaName = "Grand Sky Plaza",
 	HomePortals = {
 		-- D40 (Emile approved 2026-12-11): gates spread far apart round the full
 		-- island, each on its own islet past the edge, joined by a bridge
-		ring = 140, -- studs from the home centre to each portal island's centre
+		-- Emile, 2026-12-11 23:36 UTC: "spread the portals out more"
+		ring = 290, -- studs from the home centre to each portal island's centre
 		islandRadius = 13,
 		bridgeWidth = 6,
 		-- angle in degrees from the home's front (the way its spawn faces);
-		-- six gates evenly round the island, about 140 studs apart
+		-- six gates evenly round the island, about 290 studs apart, each in a
+		-- gap between two of the island's lobes (IslandConfig.Lobes)
 		slots = {
 			{ portal = "Plaza", angle = 0 },
 			{ portal = "CandySky", angle = 60 },

@@ -147,14 +147,17 @@ tests["Worlds: Sky World clouds earn their own world's pen rate (D31)"] = functi
 end
 
 tests["Worlds: D36 a leaving owner's island clears only who stands on it"] = function()
-	local home = { x = 84, z = 0, r = 18 }
-	local plaza = { x = 0, z = 0, r = 70 }
+	-- homes as they really stand: on the HomeRing, round a 500-stud plaza
+	local R = cfg.HomeRing
+	local home = { x = R, z = 0, r = 18 }
+	local plaza = { x = 0, z = 0, r = 250 }
 	local m = cfg.HomeEvacuateMargin
-	assert(Worlds.standsOnHome(84, 0, home, m, plaza), "middle of the island")
-	assert(Worlds.standsOnHome(84 + 18 + m - 1, 0, home, m, plaza), "far edge of grown land")
-	assert(not Worlds.standsOnHome(84 + 18 + m + 1, 0, home, m, plaza), "past the grown land")
-	assert(not Worlds.standsOnHome(60, 0, home, m, plaza), "on the plaza next to it")
-	assert(not Worlds.standsOnHome(-84, 0, home, m, plaza), "another home")
+	assert(Worlds.standsOnHome(R, 0, home, m, plaza), "middle of the island")
+	assert(Worlds.standsOnHome(R + 18 + m - 1, 0, home, m, plaza), "far edge of the land and gates")
+	assert(not Worlds.standsOnHome(R + 18 + m + 1, 0, home, m, plaza), "past the land and gates")
+	assert(not Worlds.standsOnHome(60, 0, home, m, plaza), "on the plaza")
+	local a = math.rad(45) -- the next home slot of eight
+	assert(not Worlds.standsOnHome(R * math.cos(a), R * math.sin(a), home, m, plaza), "another home")
 end
 
 tests["Worlds: D36 hiding settings are sane"] = function()
@@ -265,6 +268,30 @@ tests["D41: no My Island gates, and a teleport home cooldown"] = function()
 	assert(cfg.PlazaHomeGate == nil, "the plaza still has a My Island gate")
 	assert(cfg.HideWorldHomePortals == true, "Sky World Home portals still show")
 	assert(cfg.HomeTeleportCooldown >= cfg.TravelCooldown, "teleport home is faster than a trip")
+end
+
+tests["Worlds: the bigger home's lobes sit between the gates and clear of them"] = function()
+	local hp = cfg.HomePortals
+	-- island angles count from the side away from the spawn, gates from the
+	-- spawn side, so a lobe at island angle a is at gate angle a + 180
+	for _, lobe in IslandConfig.Lobes do
+		local a = math.rad(lobe.angle)
+		local lf, lr = -math.cos(a) * lobe.d, -math.sin(a) * lobe.d
+		assert(lobe.d + lobe.radius + 4 <= cfg.HomeReach, "a lobe reaches past the home's reach")
+		for _, slot in hp.slots do
+			local f, r = Worlds.portalOffset(slot.angle, hp.ring)
+			local gap = math.sqrt((f - lf) ^ 2 + (r - lr) ^ 2) - lobe.radius - hp.islandRadius
+			assert(gap >= 30, ("the %s gate is %.0f studs from a lobe"):format(slot.portal, gap))
+			-- the bridge runs straight out from the core: it must not cross a lobe
+			local along = (lf * f + lr * r) / hp.ring
+			local off = math.abs(lf * r - lr * f) / hp.ring
+			assert(along < 0 or off > lobe.radius + hp.bridgeWidth, slot.portal .. " bridge crosses a lobe")
+		end
+	end
+	local f1, r1 = Worlds.portalOffset(hp.slots[1].angle, hp.ring)
+	local f2, r2 = Worlds.portalOffset(hp.slots[2].angle, hp.ring)
+	assert(math.sqrt((f1 - f2) ^ 2 + (r1 - r2) ^ 2) >= 250, "gates are not spread out")
+	assert(IslandConfig.FullRadius * 2 >= 300, "the home core shrank")
 end
 
 return tests

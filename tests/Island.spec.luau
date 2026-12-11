@@ -93,7 +93,8 @@ tests["Island: score counts level, decor, book entries and hearts"] = function()
 end
 
 tests["Island: D38 the full island stays inside the streaming part budget"] = function()
-	local land = 2 + IslandConfig.RimBlobs * 2 -- the main disc and the rim, land and rock each
+	-- the core and its rim, then each lobe and its rim: land and rock each
+	local land = 2 + IslandConfig.RimBlobs * 2 + #IslandConfig.Lobes * (1 + IslandConfig.LobeRimBlobs) * 2
 	local locked = Island.slots(IslandConfig, IslandConfig.MaxLevel) - Island.slots(IslandConfig, 1)
 	local fog = locked * 3 + #IslandConfig.SlotRows -- three puffs a slot, a sign a row (level 1, the most)
 	local extras = 2 + 2 + 1 + 1 + 8 -- pond, tier, bridge, palace, towers and roofs

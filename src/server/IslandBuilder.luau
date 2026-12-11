@@ -364,6 +364,21 @@ function IslandBuilder.build(
 		local pos = centre + dir * (FULL_RADIUS - rng:NextNumber(4, 8))
 		blob(pos, rng:NextNumber(24, 32), top - 0.1, if i % 2 == 0 then GRASS else GRASS_LIGHT, folder)
 	end
+	-- the lobes that make the island more than a circle, each with a soft rim
+	for _, lobe in IslandConfig.Lobes do
+		local a = math.rad(lobe.angle)
+		local dir = outward * math.cos(a) + right * math.sin(a)
+		local mid = centre + dir * lobe.d
+		blob(mid, lobe.radius * 2, top - 0.08, GRASS, folder)
+		local n = IslandConfig.LobeRimBlobs
+		for i = 1, n do
+			-- spread over the lobe's outer half only; the inner half meets the core
+			local t = a + math.rad(-80 + (i - 1) * (160 / math.max(n - 1, 1)))
+			local edgeDir = outward * math.cos(t) + right * math.sin(t)
+			local pos = mid + edgeDir * (lobe.radius - rng:NextNumber(4, 8))
+			blob(pos, rng:NextNumber(20, 28), top - 0.1, if i % 2 == 0 then GRASS else GRASS_LIGHT, folder)
+		end
+	end
 	-- zones the level hasn't opened: fog on each slot, one sign per decor row
 	local signed: { [number]: boolean } = {}
 	for n = Island.slots(IslandConfig :: any, level) + 1, Island.slots(IslandConfig :: any, IslandConfig.MaxLevel) do
