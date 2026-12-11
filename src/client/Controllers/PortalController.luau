@@ -94,9 +94,6 @@ local function drawLabel(gate: BasePart)
 	elseif portal == "Plaza" then -- D36: the portal ring round each home
 		text.Text = cfg.PlazaName
 		return
-	elseif portal == "MyIsland" then
-		text.Text = "My Island"
-		return
 	end
 	local def = cfg.Worlds[portal]
 	if not def then

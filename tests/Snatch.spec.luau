@@ -155,4 +155,15 @@ tests["Snatch: owners of every loan a player is in, both sides (Codex review)"] 
 	assert(#Snatch.ownersOf(st, ALEX) == 1 and #Snatch.ownersOf(st, 99) == 0)
 end
 
+tests["D41: a teleport right after a snatch leaves the cloud behind"] = function()
+	local st = Snatch.new()
+	assert(not Snatch.leftBehind(cfg, st, SAM, T0), "no loan, nothing to leave")
+	Snatch.start(cfg, st, attempt(), nil, { type = "Sunny" }, T0)
+	assert(Snatch.leftBehind(cfg, st, SAM, T0 + 1), "a fresh snatch rode a teleport")
+	assert(not Snatch.leftBehind(cfg, st, SAM, T0 + cfg.TeleportKeepSeconds), "an older tow can come home")
+	assert(not Snatch.leftBehind(cfg, st, OWNER, T0 + 1), "the owner's own trip is not a borrower's")
+	Snatch.arrive(cfg, st, SAM, T0 + 2)
+	assert(not Snatch.leftBehind(cfg, st, SAM, T0 + 3), "a cloud already in the visitor pen stays")
+end
+
 return tests

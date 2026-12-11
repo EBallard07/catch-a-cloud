@@ -202,10 +202,12 @@ local WorldConfig = {
 			{ portal = "RainbowFalls", angle = 80 },
 			{ portal = "SnowglobeHills", angle = -80 },
 			{ portal = "BubbleBay", angle = 115 },
-			{ portal = "MyIsland", angle = -115 },
 		},
 	},
-	PlazaHomeGate = { x = -41.4, z = 34.7 }, -- the plaza's "My Island" portal, from the plaza centre
+	-- D41 (Emile approved 2026-12-11): the My Island panel's Teleport home
+	-- button replaces every "My Island" gate and each Sky World's Home portal
+	HomeTeleportCooldown = 5, -- seconds between two Teleport home taps
+	HideWorldHomePortals = true,
 	PlazaFallReach = 130, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
 
 	-- D36 slice 3 (B1): the plaza grows into one big shared island. The old

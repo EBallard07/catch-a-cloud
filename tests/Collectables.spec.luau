@@ -222,4 +222,30 @@ tests["Shop: D7 Robux looks and skins are off, looks only and never traded"] = f
 	assert(Collectables.unequip(d, "skin", cfg) and d.shop.equipped.skin == nil, "the skin couldn't come off")
 end
 
+tests["D45: coils, shoes and the glider each have their own Movement slot"] = function()
+	local d = rich()
+	for _, id in { "SuperCoil", "SpeedShoes", "Glider" } do
+		assert(cfg.Items[id].kind == "Movement", id .. " is not a Movement item")
+		buy(d, id)
+		assert(Collectables.equip(d, id, cfg), id .. " couldn't be worn")
+	end
+	assert(d.shop.equipped.coil == "SuperCoil" and d.shop.equipped.speed == "SpeedShoes")
+	assert(d.shop.equipped.glide == "Glider", "the glider took the shoes' slot")
+	local fx = Collectables.effects(d, cfg)
+	assert(fx.walkSpeed == 19 and fx.glideFall == cfg.MinGlideFall and math.abs(fx.jumpBoost - 0.3) < 1e-9)
+	assert(not table.find(cfg.Kinds, "Coil"), "Coils is still its own shop tab")
+end
+
+tests["D45: an item worn in the old movement slot moves to its own slot"] = function()
+	local shop = Collectables.clean(
+		{ owned = { Glider = 1, JumpCoil = 1 }, equipped = { movement = "Glider", coil = "JumpCoil" } },
+		cfg
+	)
+	assert(
+		shop.equipped.glide == "Glider" and shop.equipped.movement == nil,
+		"the glider stayed in the old slot"
+	)
+	assert(shop.equipped.coil == "JumpCoil")
+end
+
 return tests

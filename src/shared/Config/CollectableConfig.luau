@@ -4,8 +4,10 @@
 -- then the game draws a simple stand-in. Effects are a "small edge" and are
 -- capped below, whatever an item says. None of them touch the catch minigame.
 --
--- kind: Coil, Movement, Pet or Cosmetic. slot: where it is worn (one item per
--- slot). Pets have no slot: buying one adds that cloud to your collection, so
+-- kind: Movement, Pet or Cosmetic. slot: where it is worn (one item per
+-- slot). D45 (Emile approved 2026-12-11): coils are movement items, so Movement
+-- has three slots: jump (coils, slot key "coil" kept for old saves), speed and
+-- glide. Pets have no slot: buying one adds that cloud to your collection, so
 -- it can be picked in the Pets window like a caught one.
 -- robuxProduct: a developer product id for a looks-only cosmetic (direct sale,
 -- never random). 0 means off: Master creates the product, then fills it in.
@@ -31,10 +33,12 @@ export type Item = {
 }
 
 local CollectableConfig = {
-	Kinds = { "Coil", "Movement", "Pet", "Cosmetic" },
-	KindNames = { Coil = "Coils", Movement = "Movement", Pet = "Pets", Cosmetic = "Looks" },
+	Kinds = { "Movement", "Pet", "Cosmetic" },
+	KindNames = { Movement = "Movement", Pet = "Pets", Cosmetic = "Looks" },
+	-- D45: what each Movement slot is called in the shop and Inventory
+	SlotNames = { coil = "Jump", speed = "Speed", glide = "Glide" },
 	-- skin: D7 pet colour; theme: D7 home island colours
-	Slots = { "coil", "movement", "trail", "aura", "hat", "skin", "theme" },
+	Slots = { "coil", "speed", "glide", "trail", "aura", "hat", "skin", "theme" },
 	MaxOwned = 99, -- of one item (spares can be traded or gifted)
 
 	BaseWalkSpeed = 16,
@@ -45,7 +49,7 @@ local CollectableConfig = {
 	Items = {
 		JumpCoil = {
 			id = "JumpCoil",
-			kind = "Coil",
+			kind = "Movement",
 			slot = "coil",
 			displayName = "Jump Coil",
 			icon = "🌀",
@@ -59,7 +63,7 @@ local CollectableConfig = {
 		},
 		SuperCoil = {
 			id = "SuperCoil",
-			kind = "Coil",
+			kind = "Movement",
 			slot = "coil",
 			displayName = "Super Coil",
 			icon = "🌪️",
@@ -73,10 +77,10 @@ local CollectableConfig = {
 		SpeedShoes = {
 			id = "SpeedShoes",
 			kind = "Movement",
-			slot = "movement",
+			slot = "speed",
 			displayName = "Speed Shoes",
 			icon = "👟",
-			order = 1,
+			order = 3,
 			sunbeams = 1000,
 			effect = { walkSpeed = 19 },
 			color = { 255, 120, 120 },
@@ -84,10 +88,10 @@ local CollectableConfig = {
 		Glider = {
 			id = "Glider",
 			kind = "Movement",
-			slot = "movement",
+			slot = "glide",
 			displayName = "Cloud Glider",
 			icon = "🪁",
-			order = 2,
+			order = 4,
 			sunbeams = 3000,
 			fluff = 100,
 			effect = { glideFall = -12 },

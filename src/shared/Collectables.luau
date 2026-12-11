@@ -202,10 +202,11 @@ function Collectables.clean(raw: any, cfg: any, room: number?): Shop
 		end
 	end
 	if type(raw.equipped) == "table" then
-		for slot, id in raw.equipped do
+		for _, id in raw.equipped do
 			local item = if type(id) == "string" then cfg.Items[id] else nil
-			if item and item.slot == slot and out.owned[id] then
-				out.equipped[slot] = id
+			-- D45: an item worn in an old slot ("movement") moves to its own slot
+			if item and item.slot and out.owned[id] then
+				out.equipped[item.slot] = id
 			end
 		end
 	end

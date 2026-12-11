@@ -179,7 +179,7 @@ tests["Worlds: D36 portal islands clear the home, each other and the back"] = fu
 		end
 		assert(not seen[slot.portal], "one gate each")
 		seen[slot.portal] = true
-		assert(slot.portal == "Plaza" or slot.portal == "MyIsland" or cfg.Worlds[slot.portal], slot.portal)
+		assert(slot.portal == "Plaza" or cfg.Worlds[slot.portal], slot.portal)
 	end
 	for _, id in cfg.Order do
 		if id ~= cfg.Hub then
@@ -238,6 +238,15 @@ tests["Worlds: D36 the grown plaza's zones fit and keep apart"] = function()
 		},
 	})
 	assert(#bad == 3, "inside, off the edge and overlapping: " .. table.concat(bad, "; "))
+end
+
+tests["D41: no My Island gates, and a teleport home cooldown"] = function()
+	for _, slot in cfg.HomePortals.slots do
+		assert(slot.portal ~= "MyIsland", "a My Island gate is still on the ring")
+	end
+	assert(cfg.PlazaHomeGate == nil, "the plaza still has a My Island gate")
+	assert(cfg.HideWorldHomePortals == true, "Sky World Home portals still show")
+	assert(cfg.HomeTeleportCooldown >= cfg.TravelCooldown, "teleport home is faster than a trip")
 end
 
 return tests

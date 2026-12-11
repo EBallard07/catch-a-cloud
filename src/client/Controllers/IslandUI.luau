@@ -439,11 +439,36 @@ local function build()
 	row.Padding = UDim.new(0, 10)
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Parent = tabs
+	-- D41 (Emile approved 2026-12-11): My Island takes you home in one tap
+	local goHome = Instance.new("TextButton")
+	goHome.Name = "TeleportHome"
+	goHome.LayoutOrder = 0
+	goHome.Size = UDim2.new(0.31, 0, 0, 44)
+	goHome.TextSize = 20
+	goHome.Text = "Go home"
+	goHome.Parent = tabs
+	UiKit.skinButton(goHome, C.Mint, UiKit.Icons.Island)
+	goHome.Activated:Connect(function()
+		if busy then
+			return
+		end
+		busy = true
+		local remote = Remotes.get("GoHome") :: RemoteFunction
+		local ok, result = pcall(remote.InvokeServer, remote)
+		busy = false
+		if ok and type(result) == "table" and result.ok then
+			panel.Visible = false
+		elseif ok and type(result) == "table" and result.reason == "cooldown" then
+			HudController.showFeedback("One moment...")
+		else
+			HudController.showFeedback("Can't go home right now. Try again.")
+		end
+	end)
 	for i, name in { "Grow", "Decor" } do
 		local b = Instance.new("TextButton")
 		b.Name = name .. "Tab"
 		b.LayoutOrder = i
-		b.Size = UDim2.new(0.48, 0, 0, 44)
+		b.Size = UDim2.new(0.31, 0, 0, 44)
 		b.TextSize = 22
 		b.Text = name
 		b.Parent = tabs

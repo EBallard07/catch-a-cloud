@@ -66,6 +66,8 @@ local skyWorlds: { [string]: SkyWorld } = {}
 local gates: { [string]: BasePart } = {} -- hub portals by world id, and "Home:<world>" in each world
 local current: { [Player]: string } = {}
 local lastTrip: { [Player]: number } = {}
+local lastHome: { [Player]: number } = {} -- D41: last Teleport home
+local tripListeners: { (Player) -> () } = {}
 local travelling: { [Player]: number } = {} -- os.clock until which falls are ignored
 local owners: { [Player]: Home } = {}
 local homesFolder: Instance? = nil -- Workspace/World/Homes, where shown homes live
@@ -251,8 +253,9 @@ local function readSpots(model: Model, center: Vector3, radius: number): { World
 	return spots
 end
 
--- D36: a portal ring round every home, and a "My Island" portal on the plaza,
--- copied from the plaza's own portal art.
+-- D36: a portal ring round every home, copied from the plaza's own portal art.
+-- D41 (Emile approved 2026-12-11): no "My Island" gates; the My Island panel's
+-- Teleport home button replaces them.
 local function buildPortalRings(world: Instance)
 	local portals = world:FindFirstChild("Portals")
 	local function template(id: string): Model?
@@ -262,17 +265,27 @@ local function buildPortalRings(world: Instance)
 	for _, home in homes do
 		ringGates[home] = HomePortals.build(home.model, home.center, home.front, home.radius, template)
 	end
-	local base = template("CandySky")
-	if base and portals and not gates.MyIsland then
-		local c = WorldService.IslandCenter
-		local at = c + Vector3.new(cfg.PlazaHomeGate.x, 0, cfg.PlazaHomeGate.z)
-		local model, gate = HomePortals.copyPortal(base, at, c, "MyIsland")
-		if model and gate then
-			model.Name = "MyIsland"
-			model.Parent = portals
-			gates.MyIsland = gate
-		end
+end
+
+-- D41: a Sky World's own "Home" portal is put away (kept in ServerStorage, so
+-- nothing is lost); the Teleport home button takes players home instead.
+local function storeWorldHomePortal(model: Instance, id: string)
+	local portal = model:FindFirstChild("PortalHome")
+	if not portal then
+		return
 	end
+	if not WorldConfig.HideWorldHomePortals then
+		readGate(portal, "Home", "Home:" .. id)
+		return
+	end
+	local store = ServerStorage:FindFirstChild("HiddenPortals")
+	if not store then
+		store = Instance.new("Folder")
+		store.Name = "HiddenPortals"
+		store.Parent = ServerStorage
+	end
+	portal.Name = "PortalHome_" .. id
+	portal.Parent = store
 end
 
 -- The Sky Worlds placed in World/Worlds and their portals (D25). A world
@@ -295,7 +308,7 @@ local function readSkyWorlds(world: Instance)
 					model = model,
 					spots = readSpots(model, center, radius),
 				}
-				readGate(model:FindFirstChild("PortalHome"), "Home", "Home:" .. id)
+				storeWorldHomePortal(model, id)
 				local portals = world:FindFirstChild("Portals")
 				readGate(portals and portals:FindFirstChild(id), id, id)
 			else
@@ -487,6 +500,21 @@ function WorldService.isShown(home: Home): boolean
 end
 
 -- Calls `listener(player)` each time a fall sends a player home.
+-- D41: called just before a player's own trip moves them (portal, visit,
+-- plaza, teleport home), so a cloud borrowed a moment ago can stay behind.
+function WorldService.onTrip(listener: (Player) -> ())
+	table.insert(tripListeners, listener)
+end
+
+local function tripping(player: Player)
+	for _, listener in tripListeners do
+		local ok, err = pcall(listener, player)
+		if not ok then
+			warn("[WorldService] trip listener: " .. tostring(err))
+		end
+	end
+end
+
 function WorldService.onFell(listener: (Player) -> ())
 	table.insert(fellListeners, listener)
 end
@@ -587,8 +615,8 @@ local function ringGateNear(position: Vector3, portal: string): BasePart?
 	return nil
 end
 
--- D36: the two portals that are not Sky Worlds. "Plaza" stands on every home's
--- ring; "MyIsland" on the plaza and on every ring (a visitor's way home).
+-- D36: the portal that is not a Sky World: "Plaza" stands on every home's ring.
+-- (D41 removed the "MyIsland" gates; old clients asking for one are refused.)
 local function specialTrip(player: Player, portal: string): TripResult
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -598,35 +626,14 @@ local function specialTrip(player: Player, portal: string): TripResult
 	if WorldService.worldOf(player) ~= HUB then
 		return { ok = false, reason = "wrong_side" }
 	end
-	local near = ringGateNear(root.Position, portal)
-	if not near and portal == "MyIsland" then
-		local gate = gates.MyIsland
-		if gate and (root.Position - gate.Position).Magnitude <= WorldConfig.PortalRange then
-			near = gate
-		end
+	if portal ~= "Plaza" then
+		return { ok = false, reason = "no_portal" }
 	end
+	local near = ringGateNear(root.Position, portal)
 	if not near then
 		return { ok = false, reason = "too_far" }
 	end
-	local ok, reason
-	if portal == "Plaza" then
-		ok, reason = WorldService.toPlaza(player, false)
-	else
-		local home = owners[player]
-		if not home then
-			return { ok = false, reason = "no_portal" }
-		end
-		if
-			Worlds.standsOnHome(root.Position.X, root.Position.Z, {
-				x = home.center.X,
-				z = home.center.Z,
-				r = home.radius,
-			}, cfg.HomeReach, { x = 0, z = 0, r = 0 })
-		then
-			return { ok = false, reason = "home_already" }
-		end
-		ok, reason = WorldService.visit(player, home)
-	end
+	local ok, reason = WorldService.toPlaza(player, false)
 	if ok then
 		Telemetry.event(player, "WorldTrip_" .. portal)
 	end
@@ -639,7 +646,7 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	if type(portal) ~= "string" or #portal > 32 then
 		return { ok = false, reason = "bad_portal" }
 	end
-	if portal == "Plaza" or portal == "MyIsland" then
+	if portal == "Plaza" or portal == "MyIsland" then -- "MyIsland" is refused (D41)
 		return specialTrip(player, portal)
 	end
 	local here = WorldService.worldOf(player)
@@ -680,6 +687,7 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	end
 	lastTrip[player] = t
 	travelling[player] = t + 3
+	tripping(player)
 
 	setWorld(player, destination)
 	local target = homeCFrame(player)
@@ -746,6 +754,7 @@ function WorldService.visit(player: Player, home: Home): (boolean, string?)
 	end
 	lastTrip[player] = t
 	travelling[player] = t + 3
+	tripping(player)
 	setWorld(player, HUB)
 	local at = home.spawn + Vector3.new(0, 3, 0)
 	local target = CFrame.lookAt(at, Vector3.new(home.center.X, at.Y, home.center.Z))
@@ -763,6 +772,25 @@ function WorldService.visit(player: Player, home: Home): (boolean, string?)
 	return true, nil
 end
 
+-- D41: the Teleport home button. From anywhere, straight to your own spawn
+-- pad, with its own cooldown on top of the trip cooldown. Towed clouds follow
+-- (TowService keeps them by you), except one borrowed a moment ago (onTrip).
+function WorldService.goHome(player: Player): (boolean, string?)
+	local home = owners[player]
+	if not home then
+		return false, "no_home"
+	end
+	local t = os.clock()
+	if t - (lastHome[player] or -math.huge) < WorldConfig.HomeTeleportCooldown then
+		return false, "cooldown"
+	end
+	local ok, reason = WorldService.visit(player, home)
+	if ok then
+		lastHome[player] = t
+	end
+	return ok, reason
+end
+
 -- Takes a player to the plaza spawn, facing the plaza's middle (D36: the
 -- Visit list's Plaza button, and visitors on an island that is going away).
 -- `force` skips the trip cooldown (only for the server's own moves).
@@ -778,6 +806,9 @@ function WorldService.toPlaza(player: Player, force: boolean?): (boolean, string
 	end
 	lastTrip[player] = t
 	travelling[player] = t + 3
+	if not force then
+		tripping(player)
+	end
 	setWorld(player, HUB)
 	local target = plazaCFrame()
 	pcall(function()
@@ -957,6 +988,7 @@ function WorldService.start()
 		fallLimiter:forget(player)
 		current[player] = nil
 		lastTrip[player] = nil
+		lastHome[player] = nil
 		travelling[player] = nil
 	end)
 
