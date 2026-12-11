@@ -33,6 +33,9 @@ local function send(player: Player)
 		paidLuck = BoostService.paidLuck(player),
 		serverLuckUntil = BoostService.serverLuckUntil(),
 		serverLuckBy = if BoostService.serverLuckUntil() then serverLuckBy else nil,
+		owned = table.clone(BoostService.owned(player)),
+		-- players Roblox restricts from paid random items are never offered paid luck
+		luckOffered = not BoostService.policy(player).randomRestricted,
 	})
 end
 
