@@ -84,6 +84,18 @@ local function onVisit(player: Player, ownerId: any): Result
 	return { ok = ok, reason = reason }
 end
 
+-- Go to the plaza, the big shared island (D36).
+local function onVisitPlaza(player: Player): Result
+	if not limiter:allow(player, os.clock()) then
+		return { ok = false, reason = "cooldown" }
+	end
+	local ok, reason = WorldService.toPlaza(player, false)
+	if ok then
+		Telemetry.event(player, "VisitPlaza")
+	end
+	return { ok = ok, reason = reason }
+end
+
 local function onWater(player: Player, ownerId: any, plotIndex: any): Result
 	if not limiter:allow(player, os.clock()) then
 		return { ok = false, reason = "cooldown" }
@@ -174,6 +186,8 @@ end
 function SocialService.start()
 	local visit = Remotes.get("VisitIsland") :: RemoteFunction
 	visit.OnServerInvoke = onVisit
+	local plaza = Remotes.get("VisitPlaza") :: RemoteFunction
+	plaza.OnServerInvoke = onVisitPlaza
 	local water = Remotes.get("CheerPen") :: RemoteFunction
 	water.OnServerInvoke = onWater
 	local heart = Remotes.get("GiveHeart") :: RemoteFunction

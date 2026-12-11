@@ -5,6 +5,7 @@
 -- tapped or touches gameplay, so a player who falls drops through the cloud sea
 -- before the fade home. Lighting itself lives in default.project.json.
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,7 +34,8 @@ local SEA_TURN = math.rad(0.5) -- the sea turns this much per second
 local BOB_HEIGHT = 1.5 -- far islands rise and fall this many studs
 local STEP = 1 / 30 -- motion updates per second, kept low for phones
 
-type Mover = { part: BasePart, base: CFrame, sea: boolean, phase: number }
+-- `pivot`: the sea turns about this point (D36: each home has its own sea)
+type Mover = { part: BasePart, base: CFrame, sea: boolean, phase: number, pivot: Vector3 }
 
 local movers: { Mover } = {}
 local root: Folder
@@ -62,12 +64,24 @@ local function makePart(
 	return p
 end
 
-local function addMover(p: BasePart, sea: boolean, phase: number)
-	table.insert(movers, { part = p, base = p.CFrame, sea = sea, phase = phase })
+local SEA_CULL = 900 -- studs: a sea this far from the camera stops moving (D36, phones)
+
+local function addMover(p: BasePart, sea: boolean, phase: number, pivot: Vector3?)
+	table.insert(
+		movers,
+		{ part = p, base = p.CFrame, sea = sea, phase = phase, pivot = pivot or Vector3.zero }
+	)
 end
 
 -- one puffy cloud: a big centre ball with smaller ones beside and behind it
-local function cloudCluster(centre: Vector3, angle: number, size: number, variant: number, parent: Instance)
+local function cloudCluster(
+	centre: Vector3,
+	angle: number,
+	size: number,
+	variant: number,
+	parent: Instance,
+	pivot: Vector3
+)
 	local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
 	local puffs = {
@@ -89,24 +103,25 @@ local function cloudCluster(centre: Vector3, angle: number, size: number, varian
 					parent
 				),
 				true,
-				0
+				0,
+				pivot
 			)
 		end
 	end
 end
 
-local function buildSea(centre: Vector3)
+local function buildSea(centre: Vector3, name: string?)
 	local sea = Instance.new("Folder")
-	sea.Name = "CloudSea"
+	sea.Name = name or "CloudSea"
 	sea.Parent = root
 	-- close ring sits right under the island edges, far ring runs into the haze
 	for _, item in SkyLayout.ring(SEA_SEED, 20, 60, 150, 2, 10) do
 		local pos = centre + Vector3.new(item.x, item.y - centre.Y, item.z)
-		cloudCluster(pos, item.angle, 28 * item.scale, item.variant, sea)
+		cloudCluster(pos, item.angle, 28 * item.scale, item.variant, sea, centre)
 	end
 	for _, item in SkyLayout.ring(SEA_SEED + 1, 34, 150, 430, -6, 12) do
 		local pos = centre + Vector3.new(item.x, item.y - centre.Y, item.z)
-		cloudCluster(pos, item.angle, 46 * item.scale, item.variant, sea)
+		cloudCluster(pos, item.angle, 46 * item.scale, item.variant, sea, centre)
 	end
 end
 
@@ -230,11 +245,20 @@ local function update(now: number)
 	local parts = table.create(#movers)
 	local frames = table.create(#movers)
 	local turn = CFrame.Angles(0, now * SEA_TURN, 0)
-	for i, m in movers do
-		parts[i] = m.part
-		frames[i] = if m.sea
-			then turn * m.base
-			else m.base + Vector3.yAxis * math.sin(now * 0.4 + m.phase) * BOB_HEIGHT
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	for _, m in movers do
+		if m.sea then
+			local flat = (eye - m.pivot) * Vector3.new(1, 0, 1)
+			if flat.Magnitude <= SEA_CULL then
+				local about = Vector3.new(m.pivot.X, 0, m.pivot.Z)
+				table.insert(parts, m.part)
+				table.insert(frames, CFrame.new(about) * turn * CFrame.new(-about) * m.base)
+			end
+		else
+			table.insert(parts, m.part)
+			table.insert(frames, m.base + Vector3.yAxis * math.sin(now * 0.4 + m.phase) * BOB_HEIGHT)
+		end
 	end
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
@@ -254,7 +278,33 @@ function AmbienceController.init()
 	root.Parent = Workspace
 end
 
+-- D36: your home stands far from the plaza, so it gets its own cloud sea
+local function watchOwnHome()
+	local world = Workspace:WaitForChild("World")
+	local homes = world:WaitForChild("Homes")
+	local me = Players.LocalPlayer
+	local built = false
+	local function consider(home: Instance)
+		if built or not home:IsA("Model") then
+			return
+		end
+		local function check()
+			if not built and home:GetAttribute("OwnerUserId") == me.UserId and home.Parent then
+				built = true
+				buildSea(home:GetPivot().Position, "HomeSea")
+			end
+		end
+		home:GetAttributeChangedSignal("OwnerUserId"):Connect(check)
+		check()
+	end
+	homes.ChildAdded:Connect(consider)
+	for _, home in homes:GetChildren() do
+		consider(home)
+	end
+end
+
 function AmbienceController.start()
+	task.spawn(watchOwnHome)
 	local waited = 0
 	RunService.Heartbeat:Connect(function(dt)
 		waited += dt

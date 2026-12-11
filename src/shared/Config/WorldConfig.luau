@@ -177,6 +177,60 @@ local WorldConfig = {
 	BounceMaxHeight = 45, -- studs; the speed is capped to reach at most this
 	BounceCooldown = 0.8, -- seconds between two bounces
 
+	-- D36: a home island is shown only while its owner is in the server
+	HideFreeHomes = true, -- false brings back the old labelled "Free island" homes
+	HomeFadeTime = 1.2, -- seconds a leaving owner's island takes to fade out
+	HomeEvacuateMargin = 50, -- studs past the island top that count as standing on it (level 10 land reaches ~70)
+
+	-- D36 (revised 2026-12-10, Master: "The plaza should be a completely separate
+	-- world that you teleport to. Your home island is where you start. Each
+	-- portal should be where the home slot islands are."): every home stands
+	-- alone, far from the plaza and the other homes, ringed by portal islands.
+	HomeRing = 1050, -- studs from the plaza centre to each home; 0 keeps homes where placed
+	HomeReach = 100, -- every part of a home (grown land, portal ring) lies within this (flat)
+	PlazaName = "Grand Sky Plaza",
+	HomePortals = {
+		ring = 62, -- studs from the home centre to each portal island's centre
+		islandRadius = 11,
+		bridgeWidth = 6,
+		-- angle in degrees from the home's front (the way its spawn faces);
+		-- the back stays free for grown land (D27 S5 fans away from the front)
+		slots = {
+			{ portal = "Plaza", angle = 0 },
+			{ portal = "CandySky", angle = 40 },
+			{ portal = "StarryNight", angle = -40 },
+			{ portal = "RainbowFalls", angle = 80 },
+			{ portal = "SnowglobeHills", angle = -80 },
+			{ portal = "BubbleBay", angle = 115 },
+			{ portal = "MyIsland", angle = -115 },
+		},
+	},
+	PlazaHomeGate = { x = -41.4, z = 34.7 }, -- the plaza's "My Island" portal, from the plaza centre
+	PlazaFallReach = 130, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
+
+	-- D36 slice 3 (B1): the plaza grows into one big shared island. The old
+	-- 140-stud plaza (portals, beacon, trade circle, storm) stays in the middle;
+	-- a wider stand-in disc round it holds the new zones. Angles in degrees from
+	-- the plaza centre (0 = +X, 90 = +Z, the spawn side); `dist` in studs.
+	-- Stand-in shapes until Codex makes the plaza art. Free and unsaved.
+	Plaza = {
+		radius = 100, -- the grown plaza (about twice the old 70-stud plaza's area)
+		inner = 70, -- the old plaza: zones stay outside it
+		zones = {
+			{ id = "Stage", kind = "stage", angle = 60, dist = 85, r = 12 },
+			{ id = "Showcase", kind = "showcase", angle = 118, dist = 86, r = 11 },
+			{ id = "GiftPost", kind = "gift", angle = 160, dist = 86, r = 7 },
+			{ id = "Market", kind = "market", angle = 225, dist = 87, r = 13, span = 42 },
+			{ id = "Course", kind = "course", angle = 305, dist = 86, r = 13, span = 60 },
+		},
+		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall")
+		stalls = { "Coils", "Movement", "Pets", "Cosmetics" },
+		-- the bounce course: pads climbing along its arc, then a high deck
+		coursePads = { 3, 8, 13, 18 }, -- each pad's top above the plaza, in studs
+		deckHeight = 24,
+		courseApex = 5, -- studs each jelly hop rises above the higher of its two pads
+	},
+
 	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip
 	TravelCooldown = 2, -- seconds between two trips by one player
 	TouchRange = 7, -- the client asks to travel at this distance from a Gate

@@ -41,6 +41,7 @@ local DEFINITIONS = {
 	BuyDecor = "RemoteFunction", -- client -> server: (itemId) -> { ok, reason? } buy island decor with Sunbeams (D27 S5c)
 	PlaceDecor = "RemoteFunction", -- client -> server: (slot, itemId?) -> { ok, reason? } place decor, nil clears (D27 S5c)
 	VisitIsland = "RemoteFunction", -- client -> server: (ownerUserId) -> { ok, reason? } go to someone's island, or home (D27 S6)
+	VisitPlaza = "RemoteFunction", -- client -> server: () -> { ok, reason? } go to the plaza spawn (D36)
 	CheerPen = "RemoteFunction", -- client -> server: (ownerUserId, penSlot) -> { ok, reason?, reward? } cheer a friend's pen (D31, was watering)
 	GiveHeart = "RemoteFunction", -- client -> server: (ownerUserId) -> { ok, reason? } one Heart a day per island (D27 S6)
 	SocialFeed = "RemoteEvent", -- server -> client: (kind, fromName, detail?) someone watered or hearted your island (D27 S6)
