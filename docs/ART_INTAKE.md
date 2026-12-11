@@ -25,6 +25,7 @@ Every slot below works the moment the model is on the shelf: no code change.
 | `Templates/Decor/<DecorId>` (9) | bottom | front -Z, at most 7 studs across | code shapes |
 | `Templates/Collectables/<Id>` | hats: bottom | hats weld on the head | code stand-ins |
 | `Templates/Storm/StormKing` | centre | optional `Face` + `FaceSad` (both needed for the swap) | code parts |
+| `Templates/Plaza/<Slot>` (D36): `Ground`, `Stage`, `Showcase`, `GiftPost`, `Stall` (or `Stall_<Shop>`), `JellyPad`, `CourseDeck` | bottom centre; `JellyPad`, `CourseDeck`, `Ground`: centre of the top face | front -Z faces the plaza centre; named parts `Floor`, `Board`, `Post`, `Counter`, `Pad`, `Deck` ([art brief](https://claude.ai/artifact/7sX8RrKQdCyRLCRisZcA1M)) | code stand-ins (`PlazaBuilder`) |
 | `World/Shared`, `Homes`, `Portals`, `Worlds`, `Critters` | see handoff | tags, reach, part budgets | hand-placed stand-ins |
 
 Nimbus and pets are drawn on each player's device: the server copies them to

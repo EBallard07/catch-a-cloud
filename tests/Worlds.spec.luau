@@ -129,6 +129,66 @@ tests["Worlds: Sky World clouds earn their own world's pen rate (D31)"] = functi
 	assert(view.cloudStacks["CottonCandy:Normal:Common"] == 1, "free stack listed")
 end
 
+tests["Worlds: D36 a leaving owner's island clears only who stands on it"] = function()
+	local home = { x = 84, z = 0, r = 18 }
+	local plaza = { x = 0, z = 0, r = 70 }
+	local m = cfg.HomeEvacuateMargin
+	assert(Worlds.standsOnHome(84, 0, home, m, plaza), "middle of the island")
+	assert(Worlds.standsOnHome(84 + 18 + m - 1, 0, home, m, plaza), "far edge of grown land")
+	assert(not Worlds.standsOnHome(84 + 18 + m + 1, 0, home, m, plaza), "past the grown land")
+	assert(not Worlds.standsOnHome(60, 0, home, m, plaza), "on the plaza next to it")
+	assert(not Worlds.standsOnHome(-84, 0, home, m, plaza), "another home")
+end
+
+tests["Worlds: D36 hiding settings are sane"] = function()
+	assert(type(cfg.HideFreeHomes) == "boolean", "HideFreeHomes")
+	assert(cfg.HomeFadeTime > 0 and cfg.HomeFadeTime <= 3, "fade within 3 s")
+	assert(cfg.HomeEvacuateMargin >= 40, "covers level 10 land")
+end
+
+tests["Worlds: D36 homes stand out of sight of each other, the plaza and every world"] = function()
+	local between, fromPlaza, fromWorld = Worlds.homeGaps(cfg, cfg.HomeRing, cfg.HomeReach, 8)
+	local r = cfg.StreamingRadius
+	assert(between > r, "home to home " .. between)
+	assert(fromPlaza > r, "home to plaza " .. fromPlaza)
+	assert(fromWorld > r, "home to a world " .. fromWorld)
+end
+
+tests["Worlds: D36 a home keeps its direction on the ring"] = function()
+	local x, z = Worlds.homeSite(84, 0, 1050)
+	assert(math.abs(x - 1050) < 1e-6 and math.abs(z) < 1e-6, "pushed out along +X")
+	x, z = Worlds.homeSite(-59.4, 59.4, 1050)
+	assert(math.abs(math.sqrt(x * x + z * z) - 1050) < 1e-6 and x < 0 and z > 0, "diagonal kept")
+	x, z = Worlds.homeSite(84, 0, 0)
+	assert(x == 84 and z == 0, "ring 0 keeps the placed spot")
+end
+
+tests["Worlds: D36 portal islands clear the home, each other and the back"] = function()
+	local hp = cfg.HomePortals
+	local seen = {}
+	for i, slot in hp.slots do
+		assert(math.abs(slot.angle) < 130, slot.portal .. " leaves the back free for grown land")
+		local f, rgt = Worlds.portalOffset(slot.angle, hp.ring)
+		assert(math.abs(math.sqrt(f * f + rgt * rgt) - hp.ring) < 1e-6, "on the ring")
+		for j, other in hp.slots do
+			if j > i then
+				local f2, r2 = Worlds.portalOffset(other.angle, hp.ring)
+				local d = math.sqrt((f - f2) ^ 2 + (rgt - r2) ^ 2)
+				assert(d > 2 * hp.islandRadius + 4, slot.portal .. " and " .. other.portal .. " overlap")
+			end
+		end
+		assert(not seen[slot.portal], "one gate each")
+		seen[slot.portal] = true
+		assert(slot.portal == "Plaza" or slot.portal == "MyIsland" or cfg.Worlds[slot.portal], slot.portal)
+	end
+	for _, id in cfg.Order do
+		if id ~= cfg.Hub then
+			assert(seen[id], "a portal to " .. id)
+		end
+	end
+	assert(hp.ring + hp.islandRadius <= cfg.HomeReach, "ring inside the home reach")
+end
+
 tests["Worlds: portals stop flooding the screen (glow on catch)"] = function()
 	local look = cfg.PortalLook
 	assert(look.ArchMaterial ~= "Neon", "arches no longer Neon")
@@ -158,6 +218,26 @@ tests["Worlds: a second Bloom or other post effect is an extra copy"] = function
 	local extra = Worlds.extraEffects(names, classes)
 	assert(#extra == 2 and extra[1] == 4 and extra[2] == 6, "two extras: " .. table.concat(extra, ","))
 	assert(#Worlds.extraEffects({ "BloomEffect", "Sky" }, classes) == 0, "one of each is fine")
+end
+
+tests["Worlds: D36 the grown plaza's zones fit and keep apart"] = function()
+	local plaza = cfg.Plaza
+	local problems = Worlds.plazaProblems(plaza)
+	assert(#problems == 0, table.concat(problems, "; "))
+	assert(plaza.radius <= cfg.HubReach, "plaza inside the hub reach")
+	assert(plaza.radius < cfg.PlazaFallReach, "a fall off the edge lands back on the plaza")
+	assert(#plaza.stalls == 4, "four shop stalls")
+	local x, z = Worlds.zoneCentre({ angle = 90, dist = 10 })
+	assert(math.abs(x) < 1e-9 and math.abs(z - 10) < 1e-9, "angle 90 is +Z")
+	local bad = Worlds.plazaProblems({
+		radius = 100,
+		inner = 70,
+		zones = {
+			{ id = "A", angle = 0, dist = 75, r = 10 },
+			{ id = "B", angle = 5, dist = 95, r = 10 },
+		},
+	})
+	assert(#bad == 3, "inside, off the edge and overlapping: " .. table.concat(bad, "; "))
 end
 
 return tests

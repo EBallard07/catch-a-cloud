@@ -1658,3 +1658,36 @@ StyLua, Selene.
 - The portal world card sits between the top toast and the bottom hint (`UiMath.fitBetween`).
 - `ViewStore` holds the latest player view so screens that start listening late still draw (the blank portal card).
 - Check: at 750x381 every panel is inside the screen, the card title is clear of the toast, the card has its text, no console errors.
+
+## 30. D36 Personal islands and one big shared island (Master 2026-12-10: "Approve A1, B1 and C1")
+
+Brief: https://claude.ai/artifact/JoK3kL7M8rM4xkRSZtSBb9. No save changes in any slice.
+
+### Slice 1: homes only for players here (built)
+- `WorldConfig.HideFreeHomes`: unowned homes wait in `ServerStorage/HiddenHomes`; `assign` brings
+  one back (`ShownAt`), `release` evacuates visitors to the plaza, sets `Fading`, hides after
+  `HomeFadeTime`. `WorldService.onHomeVisibility` lets CloudService hide each home's starter cloud.
+- Client `HomeFadeController`: fade in with a sparkle, fade out, undo if the owner returns.
+
+### Slice 2: travel (built, layout revised by Master 2026-12-10: portal ring round my island)
+- Plaza button beside Go home in the Visit panel (`VisitPlaza`, `WorldService.toPlaza`).
+- Each home is moved at runtime to `Worlds.homeSite` on `WorldConfig.HomeRing` (1050), out of sight.
+- `HomePortals.build` rings each home with portal isles and bridges (`WorldConfig.HomePortals`):
+  Plaza in front, the five Sky Worlds around, the back kept free. The plaza has a "My Island" gate.
+- A fall near the plaza (`PlazaFallReach`) lands on the plaza, otherwise at home.
+- Two-player test passed in Studio (2026-12-11): visiting, the My Island gate on a friend's ring,
+  and a leaving owner's visitor sent to the plaza while the island fades and hides.
+
+### Slice 3: the bigger plaza (built as stand-ins, waiting on Master's look)
+- `PlazaBuilder` (server, at startup, never saved) grows the plaza to `WorldConfig.Plaza.radius`
+  (100, about twice the old 70) round the old plaza, which stays as it is, and builds each zone's
+  stand-in from `WorldConfig.Plaza.zones`. `Worlds.plazaProblems` checks the layout (Lune test).
+- Dance Stage (tag `DanceStage`): standing on it shows a Dance button that plays the avatar's own
+  default dances (`PlazaController`). Island of the Hour (tag `IslandShowcase`): the board names
+  the best `IslandScore` in the server, Visit goes there. Gift Post (tag `GiftPost`): a meeting
+  spot whose prompt opens the Visit list (gifts work from anywhere, D28d). Sky Market: four
+  `ShopStall` stalls (Coils, Movement, Pets, Cosmetics) that open the Shop. Bounce Course: four
+  jelly pads (BounceController, each hop aimed at the next) up to a 24-stud deck; no Glider needed.
+- Roaming clouds and drops now use the whole grown plaza (`IslandRadius` grows to 100).
+- Layout picture: /mnt/project-files/d36/grown-plaza-layout.png. Run in Studio Play 2026-12-11
+  (plugin only): every zone works, the jelly climb lands on the deck. Codex art brief after his look.

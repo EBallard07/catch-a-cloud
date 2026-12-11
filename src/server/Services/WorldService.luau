@@ -7,12 +7,16 @@
 -- Sky Worlds (D25): more islands in Workspace/World/Worlds, reached through
 -- portals and opened with Sunbeams. The server keeps which world each player
 -- is in; only a checked portal trip changes it, and catches and falls use it.
+-- D36: a home island is in the world only while its owner is in the server.
+-- An unowned home waits in ServerStorage, so nobody sees "free islands"; a
+-- leaving owner's island fades out after visitors are sent to the plaza.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -24,6 +28,8 @@ local Worlds = require(Shared:WaitForChild("Worlds"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local HomePortals = require(script.Parent.Parent:WaitForChild("HomePortals"))
+local PlazaBuilder = require(script.Parent.Parent:WaitForChild("PlazaBuilder"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
 local IslandPaint = require(script.Parent.Parent:WaitForChild("IslandPaint"))
 local WorldMaps = require(script.Parent.Parent:WaitForChild("WorldMaps"))
@@ -38,6 +44,7 @@ export type Home = {
 	front: Vector3, -- unit vector from the home toward the shared island
 	spawn: Vector3,
 	model: Model,
+	radius: number, -- half the top's width; grown land reaches further (D27 S5)
 	plots: { BasePart },
 	sign: TextLabel?,
 }
@@ -61,6 +68,10 @@ local current: { [Player]: string } = {}
 local lastTrip: { [Player]: number } = {}
 local travelling: { [Player]: number } = {} -- os.clock until which falls are ignored
 local owners: { [Player]: Home } = {}
+local homesFolder: Instance? = nil -- Workspace/World/Homes, where shown homes live
+local hiddenHomes: Folder? = nil -- ServerStorage/HiddenHomes, unowned homes (D36)
+local visibilityListeners: { (Home, boolean) -> () } = {}
+local ringGates: { [Home]: { HomePortals.Gate } } = {} -- D36: each home's portal ring
 local assignedListeners: { (Player, Home) -> () } = {}
 local fellListeners: { (Player) -> () } = {}
 local fallPlane: BasePart? = nil
@@ -141,6 +152,7 @@ local function readHome(index: number, model: Model): Home?
 		front = front,
 		spawn = pad.Position,
 		model = model,
+		radius = halfExtent(model.PrimaryPart :: BasePart, Vector3.xAxis),
 		plots = plots,
 		sign = if sign and sign:IsA("TextLabel") then sign else nil,
 	}
@@ -239,6 +251,30 @@ local function readSpots(model: Model, center: Vector3, radius: number): { World
 	return spots
 end
 
+-- D36: a portal ring round every home, and a "My Island" portal on the plaza,
+-- copied from the plaza's own portal art.
+local function buildPortalRings(world: Instance)
+	local portals = world:FindFirstChild("Portals")
+	local function template(id: string): Model?
+		local m = portals and portals:FindFirstChild(id)
+		return if m and m:IsA("Model") then m else nil
+	end
+	for _, home in homes do
+		ringGates[home] = HomePortals.build(home.model, home.center, home.front, home.radius, template)
+	end
+	local base = template("CandySky")
+	if base and portals and not gates.MyIsland then
+		local c = WorldService.IslandCenter
+		local at = c + Vector3.new(cfg.PlazaHomeGate.x, 0, cfg.PlazaHomeGate.z)
+		local model, gate = HomePortals.copyPortal(base, at, c, "MyIsland")
+		if model and gate then
+			model.Name = "MyIsland"
+			model.Parent = portals
+			gates.MyIsland = gate
+		end
+	end
+end
+
 -- The Sky Worlds placed in World/Worlds and their portals (D25). A world
 -- whose model is missing or broken is skipped; its portal stays shut.
 local function readSkyWorlds(world: Instance)
@@ -294,14 +330,15 @@ function WorldService.init()
 	end
 
 	-- every home placed in World/Homes, in index order
-	local homesFolder = world_:FindFirstChild("Homes")
-	if not homesFolder then
-		homesFolder = Instance.new("Folder")
-		homesFolder.Name = "Homes"
-		homesFolder.Parent = world_
+	local folder = world_:FindFirstChild("Homes")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Homes"
+		folder.Parent = world_
 	end
+	homesFolder = folder
 	local found: { { index: number, model: Model } } = {}
-	for _, child in (homesFolder :: Instance):GetChildren() do
+	for _, child in (folder :: Instance):GetChildren() do
 		local index = tonumber(string.match(child.Name, "^Home_(%d+)$"))
 		if index and child:IsA("Model") then
 			table.insert(found, { index = index, model = child })
@@ -310,10 +347,31 @@ function WorldService.init()
 	table.sort(found, function(a, b)
 		return a.index < b.index
 	end)
+	-- D36: each home stands alone on the far home ring, in the direction it was placed
+	if cfg.HomeRing > 0 then
+		local c = WorldService.IslandCenter
+		for _, entry in found do
+			if entry.model.PrimaryPart then
+				local pivot = entry.model:GetPivot()
+				local x, z = Worlds.homeSite(pivot.X - c.X, pivot.Z - c.Z, cfg.HomeRing)
+				entry.model:PivotTo(pivot.Rotation + Vector3.new(c.X + x, pivot.Y, c.Z + z))
+			end
+		end
+	end
 	for _, entry in found do
 		local home = readHome(entry.index, entry.model)
 		if home then
 			table.insert(homes, home)
+		end
+	end
+	-- D36: every home starts hidden; assign() brings one back for each player
+	if cfg.HideFreeHomes then
+		local hidden = Instance.new("Folder")
+		hidden.Name = "HiddenHomes"
+		hidden.Parent = ServerStorage
+		hiddenHomes = hidden
+		for _, home in homes do
+			home.model.Parent = hidden
 		end
 	end
 
@@ -323,6 +381,16 @@ function WorldService.init()
 		print("[WorldService] island maps: " .. table.concat(mapped, ", "))
 	end
 	readSkyWorlds(world_)
+	buildPortalRings(world_)
+	-- D36 slice 3: the plaza grows into one big shared island round the old one
+	if shared and shared:IsA("Model") and shared.PrimaryPart then
+		local topPart = shared.PrimaryPart :: BasePart
+		local top = topPart.Position.Y + halfExtent(topPart, Vector3.yAxis)
+		if PlazaBuilder.build(world_, WorldService.IslandCenter, top, WorldService.IslandRadius) then
+			-- roaming clouds and drops now use the whole grown plaza
+			WorldService.IslandRadius = math.max(WorldService.IslandRadius, cfg.Plaza.radius)
+		end
+	end
 	dropExtraEffects()
 
 	-- falling no longer kills (D21): the plane, and a height check in start()
@@ -407,6 +475,17 @@ function WorldService.onHomeAssigned(listener: (Player, Home) -> ())
 	table.insert(assignedListeners, listener)
 end
 
+-- Calls `listener(home, shown)` each time a home island is shown (its owner
+-- joined) or hidden again (D36). Not called for homes hidden at startup.
+function WorldService.onHomeVisibility(listener: (Home, boolean) -> ())
+	table.insert(visibilityListeners, listener)
+end
+
+-- Whether a home island is in the world now (always true without D36 hiding).
+function WorldService.isShown(home: Home): boolean
+	return home.model.Parent == homesFolder
+end
+
 -- Calls `listener(player)` each time a fall sends a player home.
 function WorldService.onFell(listener: (Player) -> ())
 	table.insert(fellListeners, listener)
@@ -430,6 +509,13 @@ local function homeCFrame(player: Player): CFrame
 		return CFrame.lookAt(at, at + home.front)
 	end
 	local at = WorldService.SpawnPosition
+	local flat = (WorldService.IslandCenter - at) * Vector3.new(1, 0, 1)
+	return CFrame.lookAt(at, at + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis))
+end
+
+-- D36: where a trip to the plaza (or a fall off it) lands: its spawn, facing the middle.
+local function plazaCFrame(): CFrame
+	local at = WorldService.SpawnPosition + Vector3.new(0, 3, 0)
 	local flat = (WorldService.IslandCenter - at) * Vector3.new(1, 0, 1)
 	return CFrame.lookAt(at, at + (if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis))
 end
@@ -465,16 +551,96 @@ function WorldService.returnHome(player: Player)
 	for _, listener in fellListeners do
 		task.spawn(listener, player)
 	end
+	-- D36: a fall off the plaza lands back on the plaza, not on the far home
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and WorldService.worldOf(player) == HUB then
+		local flat = (root.Position - WorldService.IslandCenter) * Vector3.new(1, 0, 1)
+		if flat.Magnitude <= cfg.PlazaFallReach then
+			local target = plazaCFrame()
+			root.AssemblyLinearVelocity = Vector3.zero
+			character:PivotTo(target)
+			local event = Remotes.get("SentHome") :: RemoteEvent
+			event:FireClient(player, target, true)
+			return
+		end
+	end
 	sendHome(player, character, true)
 end
 
 type TripResult = { ok: boolean, reason: string?, world: string?, price: number? }
+
+-- D36: a gate of `portal` on the ring of a home that is in the world, within
+-- reach of `position`, or nil.
+local function ringGateNear(position: Vector3, portal: string): BasePart?
+	for home, list in ringGates do
+		if home.model.Parent == homesFolder then
+			for _, g in list do
+				if
+					g.portal == portal
+					and (position - g.gate.Position).Magnitude <= WorldConfig.PortalRange
+				then
+					return g.gate
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- D36: the two portals that are not Sky Worlds. "Plaza" stands on every home's
+-- ring; "MyIsland" on the plaza and on every ring (a visitor's way home).
+local function specialTrip(player: Player, portal: string): TripResult
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return { ok = false, reason = "no_portal" }
+	end
+	if WorldService.worldOf(player) ~= HUB then
+		return { ok = false, reason = "wrong_side" }
+	end
+	local near = ringGateNear(root.Position, portal)
+	if not near and portal == "MyIsland" then
+		local gate = gates.MyIsland
+		if gate and (root.Position - gate.Position).Magnitude <= WorldConfig.PortalRange then
+			near = gate
+		end
+	end
+	if not near then
+		return { ok = false, reason = "too_far" }
+	end
+	local ok, reason
+	if portal == "Plaza" then
+		ok, reason = WorldService.toPlaza(player, false)
+	else
+		local home = owners[player]
+		if not home then
+			return { ok = false, reason = "no_portal" }
+		end
+		if
+			Worlds.standsOnHome(root.Position.X, root.Position.Z, {
+				x = home.center.X,
+				z = home.center.Z,
+				r = home.radius,
+			}, cfg.HomeReach, { x = 0, z = 0, r = 0 })
+		then
+			return { ok = false, reason = "home_already" }
+		end
+		ok, reason = WorldService.visit(player, home)
+	end
+	if ok then
+		Telemetry.event(player, "WorldTrip_" .. portal)
+	end
+	return { ok = ok, reason = reason, world = portal }
+end
 
 -- A portal trip (D25). The player must be in the world where the portal
 -- stands, close to its Gate, and the destination must be open.
 local function onUsePortal(player: Player, portal: any): TripResult
 	if type(portal) ~= "string" or #portal > 32 then
 		return { ok = false, reason = "bad_portal" }
+	end
+	if portal == "Plaza" or portal == "MyIsland" then
+		return specialTrip(player, portal)
 	end
 	local here = WorldService.worldOf(player)
 	local destination, why = Worlds.portalTarget(cfg, portal, here)
@@ -484,7 +650,15 @@ local function onUsePortal(player: Player, portal: any): TripResult
 	local gate = gates[if portal == "Home" then "Home:" .. here else portal]
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not (gate and character and root and root:IsA("BasePart")) then
+	if not (character and root and root:IsA("BasePart")) then
+		return { ok = false, reason = "no_portal" }
+	end
+	-- D36: a Sky World portal on a home's ring counts like the plaza's own
+	local ring = if portal ~= "Home" then ringGateNear(root.Position, portal) else nil
+	if ring then
+		gate = ring
+	end
+	if not gate then
 		return { ok = false, reason = "no_portal" }
 	end
 	if (root.Position - gate.Position).Magnitude > WorldConfig.PortalRange then
@@ -589,6 +763,37 @@ function WorldService.visit(player: Player, home: Home): (boolean, string?)
 	return true, nil
 end
 
+-- Takes a player to the plaza spawn, facing the plaza's middle (D36: the
+-- Visit list's Plaza button, and visitors on an island that is going away).
+-- `force` skips the trip cooldown (only for the server's own moves).
+function WorldService.toPlaza(player: Player, force: boolean?): (boolean, string?)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return false, "no_character"
+	end
+	local t = os.clock()
+	if not force and t - (lastTrip[player] or -math.huge) < WorldConfig.TravelCooldown then
+		return false, "cooldown"
+	end
+	lastTrip[player] = t
+	travelling[player] = t + 3
+	setWorld(player, HUB)
+	local target = plazaCFrame()
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		travelling[player] = nil
+		return false, "respawned"
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true) -- fade and cancel any open catch
+	return true, nil
+end
+
 -- Opens a Sky World for Sunbeams (D25), all in one save update.
 local function onUnlockWorld(player: Player, worldId: any): TripResult
 	if not DataService.isLoaded(player) then
@@ -619,10 +824,64 @@ local function onUnlockWorld(player: Player, worldId: any): TripResult
 	return { ok = true, world = worldId }
 end
 
+-- Puts a hidden home back in the world (D36).
+local function show(home: Home)
+	home.model:SetAttribute("Fading", nil)
+	if home.model.Parent == homesFolder then
+		return
+	end
+	home.model:SetAttribute("ShownAt", Workspace:GetServerTimeNow()) -- clients fade it in
+	home.model.Parent = homesFolder
+	for _, listener in visibilityListeners do
+		task.spawn(listener, home, true)
+	end
+end
+
+-- Hides an unowned home after its fade, unless someone got it meanwhile.
+local function hideLater(home: Home)
+	local hidden = hiddenHomes
+	if not hidden then
+		return -- D36 off: the home stays, labelled free
+	end
+	home.model:SetAttribute("Fading", true) -- clients fade it out (HomeFadeController)
+	task.delay(cfg.HomeFadeTime, function()
+		if home.model:GetAttribute("OwnerUserId") ~= 0 or home.model:GetAttribute("Fading") ~= true then
+			return
+		end
+		home.model:SetAttribute("Fading", nil)
+		home.model.Parent = hidden
+		for _, listener in visibilityListeners do
+			task.spawn(listener, home, false)
+		end
+	end)
+end
+
+-- Sends everyone standing on `home` (its owner is leaving) to the plaza first.
+local function evacuate(home: Home, leaving: Player)
+	local margin = cfg.HomeEvacuateMargin
+	local island = { x = home.center.X, z = home.center.Z, r = home.radius }
+	local c = WorldService.IslandCenter
+	local plaza = { x = c.X, z = c.Z, r = WorldService.IslandRadius }
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if other ~= leaving and root and root:IsA("BasePart") then
+			local p = root.Position
+			if
+				Worlds.standsOnHome(p.X, p.Z, island, margin, plaza)
+				and WorldService.worldOf(other) == HUB
+			then
+				task.spawn(WorldService.toPlaza, other, true)
+			end
+		end
+	end
+end
+
 local function assign(player: Player)
 	for _, home in homes do
 		if home.model:GetAttribute("OwnerUserId") == 0 then
 			owners[player] = home
+			show(home)
 			home.model:SetAttribute("OwnerUserId", player.UserId)
 			home.model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 			home.model:AddPersistentPlayer(player)
@@ -644,6 +903,8 @@ local function release(player: Player)
 		return
 	end
 	owners[player] = nil
+	-- visitors leave before the grown land under them goes (D36)
+	evacuate(home, player)
 	home.model:SetAttribute("OwnerUserId", 0)
 	-- can throw "player isn't in datamodel" once the player is already gone
 	-- (seen at Studio Stop); the rest of the clean-up must still run
@@ -672,6 +933,7 @@ local function release(player: Player)
 		end
 	end
 	IslandBuilder.setFence(home.model, true)
+	hideLater(home)
 end
 
 function WorldService.start()
