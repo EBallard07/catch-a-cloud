@@ -68,6 +68,8 @@ local function effectText(item: any): string
 		return "Glide slot: tap jump in the air to glide"
 	elseif item.theme then
 		return "Your home island in new colours"
+	elseif item.slot and cfg.SlotNames[item.slot] then
+		return cfg.SlotNames[item.slot] .. " slot: looks only"
 	end
 	return "Looks only"
 end

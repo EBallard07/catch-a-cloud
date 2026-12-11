@@ -41,6 +41,7 @@ local order = {
 	"ChatTagController", -- D7: VIP and Supporter chat names
 	"BuildingsController", -- D37: island building news
 	"ShopUI",
+	"InventoryUI", -- D44: everything you own in one window
 	"TradeUI",
 	"GlideController",
 	"HomeFadeController", -- D36: home islands come and go with their owners

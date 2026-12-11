@@ -248,4 +248,54 @@ tests["D45: an item worn in the old movement slot moves to its own slot"] = func
 	assert(shop.equipped.coil == "JumpCoil")
 end
 
+tests["D44: twenty wearables for Sunbeams, looks only, in four avatar slots"] = function()
+	local count, slots = 0, {}
+	for id, item in cfg.Items do
+		if table.find(cfg.SlotGroups.Wearables, item.slot or "") and item.sunbeams then
+			count += 1
+			slots[item.slot] = true
+			assert(not item.effect, id .. " is more than a look")
+			assert(not item.robuxProduct, id .. " sold for Robux")
+		end
+	end
+	assert(count >= 20, "only " .. count .. " wearables for Sunbeams")
+	for _, slot in cfg.SlotGroups.Wearables do
+		assert(slots[slot], "nothing sold for the " .. slot .. " slot")
+		assert(table.find(cfg.Slots, slot), slot .. " is not a slot")
+		assert(cfg.SlotNames[slot], slot .. " has no name")
+	end
+	-- every slot sits in exactly one Inventory tab
+	for _, slot in cfg.Slots do
+		local n = 0
+		for _, group in cfg.SlotGroups do
+			if table.find(group, slot) then
+				n += 1
+			end
+		end
+		assert(n == 1, slot .. " is in " .. n .. " Inventory tabs")
+	end
+end
+
+tests["D44: wear a hat, glasses, wings and a scarf at once"] = function()
+	local d: any = rich()
+	for _, id in { "PuffBeanie", "StarShades", "CloudWings", "CozyScarf" } do
+		assert(Collectables.canBuy(d, cfg.Items[id], cfg, 0, CAP), id .. " can't be bought")
+		assert(Collectables.buy(d, cfg.Items[id], cfg, DataSchema.addCloud, NOW, CAP), id .. " not bought")
+		assert(Collectables.equip(d, id, cfg), id .. " not worn")
+	end
+	local fx: any = Collectables.effects(d, cfg)
+	assert(fx.hat == "PuffBeanie" and fx.face == "StarShades", "head looks missing")
+	assert(fx.back == "CloudWings" and fx.neck == "CozyScarf", "body looks missing")
+	assert(fx.walkSpeed == cfg.BaseWalkSpeed and fx.jumpBoost == 0, "a wearable changed movement")
+	local shop = Collectables.clean(d.shop, cfg)
+	assert(
+		shop.equipped.face == "StarShades" and shop.equipped.back == "CloudWings",
+		"clean dropped a worn look"
+	)
+	local list = Collectables.ownedIn(cfg, d.shop.owned, cfg.SlotGroups.Wearables)
+	assert(#list == 4, "Inventory shows " .. #list)
+	assert(list[1].slot == "hat" and list[4].slot == "neck", "Inventory order is off")
+	assert(#Collectables.ownedIn(cfg, d.shop.owned, cfg.SlotGroups.Movement) == 0, "wearables in Movement")
+end
+
 return tests
