@@ -1675,7 +1675,8 @@ Brief: https://claude.ai/artifact/JoK3kL7M8rM4xkRSZtSBb9. No save changes in any
 - `HomePortals.build` rings each home with portal isles and bridges (`WorldConfig.HomePortals`):
   Plaza in front, the five Sky Worlds around, the back kept free. The plaza has a "My Island" gate.
 - A fall near the plaza (`PlazaFallReach`) lands on the plaza, otherwise at home.
-- Still to do: two-player test (visitor sent to the plaza, visiting another ring).
+- Two-player test passed in Studio (2026-12-11): visiting, the My Island gate on a friend's ring,
+  and a leaving owner's visitor sent to the plaza while the island fades and hides.
 
 ### Slice 3: the bigger plaza (next)
 - Stand-in layout in Studio first for Master to look at: about twice today's 140-stud plaza, zones
