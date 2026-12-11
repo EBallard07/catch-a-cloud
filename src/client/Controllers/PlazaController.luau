@@ -53,7 +53,8 @@ local function onStage(): boolean
 	end
 	for _, stage in CollectionService:GetTagged("DanceStage") do
 		if stage:IsA("BasePart") then
-			local radius = math.max(stage.Size.Y, stage.Size.Z) / 2
+			local r = stage:GetAttribute("Radius")
+			local radius = if type(r) == "number" then r else math.max(stage.Size.Y, stage.Size.Z) / 2
 			local d = (root.Position - stage.Position) * Vector3.new(1, 0, 1)
 			local above = root.Position.Y - stage.Position.Y
 			if d.Magnitude <= radius and above > 0 and above < 8 then

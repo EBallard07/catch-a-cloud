@@ -360,7 +360,7 @@ function WorldService.init()
 	if shared and shared:IsA("Model") and shared.PrimaryPart then
 		local topPart = shared.PrimaryPart :: BasePart
 		local top = topPart.Position.Y + halfExtent(topPart, Vector3.yAxis)
-		if PlazaBuilder.build(world_, WorldService.IslandCenter, top) then
+		if PlazaBuilder.build(world_, WorldService.IslandCenter, top, WorldService.IslandRadius) then
 			-- roaming clouds and drops now use the whole grown plaza
 			WorldService.IslandRadius = math.max(WorldService.IslandRadius, cfg.Plaza.radius)
 		end

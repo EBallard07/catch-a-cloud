@@ -5,11 +5,14 @@
 -- each zone: a dance stage, the "Island of the hour" showcase, the Gift Post,
 -- the market of shop stalls and a bounce course. Built by the server into
 -- World/PlazaZones at startup, so the saved place is never changed. Stand-ins
--- until Codex makes the plaza art; what each zone does is wired elsewhere
--- (ShopUI finds the stalls by their "ShopStall" tag).
+-- until Codex makes the plaza art: a Model at Workspace/Templates/Plaza/<Slot>
+-- replaces a stand-in with no code change (slots and their named parts in the
+-- Codex art brief and docs/ART_INTAKE.md). What each zone does is wired
+-- elsewhere (ShopUI finds the stalls by their "ShopStall" tag).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Worlds = require(Shared:WaitForChild("Worlds"))
@@ -64,7 +67,7 @@ local function disc(
 end
 
 -- a floating name over a zone (BillboardGui, like the portal labels)
-local function label(text: string, at: Part)
+local function label(text: string, at: BasePart)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "ZoneLabel"
 	gui.Size = UDim2.fromOffset(220, 44)
@@ -94,6 +97,48 @@ local function facing(from: Vector3, c: Vector3): CFrame
 	return CFrame.lookAt(from, Vector3.new(c.X, from.Y, c.Z))
 end
 
+-- Codex's model for `slot` (or the first of `slots` found), copied to `at`
+-- (its pivot) under `folder`, and its part named `hook`. Nil: no model, so the
+-- caller builds the stand-in. A model without its named part is reported once.
+-- An empty `hook` takes the model's PrimaryPart or first part.
+local warned: { [string]: boolean } = {}
+local function fromArt(slots: { string }, hook: string, at: CFrame, folder: Instance): BasePart?
+	local templates = Workspace:FindFirstChild("Templates")
+	local shelf = templates and templates:FindFirstChild("Plaza")
+	if not shelf then
+		return nil
+	end
+	for _, slot in slots do
+		local model = shelf:FindFirstChild(slot)
+		if model and model:IsA("Model") then
+			local part = if hook == ""
+				then model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+				else model:FindFirstChild(hook, true)
+			if not (part and part:IsA("BasePart")) then
+				if not warned[slot] then
+					warned[slot] = true
+					warn(
+						string.format(
+							"[Assets] Templates/Plaza/%s has no part named %s",
+							slot,
+							if hook == "" then "(any)" else hook
+						)
+					)
+				end
+				return nil
+			end
+			local copy = model:Clone()
+			copy:PivotTo(at)
+			copy.Parent = folder
+			if hook == "" then
+				return copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart", true)
+			end
+			return copy:FindFirstChild(hook, true) :: BasePart
+		end
+	end
+	return nil
+end
+
 local NAMES = {
 	Stage = "Dance Stage",
 	Showcase = "Island of the Hour",
@@ -104,10 +149,15 @@ local NAMES = {
 
 local function buildStage(zone: any, c: Vector3, top: number, folder: Instance)
 	local at = spot(c, zone.angle, zone.dist, top)
-	local stage = disc("Stage", at.X, at.Z, top + 1.5, zone.r, 1.5, ZONE.stage, folder)
+	local art = fromArt({ "Stage" }, "Floor", facing(at, c), folder)
+	local stage = art or disc("Stage", at.X, at.Z, top + 1.5, zone.r, 1.5, ZONE.stage, folder)
 	stage:SetAttribute("PlazaZone", zone.id)
+	stage:SetAttribute("Radius", zone.r) -- PlazaController: how far the floor reaches
 	CollectionService:AddTag(stage, "DanceStage")
 	label(NAMES.Stage, stage)
+	if art then
+		return
+	end
 	for i = 0, 3 do
 		local post = spot(at, zone.angle + 45 + i * 90, zone.r - 1.5, top + 1.5 + 5)
 		part(
@@ -127,6 +177,12 @@ end
 
 local function buildShowcase(zone: any, c: Vector3, top: number, folder: Instance)
 	local at = spot(c, zone.angle, zone.dist, top)
+	local art = fromArt({ "Showcase" }, "Board", facing(at, c), folder)
+	if art then
+		CollectionService:AddTag(art, "IslandShowcase")
+		label(NAMES.Showcase, art)
+		return
+	end
 	local pad = disc("ShowcasePad", at.X, at.Z, top + 0.6, zone.r, 0.6, ZONE.showcase, folder)
 	pad:SetAttribute("PlazaZone", zone.id)
 	local back = spot(c, zone.angle, zone.dist + zone.r - 2, top)
@@ -148,6 +204,12 @@ end
 
 local function buildGift(zone: any, c: Vector3, top: number, folder: Instance)
 	local at = spot(c, zone.angle, zone.dist, top)
+	local art = fromArt({ "GiftPost" }, "Post", facing(at, c), folder)
+	if art then
+		CollectionService:AddTag(art, "GiftPost")
+		label(NAMES.GiftPost, art)
+		return
+	end
 	local pad = disc("GiftPad", at.X, at.Z, top + 0.4, zone.r, 0.4, ZONE.gift, folder)
 	pad:SetAttribute("PlazaZone", zone.id)
 	local post = part({
@@ -172,23 +234,28 @@ local function buildMarket(zone: any, c: Vector3, top: number, folder: Instance)
 	for i, shop in stalls do
 		local angle = zone.angle - zone.span / 2 + step * (i - 0.5)
 		local at = spot(c, angle, zone.dist, top)
-		local counter = part({
-			Name = "Stall_" .. shop,
-			Size = Vector3.new(8, 3, 4),
-			CFrame = facing(at + Vector3.new(0, 1.5, 0), c),
-			Color = ZONE.market,
-		}, folder)
+		local art = fromArt({ "Stall_" .. shop, "Stall" }, "Counter", facing(at, c), folder)
+		local counter = art
+			or part({
+				Name = "Stall_" .. shop,
+				Size = Vector3.new(8, 3, 4),
+				CFrame = facing(at + Vector3.new(0, 1.5, 0), c),
+				Color = ZONE.market,
+			}, folder)
 		counter:SetAttribute("Shop", shop)
 		counter:SetAttribute("PlazaZone", zone.id)
 		CollectionService:AddTag(counter, "ShopStall")
+		if i == 1 then
+			label(NAMES.Market, counter)
+		end
+		if art then
+			continue
+		end
 		local roof = facing(at + Vector3.new(0, 8, 0), c) * CFrame.new(0, 0, 1)
 		part({ Name = "Roof", Size = Vector3.new(9, 0.8, 6), CFrame = roof, Color = WOOD }, folder)
 		for _, side in { -3.8, 3.8 } do
 			local pole = facing(at, c) * CFrame.new(side, 4.3, 1.5)
 			part({ Name = "Pole", Size = Vector3.new(0.6, 7.6, 0.6), CFrame = pole, Color = WOOD }, folder)
-		end
-		if i == 1 then
-			label(NAMES.Market, counter)
 		end
 	end
 end
@@ -208,13 +275,15 @@ local function buildCourse(zone: any, c: Vector3, top: number, folder: Instance)
 	end
 	local first: Part? = nil
 	for i, padTop in tops do
-		local pad = part({
-			Name = "JellyPad" .. i,
-			Size = Vector3.new(7, 1.6, 7),
-			CFrame = facing(padTop - Vector3.new(0, 0.8, 0), c),
-			Color = ZONE.course,
-			Transparency = 0.12,
-		}, folder)
+		local art = fromArt({ "JellyPad" }, "Pad", facing(padTop, c), folder)
+		local pad = art
+			or part({
+				Name = "JellyPad" .. i,
+				Size = Vector3.new(7, 1.6, 7),
+				CFrame = facing(padTop - Vector3.new(0, 0.8, 0), c),
+				Color = ZONE.course,
+				Transparency = 0.12,
+			}, folder)
 		local target = tops[i + 1] or Vector3.new(deckAt.X, deckTop, deckAt.Z)
 		local rise = math.max(target.Y - padTop.Y, 0) + plaza.courseApex
 		pad:SetAttribute("PlazaZone", zone.id)
@@ -225,7 +294,7 @@ local function buildCourse(zone: any, c: Vector3, top: number, folder: Instance)
 		pad:SetAttribute("BounceHeight", math.min(rise, cfg.BounceMaxHeight))
 		CollectionService:AddTag(pad, "Bounce")
 		local stem = padTop.Y - 1.6 - top
-		if stem > 0.2 then
+		if stem > 0.2 and not art then
 			part({
 				Name = "Stem",
 				Size = Vector3.new(1.4, stem, 1.4),
@@ -236,9 +305,17 @@ local function buildCourse(zone: any, c: Vector3, top: number, folder: Instance)
 		end
 		first = first or pad
 	end
-	local deck = disc("CourseDeck", deckAt.X, deckAt.Z, deckTop, 7, 1.5, ZONE.course, folder)
+	local deckArt =
+		fromArt({ "CourseDeck" }, "Deck", facing(Vector3.new(deckAt.X, deckTop, deckAt.Z), c), folder)
+	local deck = deckArt or disc("CourseDeck", deckAt.X, deckAt.Z, deckTop, 7, 1.5, ZONE.course, folder)
 	deck:SetAttribute("PlazaZone", zone.id)
 	CollectionService:AddTag(deck, "CourseDeck")
+	if first then
+		label(NAMES.Course, first)
+	end
+	if deckArt then
+		return
+	end
 	part({
 		Name = "DeckStem",
 		Size = Vector3.new(2, plaza.deckHeight - 1.5, 2),
@@ -246,9 +323,6 @@ local function buildCourse(zone: any, c: Vector3, top: number, folder: Instance)
 		Color = WOOD,
 		CanCollide = false,
 	}, folder)
-	if first then
-		label(NAMES.Course, first)
-	end
 end
 
 local BUILDERS = {
@@ -261,7 +335,9 @@ local BUILDERS = {
 
 -- Builds the grown plaza round the old one. `centre` is the plaza centre,
 -- `top` the height of its walkable top. Returns the PlazaZones folder.
-function PlazaBuilder.build(world: Instance, centre: Vector3, top: number): Folder?
+-- `oldRadius`: the old plaza's own radius; when Codex's World/Shared already
+-- reaches the grown size, no ground is added.
+function PlazaBuilder.build(world: Instance, centre: Vector3, top: number, oldRadius: number): Folder?
 	local plaza = cfg.Plaza
 	if not plaza then
 		return nil
@@ -275,14 +351,19 @@ function PlazaBuilder.build(world: Instance, centre: Vector3, top: number): Fold
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "PlazaZones"
-	local ground = Instance.new("Model")
-	ground.Name = "Ground"
-	-- a hair under the old top, so the old plaza's own grass still shows
-	disc("Grass", centre.X, centre.Z, top - 0.05, plaza.radius, 3, GRASS, ground)
-	disc("Lip", centre.X, centre.Z, top - 2.6, plaza.radius + 1.2, 2.2, LIP, ground)
-	disc("RockUpper", centre.X, centre.Z, top - 3.6, plaza.radius - 6, 8, ROCK, ground)
-	disc("RockLower", centre.X, centre.Z, top - 11.4, plaza.radius - 26, 10, ROCK, ground)
-	ground.Parent = folder
+	if oldRadius < plaza.radius - 1 then
+		local groundAt = CFrame.new(centre.X, top, centre.Z)
+		if not fromArt({ "Ground" }, "", groundAt, folder) then
+			local ground = Instance.new("Model")
+			ground.Name = "Ground"
+			-- a hair under the old top, so the old plaza's own grass still shows
+			disc("Grass", centre.X, centre.Z, top - 0.05, plaza.radius, 3, GRASS, ground)
+			disc("Lip", centre.X, centre.Z, top - 2.6, plaza.radius + 1.2, 2.2, LIP, ground)
+			disc("RockUpper", centre.X, centre.Z, top - 3.6, plaza.radius - 6, 8, ROCK, ground)
+			disc("RockLower", centre.X, centre.Z, top - 11.4, plaza.radius - 26, 10, ROCK, ground)
+			ground.Parent = folder
+		end
+	end
 	for _, zone in plaza.zones do
 		local build = BUILDERS[zone.kind]
 		if build then
