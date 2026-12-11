@@ -208,6 +208,29 @@ local WorldConfig = {
 	PlazaHomeGate = { x = -41.4, z = 34.7 }, -- the plaza's "My Island" portal, from the plaza centre
 	PlazaFallReach = 130, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
 
+	-- D36 slice 3 (B1): the plaza grows into one big shared island. The old
+	-- 140-stud plaza (portals, beacon, trade circle, storm) stays in the middle;
+	-- a wider stand-in disc round it holds the new zones. Angles in degrees from
+	-- the plaza centre (0 = +X, 90 = +Z, the spawn side); `dist` in studs.
+	-- Stand-in shapes until Codex makes the plaza art. Free and unsaved.
+	Plaza = {
+		radius = 100, -- the grown plaza (about twice the old 70-stud plaza's area)
+		inner = 70, -- the old plaza: zones stay outside it
+		zones = {
+			{ id = "Stage", kind = "stage", angle = 60, dist = 85, r = 12 },
+			{ id = "Showcase", kind = "showcase", angle = 118, dist = 86, r = 11 },
+			{ id = "GiftPost", kind = "gift", angle = 160, dist = 86, r = 7 },
+			{ id = "Market", kind = "market", angle = 225, dist = 87, r = 13, span = 42 },
+			{ id = "Course", kind = "course", angle = 305, dist = 86, r = 13, span = 60 },
+		},
+		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall")
+		stalls = { "Coils", "Movement", "Pets", "Cosmetics" },
+		-- the bounce course: pads climbing along its arc, then a high deck
+		coursePads = { 3, 8, 13, 18 }, -- each pad's top above the plaza, in studs
+		deckHeight = 24,
+		courseApex = 5, -- studs each jelly hop rises above the higher of its two pads
+	},
+
 	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip
 	TravelCooldown = 2, -- seconds between two trips by one player
 	TouchRange = 7, -- the client asks to travel at this distance from a Gate

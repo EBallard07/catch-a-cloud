@@ -298,16 +298,29 @@ local function build()
 			panel.Visible = false
 			return
 		end
-		PenController.closePanel()
-		for _, other in gui:GetChildren() do
-			if other ~= panel and other:IsA("Frame") and other.Name:match("Panel$") then
-				other.Visible = false
-			end
-		end
-		panel.Visible = true
-		drawList()
-		NimbusController.tip("visit")
+		VisitUI.open()
 	end)
+end
+
+-- Goes to someone's island, with the usual messages (the plaza showcase, D36).
+function VisitUI.visit(userId: number): boolean
+	return ask("VisitIsland", userId) ~= nil
+end
+
+-- Shows the Visit list (its button, or the plaza's Gift Post, D36).
+function VisitUI.open()
+	if not panel then
+		return
+	end
+	PenController.closePanel()
+	for _, other in gui:GetChildren() do
+		if other ~= panel and other:IsA("Frame") and other.Name:match("Panel$") then
+			other.Visible = false
+		end
+	end
+	panel.Visible = true
+	drawList()
+	NimbusController.tip("visit")
 end
 
 -- prompts on other players' islands ---------------------------------------

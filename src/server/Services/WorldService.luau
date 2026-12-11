@@ -28,6 +28,7 @@ local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 local HomePortals = require(script.Parent.Parent:WaitForChild("HomePortals"))
+local PlazaBuilder = require(script.Parent.Parent:WaitForChild("PlazaBuilder"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
 local WorldMaps = require(script.Parent.Parent:WaitForChild("WorldMaps"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -355,6 +356,15 @@ function WorldService.init()
 	end
 	readSkyWorlds(world_)
 	buildPortalRings(world_)
+	-- D36 slice 3: the plaza grows into one big shared island round the old one
+	if shared and shared:IsA("Model") and shared.PrimaryPart then
+		local topPart = shared.PrimaryPart :: BasePart
+		local top = topPart.Position.Y + halfExtent(topPart, Vector3.yAxis)
+		if PlazaBuilder.build(world_, WorldService.IslandCenter, top) then
+			-- roaming clouds and drops now use the whole grown plaza
+			WorldService.IslandRadius = math.max(WorldService.IslandRadius, cfg.Plaza.radius)
+		end
+	end
 	dropExtraEffects()
 
 	-- falling no longer kills (D21): the plane, and a height check in start()

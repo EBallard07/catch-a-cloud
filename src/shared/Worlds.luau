@@ -271,4 +271,38 @@ function Worlds.extraEffects(classNames: { string }, classes: { string }): { num
 	return extra
 end
 
+-- D36 slice 3: where a plaza zone's centre sits, as (x, z) from the plaza centre.
+function Worlds.zoneCentre(zone: { angle: number, dist: number }): (number, number)
+	local a = math.rad(zone.angle)
+	return math.cos(a) * zone.dist, math.sin(a) * zone.dist
+end
+
+-- D36 slice 3: what is wrong with a plaza layout, as readable lines (empty =
+-- fine). A zone must lie on the grown ring, outside the old plaza, and the
+-- arcs zones fill (their `span` in degrees, else their radius) must not meet.
+function Worlds.plazaProblems(plaza: any): { string }
+	local problems = {}
+	local arcs = {}
+	for _, zone in plaza.zones do
+		if zone.dist - zone.r < plaza.inner then
+			table.insert(problems, zone.id .. " reaches into the old plaza")
+		end
+		if zone.dist + zone.r > plaza.radius then
+			table.insert(problems, zone.id .. " hangs off the plaza")
+		end
+		local half = if zone.span then zone.span / 2 else math.deg(math.asin(zone.r / zone.dist))
+		table.insert(arcs, { id = zone.id, from = zone.angle - half, to = zone.angle + half })
+	end
+	table.sort(arcs, function(a, b)
+		return a.from < b.from
+	end)
+	for i, arc in arcs do
+		local nextArc = arcs[i + 1] or { id = arcs[1].id, from = arcs[1].from + 360 }
+		if #arcs > 1 and arc.to > nextArc.from then
+			table.insert(problems, arc.id .. " overlaps " .. nextArc.id)
+		end
+	end
+	return problems
+end
+
 return Worlds

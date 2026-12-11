@@ -220,4 +220,24 @@ tests["Worlds: a second Bloom or other post effect is an extra copy"] = function
 	assert(#Worlds.extraEffects({ "BloomEffect", "Sky" }, classes) == 0, "one of each is fine")
 end
 
+tests["Worlds: D36 the grown plaza's zones fit and keep apart"] = function()
+	local plaza = cfg.Plaza
+	local problems = Worlds.plazaProblems(plaza)
+	assert(#problems == 0, table.concat(problems, "; "))
+	assert(plaza.radius <= cfg.HubReach, "plaza inside the hub reach")
+	assert(plaza.radius < cfg.PlazaFallReach, "a fall off the edge lands back on the plaza")
+	assert(#plaza.stalls == 4, "four shop stalls")
+	local x, z = Worlds.zoneCentre({ angle = 90, dist = 10 })
+	assert(math.abs(x) < 1e-9 and math.abs(z - 10) < 1e-9, "angle 90 is +Z")
+	local bad = Worlds.plazaProblems({
+		radius = 100,
+		inner = 70,
+		zones = {
+			{ id = "A", angle = 0, dist = 75, r = 10 },
+			{ id = "B", angle = 5, dist = 95, r = 10 },
+		},
+	})
+	assert(#bad == 3, "inside, off the edge and overlapping: " .. table.concat(bad, "; "))
+end
+
 return tests
