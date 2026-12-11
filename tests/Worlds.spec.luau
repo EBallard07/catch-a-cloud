@@ -23,27 +23,41 @@ tests["Worlds: the hub is always open, others start shut"] = function()
 	assert(not Worlds.isOpen(cfg, data, nil), "nil shut")
 end
 
-tests["Worlds: opening pays once and keeps the change"] = function()
-	local price = cfg.Worlds.CandySky.price
-	local data = rich(price + 7)
-	local ok, why, paid = Worlds.unlock(cfg, data, "CandySky")
-	assert(ok and why == nil and paid == price, "opened")
-	assert(data.currency == 7, "paid " .. data.currency)
-	assert(Worlds.isOpen(cfg, data, "CandySky"), "now open")
-	local again, reason = Worlds.unlock(cfg, data, "CandySky")
-	assert(not again and reason == "already_open", "no second payment")
-	assert(data.currency == 7, "balance unchanged")
+tests["D40: a world opens free once its three goals are done"] = function()
+	local data = rich(0)
+	local ok, why = Worlds.unlock(cfg, data, "CandySky", CloudTypes :: any)
+	assert(not ok and why == "goals" and next(data.worlds) == nil, "opened with no goals done")
+	local progress = Worlds.progress(cfg, data, "CandySky", CloudTypes :: any)
+	assert(#progress == 3, "three goals")
+	data.stats.catches.Sunny = 15
+	data.island.level = 2
+	for i = 1, 5 do
+		data.book["Kind" .. i] = 1
+	end
+	ok, why = Worlds.unlock(cfg, data, "CandySky", CloudTypes :: any)
+	assert(ok and why == nil and Worlds.isOpen(cfg, data, "CandySky"), "didn't open: " .. tostring(why))
+	assert(data.currency == 0, "opening a world cost something")
+	local again, reason = Worlds.unlock(cfg, data, "CandySky", CloudTypes :: any)
+	assert(not again and reason == "already_open")
+	local ok2, why2 = Worlds.unlock(cfg, data, "Meadow", CloudTypes :: any)
+	assert(not ok2 and why2 == "already_open", "hub can't be opened")
+	local ok3, why3 = Worlds.unlock(cfg, data, { "CandySky" }, CloudTypes :: any)
+	assert(not ok3 and why3 == "unknown", "bad id")
 end
 
-tests["Worlds: a short balance or unknown world changes nothing"] = function()
-	local data = rich(cfg.Worlds.StarryNight.price - 1)
-	local ok, why, price = Worlds.unlock(cfg, data, "StarryNight")
-	assert(not ok and why == "short" and price == cfg.Worlds.StarryNight.price, "short")
-	assert(data.currency == cfg.Worlds.StarryNight.price - 1 and next(data.worlds) == nil, "untouched")
-	local ok2, why2 = Worlds.unlock(cfg, data, "Meadow")
-	assert(not ok2 and why2 == "already_open", "hub can't be bought")
-	local ok3, why3 = Worlds.unlock(cfg, data, { "CandySky" })
-	assert(not ok3 and why3 == "unknown", "bad id")
+tests["D40: world catches count only that world's clouds"] = function()
+	local data = rich(0)
+	local candy
+	for id, def in CloudTypes :: any do
+		if def.world == "CandySky" then
+			candy = id
+			break
+		end
+	end
+	data.stats.catches.Sunny = 999
+	data.stats.catches[candy] = 7
+	local g = Worlds.progress(cfg, data, "StarryNight", CloudTypes :: any)[1]
+	assert(g.kind == "worldCatches" and g.have == 7, "counted " .. tostring(g.have))
 end
 
 tests["Worlds: portals go out from the hub and home from a world"] = function()
@@ -86,15 +100,17 @@ tests["Worlds: every cloud type has a placed world and a garden weather"] = func
 	assert(table.concat(meadow, ",") == "Rainy,Sunny,Windy", "Meadow spawn order unchanged")
 end
 
-tests["Worlds: prices are an even climb and every world is reachable"] = function()
-	local last = -1
+tests["D40: every Sky World opens by three goals, never for Sunbeams"] = function()
 	for i, id in cfg.Order do
 		local def = cfg.Worlds[id]
 		assert(def and def.order == i, id .. " order")
-		assert(def.price > last, id .. " costs more than the one before")
-		last = def.price
+		if id == cfg.Hub then
+			assert(def.price == 0 and def.goals == nil, "hub is free")
+		else
+			assert(def.price == nil, id .. " still has a Sunbeam price")
+			assert(type(def.goals) == "table" and #def.goals == 3, id .. " needs three goals")
+		end
 	end
-	assert(cfg.Worlds[cfg.Hub].price == 0, "hub is free")
 end
 
 tests["Worlds: old saves gain an empty worlds set; broken ones are rejected"] = function()

@@ -135,14 +135,15 @@ tests["Pens: pacing against island levels and worlds (Codex review)"] = function
 	for _, step in order do
 		local p = Pens.count(PenConfig, level)
 		local income = p * T * (PenConfig.BaseRate[prev] + PenConfig.BaseRate[best]) / 2
-		local cost = if step[1] == "L"
-			then IslandConfig.Levels[step[2] :: number].sunbeams
-			else (WorldConfig :: any).Worlds[step[2]].price
-		local minutes = cost / income / 60
-		assert(
-			minutes >= 3 and minutes <= 12,
-			string.format("%s %s takes %.1f min at %d/s", step[1], tostring(step[2]), minutes, income)
-		)
+		-- D40: worlds open by goals, so only island levels cost Sunbeams
+		if step[1] == "L" then
+			local cost = IslandConfig.Levels[step[2] :: number].sunbeams
+			local minutes = cost / income / 60
+			assert(
+				minutes >= 3 and minutes <= 12,
+				string.format("%s %s takes %.1f min at %d/s", step[1], tostring(step[2]), minutes, income)
+			)
+		end
 		if step[1] == "L" then
 			level = step[2] :: number
 		else

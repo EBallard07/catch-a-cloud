@@ -35,6 +35,10 @@ local EconomyConfig = if script
 	else require("./Config/EconomyConfig")
 local CloudTypes = if script then require(script.Parent.Config.CloudTypes) else require("./Config/CloudTypes")
 local Pens = if script then require(script.Parent.Pens) else require("./Pens")
+local Worlds = if script then require(script.Parent.Worlds) else require("./Worlds")
+local WorldConfig = if script
+	then require(script.Parent.Config.WorldConfig)
+	else require("./Config/WorldConfig")
 
 local DataSchema = {}
 
@@ -116,7 +120,7 @@ export type Data = {
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
-	worlds: { [string]: boolean }, -- D25 Sky Worlds opened with Sunbeams (the hub is never stored)
+	worlds: { [string]: boolean }, -- D25 Sky Worlds opened (D40: by goals; the hub is never stored)
 	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
@@ -797,6 +801,13 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 	local kinds = {}
 	local stacks = {}
 	local penned = Pens.penned(data)
+	-- D40: how far this save is on each shut Sky World's goals
+	local goals = {}
+	for _, id in (WorldConfig :: any).Order do
+		if not Worlds.isOpen(WorldConfig :: any, data, id) then
+			goals[id] = Worlds.progress(WorldConfig :: any, data, id, CloudTypes :: any)
+		end
+	end
 	-- D31: each pen's cloud, rate and what it held when, so the client can count up
 	local pens = {}
 	for slot, pen in data.pens do
@@ -826,6 +837,7 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		book = deepCopy(data.book),
 		quests = deepCopy(data.quests),
 		worlds = deepCopy(data.worlds),
+		worldGoals = goals, -- D40: progress on each shut world's goals
 		bookPages = deepCopy(data.bookPages),
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
 		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many free (not in a pen)

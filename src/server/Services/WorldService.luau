@@ -25,6 +25,7 @@ local FallCheck = require(Shared:WaitForChild("FallCheck"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
+local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
@@ -682,7 +683,7 @@ local function onUsePortal(player: Player, portal: any): TripResult
 		return { ok = false, reason = "not_ready" }
 	end
 	if not Worlds.isOpen(cfg, data, destination) then
-		return { ok = false, reason = "locked", world = destination, price = cfg.Worlds[destination].price }
+		return { ok = false, reason = "locked", world = destination }
 	end
 	local t = os.clock()
 	if t - (lastTrip[player] or -math.huge) < WorldConfig.TravelCooldown then
@@ -828,34 +829,55 @@ function WorldService.toPlaza(player: Player, force: boolean?): (boolean, string
 	return true, nil
 end
 
--- Opens a Sky World for Sunbeams (D25), all in one save update.
+-- Opens a Sky World once its goals are done (D40; D25 sold them for
+-- Sunbeams), all in one save update. Nothing is paid.
 local function onUnlockWorld(player: Player, worldId: any): TripResult
 	if not DataService.isLoaded(player) then
 		return { ok = false, reason = "not_ready" }
 	end
-	local opened, reason, price = false, nil, nil
+	local opened, reason = false, nil
 	local written = DataService.update(player, function(data)
-		opened, reason, price = Worlds.unlock(cfg, data, worldId)
+		opened, reason = Worlds.unlock(cfg, data, worldId, CloudTypes :: any)
 	end)
 	if not written then
 		return { ok = false, reason = "not_ready" }
 	end
 	if not opened then
-		return { ok = false, reason = reason, price = price }
+		return { ok = false, reason = reason }
 	end
-	local data = DataService.read(player)
-	if data then
-		Telemetry.economy(
-			player,
-			"Sink",
-			"Sunbeams",
-			price or 0,
-			data.currency,
-			"Shop",
-			"World_" .. tostring(worldId)
-		)
-	end
+	Telemetry.event(player, "WorldOpened_" .. tostring(worldId))
 	return { ok = true, world = worldId }
+end
+
+-- D40: a world whose goals are all done opens by itself, with a celebration
+-- on the player's screen (WorldFeed "opened").
+local function openFinishedWorlds(player: Player)
+	local data = DataService.read(player)
+	if not data then
+		return
+	end
+	for _, id in WorldConfig.Order do
+		if not Worlds.isOpen(cfg, data, id) then
+			local ready = true
+			for _, g in Worlds.progress(cfg, data, id, CloudTypes :: any) do
+				if g.have < g.n then
+					ready = false
+					break
+				end
+			end
+			if ready then
+				local opened = false
+				DataService.update(player, function(d)
+					opened = Worlds.unlock(cfg, d, id, CloudTypes :: any)
+				end)
+				if opened then
+					Telemetry.event(player, "WorldOpened_" .. id)
+					local feed = Remotes.get("WorldFeed") :: RemoteEvent
+					feed:FireClient(player, "opened", id)
+				end
+			end
+		end
+	end
 end
 
 -- Puts a hidden home back in the world (D36).
@@ -1027,6 +1049,19 @@ function WorldService.start()
 			cleanWorlds(player) -- loaded before this service started
 		end
 	end
+
+	-- D40: open worlds whose goals are done
+	task.spawn(function()
+		while true do
+			task.wait(3)
+			for _, player in Players:GetPlayers() do
+				local ok, err = pcall(openFinishedWorlds, player)
+				if not ok then
+					warn("[WorldService] " .. tostring(err))
+				end
+			end
+		end
+	end)
 
 	-- height check: catches a fall fast enough to pass the plane between frames
 	local sinceCheck = 0

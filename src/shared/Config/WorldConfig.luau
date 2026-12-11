@@ -29,7 +29,12 @@ export type Look = {
 export type World = {
 	id: string,
 	displayName: string,
-	price: number, -- Sunbeams to open; 0 means always open
+	price: number?, -- 0 = always open (the hub); Sky Worlds have no price since D40
+	-- D40 (Emile approved 2026-12-11): a Sky World opens when its three goals
+	-- are done, never for Sunbeams. Kinds: catches (all clouds), worldCatches
+	-- (clouds from `world`), level (island level), book (Cloud Book entries),
+	-- critters (critters found), obby (the Plaza obby cleared, n = 1).
+	goals: { { kind: string, n: number, world: string? } }?,
 	order: number,
 	tagline: string, -- one line on the unlock card
 	slot: number?, -- ring slot, 1 to Slots (Sky Worlds only)
@@ -52,7 +57,7 @@ local WorldConfig = {
 		CandySky = {
 			id = "CandySky",
 			displayName = "Candy Sky",
-			price = 3000, -- D31: prices follow pen income
+			goals = { { kind = "catches", n = 15 }, { kind = "level", n = 2 }, { kind = "book", n = 5 } },
 			order = 2,
 			tagline = "Cotton Candy and Bubblegum clouds float here!",
 			slot = 6, -- 198 degrees
@@ -73,7 +78,11 @@ local WorldConfig = {
 		StarryNight = {
 			id = "StarryNight",
 			displayName = "Starry Night",
-			price = 7500,
+			goals = {
+				{ kind = "worldCatches", world = "CandySky", n = 25 },
+				{ kind = "level", n = 3 },
+				{ kind = "book", n = 10 },
+			},
 			order = 3,
 			tagline = "Glowing Moon Clouds and Star Puffs come out at night!",
 			slot = 10, -- 342 degrees
@@ -94,7 +103,11 @@ local WorldConfig = {
 		RainbowFalls = {
 			id = "RainbowFalls",
 			displayName = "Rainbow Falls",
-			price = 20000,
+			goals = {
+				{ kind = "worldCatches", world = "StarryNight", n = 40 },
+				{ kind = "level", n = 4 },
+				{ kind = "critters", n = 3 },
+			},
 			order = 4,
 			tagline = "Mist Clouds and Prism Clouds play in the rainbow spray!",
 			slot = 2, -- 54 degrees
@@ -115,7 +128,11 @@ local WorldConfig = {
 		SnowglobeHills = {
 			id = "SnowglobeHills",
 			displayName = "Snowglobe Hills",
-			price = 35000,
+			goals = {
+				{ kind = "worldCatches", world = "RainbowFalls", n = 50 },
+				{ kind = "level", n = 5 },
+				{ kind = "book", n = 20 },
+			},
 			order = 5,
 			tagline = "Snowflake Clouds and Cocoa Puffs drift over the snow!",
 			slot = 4, -- 126 degrees
@@ -136,7 +153,11 @@ local WorldConfig = {
 		BubbleBay = {
 			id = "BubbleBay",
 			displayName = "Bubble Bay",
-			price = 55000,
+			goals = {
+				{ kind = "worldCatches", world = "SnowglobeHills", n = 60 },
+				{ kind = "level", n = 6 },
+				{ kind = "critters", n = 6 },
+			},
 			order = 6,
 			tagline = "Seafoam Clouds and Coral Puffs bob above the bay!",
 			slot = 8, -- 270 degrees

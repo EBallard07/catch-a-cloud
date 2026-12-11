@@ -10,7 +10,7 @@ local Worlds = {}
 export type Config = {
 	Hub: string,
 	Order: { string },
-	Worlds: { [string]: { id: string, price: number, order: number } },
+	Worlds: { [string]: { id: string, price: number?, order: number, goals: { any }? } },
 }
 
 -- Is `worldId` a world in the config?
@@ -23,7 +23,8 @@ function Worlds.isOpen(cfg: Config, data: any, worldId: any): boolean
 	if not Worlds.exists(cfg, worldId) then
 		return false
 	end
-	if worldId == cfg.Hub or cfg.Worlds[worldId].price <= 0 then
+	local def = cfg.Worlds[worldId]
+	if worldId == cfg.Hub or (def.goals == nil and (def.price or 0) <= 0) then
 		return true
 	end
 	return type(data.worlds) == "table" and data.worlds[worldId] == true
@@ -40,22 +41,70 @@ function Worlds.openList(cfg: Config, data: any): { string }
 	return list
 end
 
--- Opens `worldId` for Sunbeams. Changes `data` only when it returns true;
--- otherwise returns false and why: "unknown", "already_open" or "short".
-function Worlds.unlock(cfg: Config, data: any, worldId: any): (boolean, string?, number?)
+-- D40: how far a save is on each of a world's goals. `cloudTypes` maps a cloud
+-- type to its def (for `world`). Returns a list of { kind, n, have, world? }
+-- in config order; empty for a world with no goals.
+function Worlds.progress(cfg: Config, data: any, worldId: any, cloudTypes: { [string]: any }): { any }
+	local out = {}
+	local def = Worlds.exists(cfg, worldId) and cfg.Worlds[worldId]
+	if not def or not def.goals then
+		return out
+	end
+	local stats = type(data.stats) == "table" and type(data.stats.catches) == "table" and data.stats.catches
+		or {}
+	local function count(t: any): number
+		local n = 0
+		for _, v in (type(t) == "table" and t or {}) do
+			if v then
+				n += 1
+			end
+		end
+		return n
+	end
+	for _, goal in def.goals do
+		local have = 0
+		if goal.kind == "catches" or goal.kind == "worldCatches" then
+			for cloudType, c in stats do
+				local ct = cloudTypes[cloudType]
+				if type(c) == "number" and (goal.kind == "catches" or (ct and ct.world == goal.world)) then
+					have += c
+				end
+			end
+		elseif goal.kind == "level" then
+			have = type(data.island) == "table" and tonumber(data.island.level) or 1
+		elseif goal.kind == "book" then
+			have = count(data.book)
+		elseif goal.kind == "critters" then
+			have = count(data.critters)
+		elseif goal.kind == "obby" then
+			have = if type(data.plaza) == "table" and data.plaza.obby == true then 1 else 0
+		end
+		table.insert(out, { kind = goal.kind, n = goal.n, have = math.min(have, goal.n), world = goal.world })
+	end
+	return out
+end
+
+-- D40: opens a Sky World once every goal is done. Nothing is paid. Returns
+-- ok, reason ("unknown", "already_open", "goals").
+function Worlds.unlock(
+	cfg: Config,
+	data: any,
+	worldId: any,
+	cloudTypes: { [string]: any }
+): (boolean, string?)
 	if not Worlds.exists(cfg, worldId) then
-		return false, "unknown", nil
+		return false, "unknown"
 	end
 	if Worlds.isOpen(cfg, data, worldId) then
-		return false, "already_open", nil
+		return false, "already_open"
 	end
-	local price = cfg.Worlds[worldId].price
-	if type(data.currency) ~= "number" or data.currency < price then
-		return false, "short", price
+	for _, g in Worlds.progress(cfg, data, worldId, cloudTypes) do
+		if g.have < g.n then
+			return false, "goals"
+		end
 	end
-	data.currency -= price
 	data.worlds[worldId] = true
-	return true, nil, price
+	return true, nil
 end
 
 -- Keeps only known, paid world ids set to true; anything else is dropped
