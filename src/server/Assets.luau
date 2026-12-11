@@ -143,11 +143,18 @@ end
 
 -- Moves the template shelf out of Workspace, so players never see or touch
 -- it. Called by the server bootstrap before any service's init().
+-- A place saved with the shelf already in ServerStorage is handled the same
+-- way, so its models are still painted and clients still get their copy.
 function Assets.init()
-	local templates = Workspace:FindFirstChild("Templates")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local templates = shelf()
 	paintAll(templates) -- before the client copy, so clients get colours too
 	if templates then
 		-- kinds each client draws (Nimbus, pets) get a copy clients can see (D29)
+		local old = ReplicatedStorage:FindFirstChild("ClientTemplates")
+		if old then
+			old:Destroy() -- a copy saved in the place may predate the paint
+		end
 		local clientShelf = Instance.new("Folder")
 		clientShelf.Name = "ClientTemplates"
 		for _, kind in AssetContracts.clientKinds do
@@ -156,9 +163,9 @@ function Assets.init()
 				node:Clone().Parent = clientShelf
 			end
 		end
-		clientShelf.Parent = game:GetService("ReplicatedStorage")
+		clientShelf.Parent = ReplicatedStorage
 		templates.Parent = ServerStorage
-	elseif not ServerStorage:FindFirstChild("Templates") then
+	else
 		warn("[Assets] missing Workspace/Templates (the cloud and plant shelf)")
 	end
 end

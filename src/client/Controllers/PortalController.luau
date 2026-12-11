@@ -16,6 +16,7 @@ local UiMath = require(Shared:WaitForChild("UiMath"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
@@ -112,7 +113,7 @@ local function addGate(gate: Instance)
 		height = 80,
 		-- high above the arch, so nothing covers it even where AlwaysOnTop can't draw
 		offset = Vector3.new(0, gate.Size.Y / 2 + 9, 0),
-		maxDistance = 240,
+		maxDistance = HudConfig.PortalSignDistance,
 		color = UiKit.Colors.Lilac,
 	})
 	local text = (board:FindFirstChild("Pill") :: Frame):FindFirstChild("Text") :: TextLabel

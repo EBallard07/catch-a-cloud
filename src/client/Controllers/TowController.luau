@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local TowConfig = require(Shared.Config:WaitForChild("TowConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 
 local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
@@ -102,12 +103,15 @@ local function onFeed(kind: any, a: any, b: any, c: any, d: any)
 	if kind == "start" then
 		towing = if type(d) == "number" then d else towing + 1
 		local name, colour = nameOf(a, b, c)
+		local count = towing
 		task.delay(REVEAL_DELAY, function()
-			HudController.showFeedback(
-				string.format("Take your %s home! (%d/%d)", name, towing, TowConfig.Max),
-				colour,
-				3
-			)
+			if HudConfig.TowToastEveryCloud or count <= 1 then
+				HudController.showFeedback(
+					string.format("Take your %s home! (%d/%d)", name, count, TowConfig.Max),
+					colour,
+					3
+				)
+			end
 			setGuide(towing > 0)
 		end)
 	elseif kind == "waiting" then

@@ -20,6 +20,7 @@ local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 
 local Controllers = script.Parent
@@ -283,7 +284,7 @@ local function boardFor(pad: BasePart): TextLabel
 	gui.Name = "PenBoard"
 	gui.Size = UDim2.fromScale(5, 1.7) -- studs, so far boards shrink and don't overlap
 	gui.StudsOffset = Vector3.new(0, 3, 0)
-	gui.MaxDistance = 90
+	gui.MaxDistance = HudConfig.PenBoardDistance
 	gui.AlwaysOnTop = false
 	gui.Adornee = pad
 	gui.Parent = pad

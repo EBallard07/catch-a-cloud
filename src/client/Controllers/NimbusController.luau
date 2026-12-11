@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Nimbus = require(Shared:WaitForChild("Nimbus"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 local ClientArt = require(Shared:WaitForChild("ClientArt"))
 
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
@@ -271,7 +272,7 @@ function NimbusController.start()
 				if before == 0 then
 					NimbusController.tip("firstCatch")
 				end
-				NimbusController.cheer(math.random() < 0.35)
+				NimbusController.cheer(HudConfig.NimbusCatchWords and math.random() < 0.35)
 			end
 			-- D31: the first cloud in a pen, then the first Sunbeams collected from one
 			local pensNow, pensBefore = 0, 0

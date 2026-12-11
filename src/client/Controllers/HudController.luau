@@ -12,6 +12,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
+local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 
 local HudController = {}
 
@@ -429,6 +431,42 @@ local function buildDock()
 	task.defer(placeDock)
 end
 
+-- One window at a time: when a "...Panel" on the HUD opens, any other open
+-- one closes. Every window's toggle reads its own Visible, so closing it from
+-- here keeps its button in step. Windows added later are watched too.
+local function watchPanels()
+	local watched: { [Instance]: boolean } = {}
+	local function isPanel(inst: Instance): boolean
+		return inst:IsA("GuiObject") and string.sub(inst.Name, -5) == "Panel"
+	end
+	local function watch(inst: Instance)
+		if watched[inst] or not isPanel(inst) then
+			return
+		end
+		watched[inst] = true
+		local panel = inst :: GuiObject
+		panel:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not panel.Visible then
+				return
+			end
+			for _, other in gui:GetChildren() do
+				if
+					other ~= panel
+					and isPanel(other)
+					and not (HudConfig.KeepOpen :: { [string]: boolean })[other.Name]
+					and (other :: GuiObject).Visible
+				then
+					(other :: GuiObject).Visible = false
+				end
+			end
+		end)
+	end
+	for _, child in gui:GetChildren() do
+		watch(child)
+	end
+	gui.ChildAdded:Connect(watch)
+end
+
 function HudController.init()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "CatchHud"
@@ -447,6 +485,9 @@ function HudController.init()
 	buildDock()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	if HudConfig.OnePanelAtATime then
+		watchPanels()
+	end
 
 	local function updateScale()
 		local camera = workspace.CurrentCamera
@@ -474,6 +515,16 @@ function HudController.init()
 		end
 		if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
 			fireCatch()
+		end
+	end)
+end
+
+function HudController.start()
+	-- the Sunbeam and fluff counters follow every new data view (they lost
+	-- their only caller when the garden was retired in D31 S3)
+	ViewStore.onChanged(function(view: any)
+		if type(view) == "table" and type(view.currency) == "number" then
+			HudController.setWallet(view.currency, if type(view.fluff) == "number" then view.fluff else 0)
 		end
 	end)
 end
