@@ -41,10 +41,13 @@ local order = {
 	"ChatTagController", -- D7: VIP and Supporter chat names
 	"BuildingsController", -- D37: island building news
 	"ShopUI",
+	"InventoryUI", -- D44: everything you own in one window
+	"CompanionController", -- D43: companion pets
 	"TradeUI",
 	"GlideController",
 	"HomeFadeController", -- D36: home islands come and go with their owners
 	"PlazaController", -- D36: the grown plaza's stage, showcase and Gift Post
+	"PlazaPlayController", -- D42: Sunbeam Dash, Fluff Toss and the plaza play news
 }
 local loaded = {}
 for _, name in order do

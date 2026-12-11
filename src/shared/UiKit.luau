@@ -46,6 +46,7 @@ UiKit.Icons = {
 	Water = "💧",
 	Codes = "🎟️",
 	Shop = "🛍️",
+	Inventory = "👕",
 }
 
 UiKit.Font = Enum.Font.FredokaOne

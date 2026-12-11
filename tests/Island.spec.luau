@@ -92,10 +92,14 @@ tests["Island: score counts level, decor, book entries and hearts"] = function()
 	assert(Island.score(data, IslandConfig, DecorConfig) == want)
 end
 
-tests["Island: the grown land stays inside the streaming part budget"] = function()
-	local blobs = (IslandConfig.MaxLevel - 1) * IslandConfig.BlobsPerLevel * 2 -- land and rock each
+tests["Island: D38 the full island stays inside the streaming part budget"] = function()
+	-- the core and its rim, then each lobe and its rim: land and rock each
+	local land = 2 + IslandConfig.RimBlobs * 2 + #IslandConfig.Lobes * (1 + IslandConfig.LobeRimBlobs) * 2
+	local locked = Island.slots(IslandConfig, IslandConfig.MaxLevel) - Island.slots(IslandConfig, 1)
+	local fog = locked * 3 + #IslandConfig.SlotRows -- three puffs a slot, a sign a row (level 1, the most)
 	local extras = 2 + 2 + 1 + 1 + 8 -- pond, tier, bridge, palace, towers and roofs
-	assert(blobs + extras <= IslandConfig.MaxGrowthParts, "growth parts " .. (blobs + extras))
+	local total = land + fog + extras
+	assert(total <= IslandConfig.MaxGrowthParts, "growth parts " .. total)
 end
 
 tests["Island save: new saves start at level 1; broken islands are repaired, never fatal"] = function()
@@ -135,22 +139,12 @@ local function slotXY(n: number): (number, number, number)
 	return Island.slotOffset(IslandConfig, n)
 end
 
-tests["Island slots: every slot a level opens sits on land that level has grown"] = function()
-	for level = 1, IslandConfig.MaxLevel do
-		local landReach = IslandConfig.TopRadius + (level - 1) * IslandConfig.RingStep
-		local spread = 28 + 3 * level -- IslandBuilder's blob fan, in degrees either side
-		for n = 3, Island.slots(IslandConfig, level) do
-			local out, across, d = slotXY(n)
-			assert(
-				d <= landReach + 0.5,
-				("level %d slot %d is %.1f out, land reaches %.1f"):format(level, n, d, landReach)
-			)
-			local angle = math.deg(math.atan2(across, out))
-			assert(
-				math.abs(angle) <= spread - 2,
-				("level %d slot %d at %.0f degrees"):format(level, n, angle)
-			)
-		end
+tests["Island slots: D38 every slot sits on the full island, clear of the edge"] = function()
+	assert(IslandConfig.FullRadius * 2 >= 220, "the home is smaller than a Sky World top")
+	for n = 3, Island.slots(IslandConfig, IslandConfig.MaxLevel) do
+		local out, across = slotXY(n)
+		local reach = math.sqrt(out * out + across * across)
+		assert(reach + 6 <= IslandConfig.FullRadius, ("slot %d is %.1f out"):format(n, reach))
 	end
 end
 

@@ -10,7 +10,7 @@ local Worlds = {}
 export type Config = {
 	Hub: string,
 	Order: { string },
-	Worlds: { [string]: { id: string, price: number, order: number } },
+	Worlds: { [string]: { id: string, price: number?, order: number, goals: { any }? } },
 }
 
 -- Is `worldId` a world in the config?
@@ -23,7 +23,8 @@ function Worlds.isOpen(cfg: Config, data: any, worldId: any): boolean
 	if not Worlds.exists(cfg, worldId) then
 		return false
 	end
-	if worldId == cfg.Hub or cfg.Worlds[worldId].price <= 0 then
+	local def = cfg.Worlds[worldId]
+	if worldId == cfg.Hub or (def.goals == nil and (def.price or 0) <= 0) then
 		return true
 	end
 	return type(data.worlds) == "table" and data.worlds[worldId] == true
@@ -40,22 +41,70 @@ function Worlds.openList(cfg: Config, data: any): { string }
 	return list
 end
 
--- Opens `worldId` for Sunbeams. Changes `data` only when it returns true;
--- otherwise returns false and why: "unknown", "already_open" or "short".
-function Worlds.unlock(cfg: Config, data: any, worldId: any): (boolean, string?, number?)
+-- D40: how far a save is on each of a world's goals. `cloudTypes` maps a cloud
+-- type to its def (for `world`). Returns a list of { kind, n, have, world? }
+-- in config order; empty for a world with no goals.
+function Worlds.progress(cfg: Config, data: any, worldId: any, cloudTypes: { [string]: any }): { any }
+	local out = {}
+	local def = Worlds.exists(cfg, worldId) and cfg.Worlds[worldId]
+	if not def or not def.goals then
+		return out
+	end
+	local stats = type(data.stats) == "table" and type(data.stats.catches) == "table" and data.stats.catches
+		or {}
+	local function count(t: any): number
+		local n = 0
+		for _, v in (type(t) == "table" and t or {}) do
+			if v then
+				n += 1
+			end
+		end
+		return n
+	end
+	for _, goal in def.goals do
+		local have = 0
+		if goal.kind == "catches" or goal.kind == "worldCatches" then
+			for cloudType, c in stats do
+				local ct = cloudTypes[cloudType]
+				if type(c) == "number" and (goal.kind == "catches" or (ct and ct.world == goal.world)) then
+					have += c
+				end
+			end
+		elseif goal.kind == "level" then
+			have = type(data.island) == "table" and tonumber(data.island.level) or 1
+		elseif goal.kind == "book" then
+			have = count(data.book)
+		elseif goal.kind == "critters" then
+			have = count(data.critters)
+		elseif goal.kind == "obby" then
+			have = if type(data.plaza) == "table" and data.plaza.obby == true then 1 else 0
+		end
+		table.insert(out, { kind = goal.kind, n = goal.n, have = math.min(have, goal.n), world = goal.world })
+	end
+	return out
+end
+
+-- D40: opens a Sky World once every goal is done. Nothing is paid. Returns
+-- ok, reason ("unknown", "already_open", "goals").
+function Worlds.unlock(
+	cfg: Config,
+	data: any,
+	worldId: any,
+	cloudTypes: { [string]: any }
+): (boolean, string?)
 	if not Worlds.exists(cfg, worldId) then
-		return false, "unknown", nil
+		return false, "unknown"
 	end
 	if Worlds.isOpen(cfg, data, worldId) then
-		return false, "already_open", nil
+		return false, "already_open"
 	end
-	local price = cfg.Worlds[worldId].price
-	if type(data.currency) ~= "number" or data.currency < price then
-		return false, "short", price
+	for _, g in Worlds.progress(cfg, data, worldId, cloudTypes) do
+		if g.have < g.n then
+			return false, "goals"
+		end
 	end
-	data.currency -= price
 	data.worlds[worldId] = true
-	return true, nil, price
+	return true, nil
 end
 
 -- Keeps only known, paid world ids set to true; anything else is dropped
@@ -278,8 +327,10 @@ function Worlds.zoneCentre(zone: { angle: number, dist: number }): (number, numb
 end
 
 -- D36 slice 3: what is wrong with a plaza layout, as readable lines (empty =
--- fine). A zone must lie on the grown ring, outside the old plaza, and the
--- arcs zones fill (their `span` in degrees, else their radius) must not meet.
+-- fine). A zone must lie on the grown ring, outside the old plaza, and two
+-- zones whose arcs (their `span` in degrees, else their radius) meet must not
+-- meet across the ring either (D42 added an outer ring of zones). D42 gates
+-- on the edge must stand clear of every zone.
 function Worlds.plazaProblems(plaza: any): { string }
 	local problems = {}
 	local arcs = {}
@@ -291,15 +342,39 @@ function Worlds.plazaProblems(plaza: any): { string }
 			table.insert(problems, zone.id .. " hangs off the plaza")
 		end
 		local half = if zone.span then zone.span / 2 else math.deg(math.asin(zone.r / zone.dist))
-		table.insert(arcs, { id = zone.id, from = zone.angle - half, to = zone.angle + half })
+		table.insert(arcs, { zone = zone, from = zone.angle - half, to = zone.angle + half })
 	end
-	table.sort(arcs, function(a, b)
-		return a.from < b.from
-	end)
-	for i, arc in arcs do
-		local nextArc = arcs[i + 1] or { id = arcs[1].id, from = arcs[1].from + 360 }
-		if #arcs > 1 and arc.to > nextArc.from then
-			table.insert(problems, arc.id .. " overlaps " .. nextArc.id)
+	local function arcsMeet(a: any, b: any): boolean
+		for _, shift in { -360, 0, 360 } do
+			if a.from < b.to + shift and b.from + shift < a.to then
+				return true
+			end
+		end
+		return false
+	end
+	for i, a in arcs do
+		for j = i + 1, #arcs do
+			local b = arcs[j]
+			local across = math.abs(a.zone.dist - b.zone.dist) <= a.zone.r + b.zone.r
+			if across and arcsMeet(a, b) then
+				table.insert(problems, a.zone.id .. " overlaps " .. b.zone.id)
+			end
+		end
+	end
+	for id, angle in plaza.gates or {} do
+		local gx, gz = Worlds.zoneCentre({ angle = angle, dist = plaza.gateRing })
+		for _, zone in plaza.zones do
+			local zx, zz = Worlds.zoneCentre(zone)
+			local reach = zone.r + 10
+			if zone.span then
+				reach = math.max(reach, zone.dist * math.rad(zone.span / 2) + 10)
+			end
+			if math.sqrt((gx - zx) ^ 2 + (gz - zz) ^ 2) < reach then
+				table.insert(problems, id .. " gate stands in " .. zone.id)
+			end
+		end
+		if plaza.gateRing + 8 > plaza.radius then
+			table.insert(problems, id .. " gate hangs off the plaza")
 		end
 	end
 	return problems

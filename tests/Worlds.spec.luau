@@ -2,6 +2,7 @@
 -- new cloud types and the save changes that hold them.
 local Worlds = require("../src/shared/Worlds")
 local WorldConfig = require("../src/shared/Config/WorldConfig")
+local IslandConfig = require("../src/shared/Config/IslandConfig")
 local CloudTypes = require("../src/shared/Config/CloudTypes")
 local DataSchema = require("../src/shared/DataSchema")
 
@@ -22,27 +23,41 @@ tests["Worlds: the hub is always open, others start shut"] = function()
 	assert(not Worlds.isOpen(cfg, data, nil), "nil shut")
 end
 
-tests["Worlds: opening pays once and keeps the change"] = function()
-	local price = cfg.Worlds.CandySky.price
-	local data = rich(price + 7)
-	local ok, why, paid = Worlds.unlock(cfg, data, "CandySky")
-	assert(ok and why == nil and paid == price, "opened")
-	assert(data.currency == 7, "paid " .. data.currency)
-	assert(Worlds.isOpen(cfg, data, "CandySky"), "now open")
-	local again, reason = Worlds.unlock(cfg, data, "CandySky")
-	assert(not again and reason == "already_open", "no second payment")
-	assert(data.currency == 7, "balance unchanged")
+tests["D40: a world opens free once its three goals are done"] = function()
+	local data = rich(0)
+	local ok, why = Worlds.unlock(cfg, data, "CandySky", CloudTypes :: any)
+	assert(not ok and why == "goals" and next(data.worlds) == nil, "opened with no goals done")
+	local progress = Worlds.progress(cfg, data, "CandySky", CloudTypes :: any)
+	assert(#progress == 3, "three goals")
+	data.stats.catches.Sunny = 15
+	data.island.level = 2
+	for i = 1, 5 do
+		data.book["Kind" .. i] = 1
+	end
+	ok, why = Worlds.unlock(cfg, data, "CandySky", CloudTypes :: any)
+	assert(ok and why == nil and Worlds.isOpen(cfg, data, "CandySky"), "didn't open: " .. tostring(why))
+	assert(data.currency == 0, "opening a world cost something")
+	local again, reason = Worlds.unlock(cfg, data, "CandySky", CloudTypes :: any)
+	assert(not again and reason == "already_open")
+	local ok2, why2 = Worlds.unlock(cfg, data, "Meadow", CloudTypes :: any)
+	assert(not ok2 and why2 == "already_open", "hub can't be opened")
+	local ok3, why3 = Worlds.unlock(cfg, data, { "CandySky" }, CloudTypes :: any)
+	assert(not ok3 and why3 == "unknown", "bad id")
 end
 
-tests["Worlds: a short balance or unknown world changes nothing"] = function()
-	local data = rich(cfg.Worlds.StarryNight.price - 1)
-	local ok, why, price = Worlds.unlock(cfg, data, "StarryNight")
-	assert(not ok and why == "short" and price == cfg.Worlds.StarryNight.price, "short")
-	assert(data.currency == cfg.Worlds.StarryNight.price - 1 and next(data.worlds) == nil, "untouched")
-	local ok2, why2 = Worlds.unlock(cfg, data, "Meadow")
-	assert(not ok2 and why2 == "already_open", "hub can't be bought")
-	local ok3, why3 = Worlds.unlock(cfg, data, { "CandySky" })
-	assert(not ok3 and why3 == "unknown", "bad id")
+tests["D40: world catches count only that world's clouds"] = function()
+	local data = rich(0)
+	local candy
+	for id, def in CloudTypes :: any do
+		if def.world == "CandySky" then
+			candy = id
+			break
+		end
+	end
+	data.stats.catches.Sunny = 999
+	data.stats.catches[candy] = 7
+	local g = Worlds.progress(cfg, data, "StarryNight", CloudTypes :: any)[1]
+	assert(g.kind == "worldCatches" and g.have == 7, "counted " .. tostring(g.have))
 end
 
 tests["Worlds: portals go out from the hub and home from a world"] = function()
@@ -85,15 +100,17 @@ tests["Worlds: every cloud type has a placed world and a garden weather"] = func
 	assert(table.concat(meadow, ",") == "Rainy,Sunny,Windy", "Meadow spawn order unchanged")
 end
 
-tests["Worlds: prices are an even climb and every world is reachable"] = function()
-	local last = -1
+tests["D40: every Sky World opens by three goals, never for Sunbeams"] = function()
 	for i, id in cfg.Order do
 		local def = cfg.Worlds[id]
 		assert(def and def.order == i, id .. " order")
-		assert(def.price > last, id .. " costs more than the one before")
-		last = def.price
+		if id == cfg.Hub then
+			assert(def.price == 0 and def.goals == nil, "hub is free")
+		else
+			assert(def.price == nil, id .. " still has a Sunbeam price")
+			assert(type(def.goals) == "table" and #def.goals == 3, id .. " needs three goals")
+		end
 	end
-	assert(cfg.Worlds[cfg.Hub].price == 0, "hub is free")
 end
 
 tests["Worlds: old saves gain an empty worlds set; broken ones are rejected"] = function()
@@ -130,14 +147,17 @@ tests["Worlds: Sky World clouds earn their own world's pen rate (D31)"] = functi
 end
 
 tests["Worlds: D36 a leaving owner's island clears only who stands on it"] = function()
-	local home = { x = 84, z = 0, r = 18 }
-	local plaza = { x = 0, z = 0, r = 70 }
+	-- homes as they really stand: on the HomeRing, round a 500-stud plaza
+	local R = cfg.HomeRing
+	local home = { x = R, z = 0, r = 18 }
+	local plaza = { x = 0, z = 0, r = 250 }
 	local m = cfg.HomeEvacuateMargin
-	assert(Worlds.standsOnHome(84, 0, home, m, plaza), "middle of the island")
-	assert(Worlds.standsOnHome(84 + 18 + m - 1, 0, home, m, plaza), "far edge of grown land")
-	assert(not Worlds.standsOnHome(84 + 18 + m + 1, 0, home, m, plaza), "past the grown land")
-	assert(not Worlds.standsOnHome(60, 0, home, m, plaza), "on the plaza next to it")
-	assert(not Worlds.standsOnHome(-84, 0, home, m, plaza), "another home")
+	assert(Worlds.standsOnHome(R, 0, home, m, plaza), "middle of the island")
+	assert(Worlds.standsOnHome(R + 18 + m - 1, 0, home, m, plaza), "far edge of the land and gates")
+	assert(not Worlds.standsOnHome(R + 18 + m + 1, 0, home, m, plaza), "past the land and gates")
+	assert(not Worlds.standsOnHome(60, 0, home, m, plaza), "on the plaza")
+	local a = math.rad(45) -- the next home slot of eight
+	assert(not Worlds.standsOnHome(R * math.cos(a), R * math.sin(a), home, m, plaza), "another home")
 end
 
 tests["Worlds: D36 hiding settings are sane"] = function()
@@ -163,23 +183,24 @@ tests["Worlds: D36 a home keeps its direction on the ring"] = function()
 	assert(x == 84 and z == 0, "ring 0 keeps the placed spot")
 end
 
-tests["Worlds: D36 portal islands clear the home, each other and the back"] = function()
+tests["Worlds: D40 portal islands stand past the full island, spread apart"] = function()
 	local hp = cfg.HomePortals
 	local seen = {}
+	-- the island's rim bumps reach about 12 studs past FullRadius - 4
+	assert(hp.ring - hp.islandRadius >= IslandConfig.FullRadius + 12, "gate isles sit on the island's rim")
 	for i, slot in hp.slots do
-		assert(math.abs(slot.angle) < 130, slot.portal .. " leaves the back free for grown land")
 		local f, rgt = Worlds.portalOffset(slot.angle, hp.ring)
 		assert(math.abs(math.sqrt(f * f + rgt * rgt) - hp.ring) < 1e-6, "on the ring")
 		for j, other in hp.slots do
 			if j > i then
 				local f2, r2 = Worlds.portalOffset(other.angle, hp.ring)
 				local d = math.sqrt((f - f2) ^ 2 + (rgt - r2) ^ 2)
-				assert(d > 2 * hp.islandRadius + 4, slot.portal .. " and " .. other.portal .. " overlap")
+				assert(d >= 90, slot.portal .. " and " .. other.portal .. " are bunched together")
 			end
 		end
 		assert(not seen[slot.portal], "one gate each")
 		seen[slot.portal] = true
-		assert(slot.portal == "Plaza" or slot.portal == "MyIsland" or cfg.Worlds[slot.portal], slot.portal)
+		assert(slot.portal == "Plaza" or cfg.Worlds[slot.portal], slot.portal)
 	end
 	for _, id in cfg.Order do
 		if id ~= cfg.Hub then
@@ -238,6 +259,39 @@ tests["Worlds: D36 the grown plaza's zones fit and keep apart"] = function()
 		},
 	})
 	assert(#bad == 3, "inside, off the edge and overlapping: " .. table.concat(bad, "; "))
+end
+
+tests["D41: no My Island gates, and a teleport home cooldown"] = function()
+	for _, slot in cfg.HomePortals.slots do
+		assert(slot.portal ~= "MyIsland", "a My Island gate is still on the ring")
+	end
+	assert(cfg.PlazaHomeGate == nil, "the plaza still has a My Island gate")
+	assert(cfg.HideWorldHomePortals == true, "Sky World Home portals still show")
+	assert(cfg.HomeTeleportCooldown >= cfg.TravelCooldown, "teleport home is faster than a trip")
+end
+
+tests["Worlds: the bigger home's lobes sit between the gates and clear of them"] = function()
+	local hp = cfg.HomePortals
+	-- island angles count from the side away from the spawn, gates from the
+	-- spawn side, so a lobe at island angle a is at gate angle a + 180
+	for _, lobe in IslandConfig.Lobes do
+		local a = math.rad(lobe.angle)
+		local lf, lr = -math.cos(a) * lobe.d, -math.sin(a) * lobe.d
+		assert(lobe.d + lobe.radius + 4 <= cfg.HomeReach, "a lobe reaches past the home's reach")
+		for _, slot in hp.slots do
+			local f, r = Worlds.portalOffset(slot.angle, hp.ring)
+			local gap = math.sqrt((f - lf) ^ 2 + (r - lr) ^ 2) - lobe.radius - hp.islandRadius
+			assert(gap >= 30, ("the %s gate is %.0f studs from a lobe"):format(slot.portal, gap))
+			-- the bridge runs straight out from the core: it must not cross a lobe
+			local along = (lf * f + lr * r) / hp.ring
+			local off = math.abs(lf * r - lr * f) / hp.ring
+			assert(along < 0 or off > lobe.radius + hp.bridgeWidth, slot.portal .. " bridge crosses a lobe")
+		end
+	end
+	local f1, r1 = Worlds.portalOffset(hp.slots[1].angle, hp.ring)
+	local f2, r2 = Worlds.portalOffset(hp.slots[2].angle, hp.ring)
+	assert(math.sqrt((f1 - f2) ^ 2 + (r1 - r2) ^ 2) >= 250, "gates are not spread out")
+	assert(IslandConfig.FullRadius * 2 >= 300, "the home core shrank")
 end
 
 return tests

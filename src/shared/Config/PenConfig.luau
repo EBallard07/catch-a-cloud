@@ -37,6 +37,21 @@ local PenConfig = {
 	-- the Upper Tier (level 8): Golden and Rainbow clouds in pens earn more
 	VariantBoost = { level = 8, mult = 1.25 },
 	CollectRange = 14, -- studs from the pad's centre a collect is accepted
+
+	-- D39 (Emile approved 2026-12-11): a Cloud Ranch on every Sky World, one row
+	-- of pens per player (the row matches their home slot). Ranch pens open with
+	-- their world, are safe from snatching, and a cloud from that world earns
+	-- homeBonus more there. Save keys "<WorldId>:<n>". Stand-in art until Codex.
+	Ranch = {
+		worlds = { "CandySky", "StarryNight", "RainbowFalls", "SnowglobeHills", "BubbleBay" },
+		pens = 2, -- per player per world
+		homeBonus = 0.25,
+		rows = 8, -- one per home slot
+		distance = 58, -- studs from the world's centre, on the side away from its spawn
+		rowStep = 10, -- studs between rows (front to back)
+		columnStep = 18, -- studs between the two columns of rows
+		penStep = 7, -- studs between the two pens of a row
+	},
 }
 
 return PenConfig

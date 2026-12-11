@@ -135,14 +135,15 @@ tests["Pens: pacing against island levels and worlds (Codex review)"] = function
 	for _, step in order do
 		local p = Pens.count(PenConfig, level)
 		local income = p * T * (PenConfig.BaseRate[prev] + PenConfig.BaseRate[best]) / 2
-		local cost = if step[1] == "L"
-			then IslandConfig.Levels[step[2] :: number].sunbeams
-			else (WorldConfig :: any).Worlds[step[2]].price
-		local minutes = cost / income / 60
-		assert(
-			minutes >= 3 and minutes <= 12,
-			string.format("%s %s takes %.1f min at %d/s", step[1], tostring(step[2]), minutes, income)
-		)
+		-- D40: worlds open by goals, so only island levels cost Sunbeams
+		if step[1] == "L" then
+			local cost = IslandConfig.Levels[step[2] :: number].sunbeams
+			local minutes = cost / income / 60
+			assert(
+				minutes >= 3 and minutes <= 12,
+				string.format("%s %s takes %.1f min at %d/s", step[1], tostring(step[2]), minutes, income)
+			)
+		end
 		if step[1] == "L" then
 			level = step[2] :: number
 		else
@@ -298,6 +299,54 @@ tests["Pens: island buildings lengthen the hold and boost variants (D37)"] = fun
 	local rate = Pens.rate(ctx, d.clouds[a], 4)
 	local held = Pens.held(ctx, d, d.pens["1"], T0 + 3 * 3600)
 	assert(held == rate * 7200, "capped at 2 hours on a level 4 island")
+end
+
+tests["D39: ranch pens open with their world and pay a bonus for its own clouds"] = function()
+	local d: any = DataSchema.template()
+	local candy, starry
+	for id, def in CloudTypes do
+		if def.world == "CandySky" and not candy then
+			candy = id
+		elseif def.world == "StarryNight" and not starry then
+			starry = id
+		end
+	end
+	assert(candy and starry, "test needs Candy Sky and Starry Night clouds")
+	d.clouds["1"] = { type = candy }
+	d.clouds["2"] = { type = starry }
+	local key = Pens.ranchKey("CandySky", 1)
+	local ok, why = Pens.place(ctx, d, key, "1", 0)
+	assert(not ok and why == "locked", "a ranch pen opened before its world")
+	d.worlds = { CandySky = true }
+	assert(Pens.place(ctx, d, key, "1", 0), "the ranch pen didn't open with its world")
+	assert(Pens.place(ctx, d, Pens.ranchKey("CandySky", 2), "2", 0))
+	local own = Pens.penRate(ctx, d.clouds["1"], key, 1)
+	assert(
+		math.abs(own - Pens.rate(ctx, d.clouds["1"], 1) * (1 + PenConfig.Ranch.homeBonus)) < 1e-9,
+		"no home bonus"
+	)
+	local other = Pens.penRate(ctx, d.clouds["2"], Pens.ranchKey("CandySky", 2), 1)
+	assert(other == Pens.rate(ctx, d.clouds["2"], 1), "a visiting cloud got the bonus")
+	local paid = Pens.collect(ctx, d, key, 100)
+	assert(paid == math.floor(own * 100), "ranch pen paid " .. paid)
+	assert(not Pens.place(ctx, d, Pens.ranchKey("CandySky", PenConfig.Ranch.pens + 1), "2", 0), "a third pen")
+	assert(not Pens.place(ctx, d, "Nowhere:1", "2", 0), "a ranch in a world that has none")
+	assert(Pens.firstEmpty(ctx, d) == "1", "towed clouds still dock at home first")
+end
+
+tests["D39: ranch pens survive a reload only in opened worlds"] = function()
+	local d: any = DataSchema.template()
+	d.clouds["1"] = { type = "Sunny" }
+	d.clouds["2"] = { type = "Sunny" }
+	d.worlds = { CandySky = true }
+	local raw = {
+		["CandySky:1"] = { uid = "1", pending = 5, since = 0 },
+		["BubbleBay:1"] = { uid = "2", pending = 5, since = 0 },
+	}
+	local out = Pens.clean(raw, ctx, d, 10)
+	assert(out["CandySky:1"] and out["CandySky:1"].uid == "1", "the open ranch pen was dropped")
+	assert(out["BubbleBay:1"] == nil, "a ranch pen in a shut world was kept")
+	assert(PenConfig.Ranch.pens * #PenConfig.Ranch.worlds >= 10, "five worlds add ten pens")
 end
 
 return tests

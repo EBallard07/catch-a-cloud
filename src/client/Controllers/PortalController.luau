@@ -33,6 +33,7 @@ local REASON_TEXT = {
 	cooldown = "One moment...",
 	not_ready = "Loading your save, one moment...",
 	short = "Not enough Sunbeams yet. Keep catching!",
+	goals = "Finish all three goals to open it!",
 	no_portal = "This portal is resting. Try again soon.",
 	home_already = "You're already home!",
 }
@@ -68,12 +69,6 @@ local function label(parent: Instance, value: string, height: number, color: Col
 	return l
 end
 
-local function commas(n: number): string
-	local s = tostring(math.floor(n))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
-end
-
 local function isOpen(worldId: string): boolean
 	if not view then
 		return worldId == cfg.Hub
@@ -81,7 +76,43 @@ local function isOpen(worldId: string): boolean
 	return Worlds.isOpen(cfg, view, worldId) -- the view carries the save's `worlds` set
 end
 
--- The sign above each hub portal: the world's name, and its price while shut.
+-- D40: one line for a goal, with a tick once it's done.
+local function goalText(g: any): string
+	local what
+	if g.kind == "catches" then
+		what = string.format("Catch %d clouds", g.n)
+	elseif g.kind == "worldCatches" then
+		local w = cfg.Worlds[g.world]
+		what = string.format("Catch %d %s clouds", g.n, if w then w.displayName else tostring(g.world))
+	elseif g.kind == "level" then
+		what = string.format("Reach island level %d", g.n)
+	elseif g.kind == "book" then
+		what = string.format("Fill %d Cloud Book entries", g.n)
+	elseif g.kind == "critters" then
+		what = string.format("Find %d critters", g.n)
+	elseif g.kind == "obby" then
+		what = "Clear the Plaza obby"
+	else
+		what = tostring(g.kind)
+	end
+	if g.have >= g.n then
+		return "✅ " .. what
+	end
+	return string.format("%s (%d/%d)", what, g.have, g.n)
+end
+
+local function goalsOf(worldId: string): ({ any }, number)
+	local list = view and view.worldGoals and view.worldGoals[worldId] or {}
+	local done = 0
+	for _, g in list do
+		if g.have >= g.n then
+			done += 1
+		end
+	end
+	return list, done
+end
+
+-- The sign above each hub portal: the world's name, and its goals while shut.
 local function drawLabel(gate: BasePart)
 	local portal = gate:GetAttribute("Portal")
 	local text = labels[gate]
@@ -94,17 +125,15 @@ local function drawLabel(gate: BasePart)
 	elseif portal == "Plaza" then -- D36: the portal ring round each home
 		text.Text = cfg.PlazaName
 		return
-	elseif portal == "MyIsland" then
-		text.Text = "My Island"
-		return
 	end
 	local def = cfg.Worlds[portal]
 	if not def then
 		return
 	end
+	local list, done = goalsOf(portal)
 	text.Text = if isOpen(portal)
 		then def.displayName
-		else string.format("%s\n🔒 %s Sunbeams", def.displayName, commas(def.price))
+		else string.format("%s\n🔒 %d/%d goals", def.displayName, done, #list)
 end
 
 local function addGate(gate: Instance)
@@ -142,16 +171,21 @@ local function drawCard()
 	local def = cfg.Worlds[worldId]
 	cardTitle.Text = def.displayName
 	cardLine.Text = def.tagline
-	local have = view.currency or 0
-	cardWallet.Text = string.format("You have %s Sunbeams", commas(have))
-	openButton.Text = string.format("Open for %s Sunbeams", commas(def.price))
-	openButton.BackgroundColor3 = if have >= def.price then SUN else GREY
+	local list, done = goalsOf(worldId)
+	local lines = {}
+	for _, g in list do
+		table.insert(lines, goalText(g))
+	end
+	cardWallet.Text = table.concat(lines, "\n")
+	local ready = #list > 0 and done == #list
+	openButton.Text = if ready then "Open it!" else string.format("%d of %d goals done", done, #list)
+	openButton.BackgroundColor3 = if ready then SUN else GREY
 end
 
 -- HUD units kept clear around the card (D34 phone pass): the top message
 -- toast (68 down, 54 tall) and the bottom hint (22 up, 46 tall), plus a gap.
 local CARD_TOP, CARD_BOTTOM = 126, 74
-local CARD_HEIGHT = 250
+local CARD_HEIGHT = 296 -- D40: room for three goal lines
 
 -- Centres the card between the toast and the hint, shrinking it on short
 -- phone screens so its title is never under the toast.
@@ -269,7 +303,7 @@ local function buildCard()
 	cardLine.LayoutOrder = 2
 	cardLine.Font = Enum.Font.Gotham
 	cardLine.TextWrapped = true
-	cardWallet = label(card, "", 20)
+	cardWallet = label(card, "", 66) -- D40: the three goals, one a line
 	cardWallet.LayoutOrder = 3
 
 	openButton = Instance.new("TextButton")
@@ -317,6 +351,19 @@ function PortalController.start()
 		end
 		if card.Visible then
 			drawCard()
+		end
+	end)
+
+	-- D40: a world whose goals are done opens with a celebration
+	local feed = Remotes.get("WorldFeed") :: RemoteEvent
+	feed.OnClientEvent:Connect(function(kind: any, worldId: any)
+		local def = type(worldId) == "string" and cfg.Worlds[worldId]
+		if kind == "opened" and def then
+			HudController.showFeedback(
+				"🎉 " .. def.displayName .. " is open! Find its gate by your island.",
+				SUN,
+				5
+			)
 		end
 	end)
 

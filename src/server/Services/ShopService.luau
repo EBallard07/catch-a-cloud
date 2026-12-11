@@ -43,10 +43,53 @@ local function color(item: any): Color3
 end
 
 -- Codex's model if it exists (Templates/Collectables/<id>), else a stand-in.
-local function lookFor(item: any, root: BasePart, head: BasePart?): Instance?
+-- D44: where a worn model sits on its anchor part (head or torso).
+local function wearOffset(slot: string, anchor: BasePart): CFrame
+	local size = anchor.Size
+	if slot == "hat" then
+		return CFrame.new(0, size.Y / 2, 0)
+	elseif slot == "face" then
+		return CFrame.new(0, size.Y * 0.1, -size.Z / 2)
+	elseif slot == "neck" then
+		return CFrame.new(0, -size.Y / 2, 0)
+	elseif slot == "back" then
+		return CFrame.new(0, size.Y * 0.15, size.Z / 2)
+	end
+	return CFrame.identity
+end
+
+-- Welds a stand-in part to `anchor` at `offset`.
+local function standIn(
+	item: any,
+	anchor: BasePart,
+	size: Vector3,
+	offset: CFrame,
+	shape: Enum.PartType?
+): Part
+	local part = Instance.new("Part")
+	part.Name = item.id
+	part.Shape = shape or Enum.PartType.Block
+	part.Size = size
+	part.Color = color(item)
+	part.Material = Enum.Material.SmoothPlastic
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CFrame = anchor.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = anchor
+	weld.Part1 = part
+	weld.Parent = part
+	return part
+end
+
+local function lookFor(item: any, root: BasePart, head: BasePart?, torso: BasePart?): Instance?
 	if Assets.template("Collectables/" .. item.id) then
 		local model = Assets.clone("Collectables/" .. item.id) :: Model
-		local anchor = if item.slot == "hat" and head then head else root
+		local anchor = if (item.slot == "hat" or item.slot == "face" or item.slot == "neck") and head
+			then head
+			else torso or root
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = false
@@ -56,8 +99,7 @@ local function lookFor(item: any, root: BasePart, head: BasePart?): Instance?
 		end
 		local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 		if primary then
-			local offset = if item.slot == "hat" then Vector3.new(0, anchor.Size.Y / 2, 0) else Vector3.zero
-			model:PivotTo(anchor.CFrame + offset)
+			model:PivotTo(anchor.CFrame * wearOffset(item.slot, anchor))
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = anchor
 			weld.Part1 = primary :: BasePart
@@ -118,6 +160,25 @@ local function lookFor(item: any, root: BasePart, head: BasePart?): Instance?
 		weld.Part1 = hat
 		weld.Parent = hat
 		return hat
+	elseif item.slot == "face" and head then
+		-- a thin band across the eyes until Codex's model exists
+		return standIn(item, head, Vector3.new(head.Size.X * 0.9, 0.3, 0.12), wearOffset("face", head))
+	elseif item.slot == "neck" and head then
+		return standIn(
+			item,
+			head,
+			Vector3.new(0.35, 1.3, 1.3),
+			wearOffset("neck", head) * CFrame.Angles(0, 0, math.rad(90)),
+			Enum.PartType.Cylinder
+		)
+	elseif item.slot == "back" then
+		local anchor = torso or root
+		return standIn(
+			item,
+			anchor,
+			Vector3.new(1.6, 1.4, 0.4),
+			wearOffset("back", anchor) * CFrame.new(0, 0, 0.25)
+		)
 	end
 	return nil
 end
@@ -182,11 +243,12 @@ function ShopService.apply(player: Player)
 	local folder = Instance.new("Folder")
 	folder.Name = LOOKS
 	local head = character:FindFirstChild("Head") :: BasePart?
-	for _, slot in { "trail", "aura", "hat" } do
+	local torso = (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")) :: BasePart?
+	for _, slot in Collectables.LookSlots do
 		local id = (fx :: any)[slot]
 		local item = id and cfg.Items[id]
 		if item then
-			local look = lookFor(item, root, head)
+			local look = lookFor(item, root, head, torso)
 			if look then
 				look.Parent = folder
 			end

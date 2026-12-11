@@ -150,34 +150,45 @@ function PenService.cloudModel(entry: any, size: number?): Model
 	return m
 end
 
--- Draws pen `slot` on `home` from the save: the pad, its glow, the cloud.
+-- Draws pen `slot` from the save: the pad, its glow, the cloud. A home pen
+-- (a number) stands on `home`'s plot; a D39 ranch pen ("<WorldId>:<n>")
+-- stands at `ranchTop` in its world's Cloud Ranch.
 local function drawPen(
 	home: any,
 	folder: Folder,
-	slot: number,
+	slot: any,
 	data: any,
 	open: number,
 	ownerId: number,
-	away: Pause?
+	away: Pause?,
+	ranchTop: CFrame?
 )
-	local plot = home.plots[slot]
-	if not plot then
-		return
+	local ranchWorld = Pens.ranchOf(PenConfig :: any, slot)
+	local top: CFrame
+	if ranchWorld and ranchTop then
+		top = ranchTop
+	else
+		local plot = home.plots[slot]
+		if not plot then
+			return
+		end
+		top = plot.CFrame * CFrame.new(0, plot.Size.Y / 2, 0)
 	end
-	local old = folder:FindFirstChild("Pen_" .. slot)
+	local key = tostring(slot)
+	local old = folder:FindFirstChild("Pen_" .. key)
 	if old then
 		old:Destroy()
 	end
 	local pen = Instance.new("Model")
-	pen.Name = "Pen_" .. slot
-	local top = plot.CFrame * CFrame.new(0, plot.Size.Y / 2, 0)
-	local key = tostring(slot)
+	pen.Name = "Pen_" .. key
 	local state = data.pens[key]
 	local entry = state and data.clouds[state.uid]
 	local tier = entry and Rarity.of(RarityConfig :: any, entry.tier)
 	local tierColour: Color3 = (tier and (RarityConfig :: any).Tiers[tier].color)
 		or Color3.fromRGB(235, 240, 250)
-	local isOpen = slot <= open
+	local isOpen = if ranchWorld
+		then type(data.worlds) == "table" and data.worlds[ranchWorld] == true
+		else slot <= open
 	local ownerCtx = ctxFor(Players:GetPlayerByUserId(ownerId))
 
 	local pad = part({
@@ -207,7 +218,12 @@ local function drawPen(
 	pad:SetAttribute("Slot", slot)
 	pad:SetAttribute("Owner", ownerId)
 	pad:SetAttribute("Open", isOpen)
-	if not isOpen then
+	if ranchWorld then
+		pad:SetAttribute("Ranch", ranchWorld)
+		if not isOpen then
+			pad:SetAttribute("OpensWith", "Open this world")
+		end
+	elseif not isOpen then
 		-- which island level opens it (counting the owner's Extra Pen pass)
 		local extra = ownerCtx.extra or 0
 		for level, n in PenConfig.PensByLevel do
@@ -227,10 +243,11 @@ local function drawPen(
 		pad:SetAttribute("Pending", state.pending)
 	elseif entry and state then
 		local level = data.island.level
-		pad:SetAttribute("Rate", Pens.rate(ownerCtx, entry, level))
+		local rate = Pens.penRate(ownerCtx, entry, key, level)
+		pad:SetAttribute("Rate", rate)
 		pad:SetAttribute("Pending", state.pending)
 		pad:SetAttribute("Since", state.since)
-		pad:SetAttribute("Hold", Pens.rate(ownerCtx, entry, level) * Pens.holdSeconds(PenConfig, level))
+		pad:SetAttribute("Hold", rate * Pens.holdSeconds(PenConfig, level))
 		pad:SetAttribute("Stack", Transfer.stackKey(entry))
 		local cloud = PenService.cloudModel(entry)
 		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
@@ -314,6 +331,109 @@ local function drawLockButton(home: any, folder: Folder, player: Player)
 end
 
 -- Redraws every pen on the player's home island.
+-- D39 Cloud Ranches: each Sky World's ranch folder, and where each player's
+-- ranch pads stand (for range checks).
+local ranchPads: { [Player]: { [string]: BasePart } } = {}
+local ranchSites: { [string]: { centre: Vector3, out: Vector3, right: Vector3, folder: Folder } } = {}
+
+local function ranchSite(worldId: string)
+	local site = ranchSites[worldId]
+	if site then
+		return site
+	end
+	local sky = WorldService.getSkyWorld(worldId) :: any
+	if not sky then
+		return nil
+	end
+	local away = (sky.center - sky.spawn) * Vector3.new(1, 0, 1)
+	local out = if away.Magnitude > 1e-3 then away.Unit else Vector3.xAxis
+	local right = Vector3.new(-out.Z, 0, out.X)
+	local r = (PenConfig :: any).Ranch
+	local centre = Vector3.new(sky.center.X, sky.center.Y, sky.center.Z) + out * r.distance
+	local folder = Instance.new("Folder")
+	folder.Name = "CloudRanch"
+	-- a stand-in wooden yard under all eight rows, with a sign
+	local width = r.columnStep + r.penStep + 12
+	local depth = (r.rows / 2) * r.rowStep + 6
+	local yard = part({
+		Name = "Yard",
+		Size = Vector3.new(width, 0.4, depth),
+		CFrame = CFrame.lookAt(centre + Vector3.new(0, 0.2, 0), centre + Vector3.new(0, 0.2, 0) + out),
+		Color = Color3.fromRGB(214, 176, 128),
+		Material = Enum.Material.WoodPlanks,
+	}, folder)
+	yard:SetAttribute("ThemeRole", "path")
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(220, 44)
+	board.StudsOffset = Vector3.new(0, 9, 0)
+	board.MaxDistance = 160
+	board.Parent = yard
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(255, 255, 255)
+	text.TextStrokeTransparency = 0.2
+	text.Text = "Cloud Ranch"
+	text.Parent = board
+	folder.Parent = sky.model
+	site = { centre = centre + Vector3.new(0, 0.4, 0), out = out, right = right, folder = folder }
+	ranchSites[worldId] = site
+	return site
+end
+
+-- Where ranch pen `n` of home slot `row` stands in a world's ranch.
+local function ranchSpot(site: any, row: number, n: number): CFrame
+	local r = (PenConfig :: any).Ranch
+	local column = (row - 1) % 2
+	local line = math.floor((row - 1) / 2)
+	local across = (column - 0.5) * r.columnStep + (n - 1.5) * r.penStep
+	local forward = (line - (r.rows / 2 - 1) / 2) * r.rowStep
+	local at = site.centre + site.right * across + site.out * forward
+	return CFrame.lookAt(at, at - site.out)
+end
+
+local function buildRanch(player: Player, home: any, data: any)
+	local r = (PenConfig :: any).Ranch
+	local mine = {}
+	ranchPads[player] = mine
+	local row = math.clamp(home.index or 1, 1, r.rows)
+	for _, world in r.worlds do
+		local site = ranchSite(world)
+		if site then
+			local folderName = "Ranch_" .. player.UserId
+			local folder = site.folder:FindFirstChild(folderName) :: Folder?
+			if not folder then
+				local f = Instance.new("Folder")
+				f.Name = folderName
+				f.Parent = site.folder
+				folder = f
+			end
+			for n = 1, r.pens do
+				local key = Pens.ranchKey(world, n)
+				drawPen(home, folder :: Folder, key, data, 0, player.UserId, nil, ranchSpot(site, row, n))
+				local model = (folder :: Folder):FindFirstChild("Pen_" .. key)
+				local pad = model and model:FindFirstChild("Pad")
+				if pad and pad:IsA("BasePart") then
+					pad:SetAttribute("OwnerName", player.DisplayName)
+					mine[key] = pad
+				end
+			end
+		end
+	end
+end
+
+local function clearRanch(player: Player)
+	ranchPads[player] = nil
+	for _, site in ranchSites do
+		local folder = site.folder:FindFirstChild("Ranch_" .. player.UserId)
+		if folder then
+			folder:Destroy()
+		end
+	end
+end
+
 function PenService.build(player: Player)
 	local home = WorldService.getHome(player) :: any
 	local data = DataService.read(player)
@@ -344,13 +464,17 @@ function PenService.build(player: Player)
 	end
 	drawVisitor(home, folder :: Folder, player)
 	drawLockButton(home, folder :: Folder, player)
+	buildRanch(player, home, data)
 end
 
 -- Is the player standing by their own pen `slot`?
 local function nearPen(player: Player, slot: any): boolean
 	local home = WorldService.getHome(player) :: any
 	local n = tonumber(slot)
-	local plot = home and n and home.plots[n]
+	local plot: BasePart? = home and n and home.plots[n]
+	if Pens.ranchOf(PenConfig :: any, slot) then
+		plot = ranchPads[player] and ranchPads[player][slot]
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not plot or not root then
@@ -562,13 +686,15 @@ end
 
 -- D37 Cloud Bridge: landing on your own island pays every pen at once. Pens
 -- whose cloud is out on loan, and anything a full balance can't take, stay put.
-local function collectAll(player: Player): number
+-- D39: `world` nil pays the home pens; a world id pays that world's ranch pens.
+local function collectAll(player: Player, world: string?): number
 	local paid = 0
 	DataService.update(player, function(data)
 		local t = now()
 		local c = ctxFor(player)
 		for key, pen in data.pens do
-			if not (paused[player] and paused[player][key]) then
+			local inRanch = Pens.ranchOf(PenConfig :: any, key)
+			if inRanch == world and not (paused[player] and paused[player][key]) then
 				local amount = Pens.collect(c, data, key, t)
 				local got = pay(data, amount)
 				pen.pending += amount - got
@@ -596,9 +722,22 @@ end
 local BRIDGE_REACH = 30 -- studs from the home top's centre that count as "landed"
 local function watchBridge()
 	local home: { [Player]: boolean } = {}
+	local lastWorld: { [Player]: string } = {}
 	while true do
 		task.wait(1)
 		for _, player in Players:GetPlayers() do
+			-- D39: arriving in a Sky World pays its ranch pens (with the Cloud Bridge)
+			local world = WorldService.worldOf(player)
+			local had = DataService.read(player)
+			if
+				world ~= lastWorld[player]
+				and had
+				and table.find((PenConfig :: any).Ranch.worlds, world)
+				and Island.has(IslandConfig, had.island.level, "CloudBridge")
+			then
+				collectAll(player, world)
+			end
+			lastWorld[player] = world
 			local data = DataService.read(player)
 			local h = WorldService.getHome(player) :: any
 			local character = player.Character
@@ -616,6 +755,7 @@ local function watchBridge()
 		for player in home do
 			if player.Parent == nil then
 				home[player] = nil
+				lastWorld[player] = nil
 			end
 		end
 	end
@@ -640,6 +780,7 @@ function PenService.start()
 		visitors[player] = nil
 		boostOf[player] = nil
 		extraOf[player] = nil
+		clearRanch(player)
 	end)
 	-- D7: a pass bought (or its owner's join) changes the pen boost. Pens first
 	-- keep what they made at the old rate, then earn at the new one.
@@ -662,7 +803,7 @@ function PenService.start()
 			DataService.update(player, function(data)
 				for slot, pen in data.pens do
 					if not (paused[player] and paused[player][slot]) then
-						pen.pending = Pens.held(old, data, pen, t)
+						pen.pending = Pens.held(old, data, pen, t, slot)
 						pen.since = t
 					end
 				end
@@ -686,8 +827,16 @@ function PenService.start()
 		task.wait(5)
 		for _, player in Players:GetPlayers() do
 			local data = DataService.read(player)
-			if data and levels[player] ~= data.island.level then
-				levels[player] = data.island.level
+			-- the level, plus how many worlds are open (D39: a new world opens its ranch row)
+			local opened = 0
+			for _, on in (data and type(data.worlds) == "table" and data.worlds) or {} do
+				if on == true then
+					opened += 1
+				end
+			end
+			local mark = if data then data.island.level * 100 + opened else nil
+			if data and levels[player] ~= mark then
+				levels[player] = mark :: number
 				PenService.build(player)
 			end
 		end

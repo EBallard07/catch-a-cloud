@@ -29,7 +29,12 @@ export type Look = {
 export type World = {
 	id: string,
 	displayName: string,
-	price: number, -- Sunbeams to open; 0 means always open
+	price: number?, -- 0 = always open (the hub); Sky Worlds have no price since D40
+	-- D40 (Emile approved 2026-12-11): a Sky World opens when its three goals
+	-- are done, never for Sunbeams. Kinds: catches (all clouds), worldCatches
+	-- (clouds from `world`), level (island level), book (Cloud Book entries),
+	-- critters (critters found), obby (the Plaza obby cleared, n = 1).
+	goals: { { kind: string, n: number, world: string? } }?,
 	order: number,
 	tagline: string, -- one line on the unlock card
 	slot: number?, -- ring slot, 1 to Slots (Sky Worlds only)
@@ -52,7 +57,7 @@ local WorldConfig = {
 		CandySky = {
 			id = "CandySky",
 			displayName = "Candy Sky",
-			price = 3000, -- D31: prices follow pen income
+			goals = { { kind = "catches", n = 15 }, { kind = "level", n = 2 }, { kind = "book", n = 5 } },
 			order = 2,
 			tagline = "Cotton Candy and Bubblegum clouds float here!",
 			slot = 6, -- 198 degrees
@@ -73,7 +78,11 @@ local WorldConfig = {
 		StarryNight = {
 			id = "StarryNight",
 			displayName = "Starry Night",
-			price = 7500,
+			goals = {
+				{ kind = "worldCatches", world = "CandySky", n = 25 },
+				{ kind = "level", n = 3 },
+				{ kind = "book", n = 10 },
+			},
 			order = 3,
 			tagline = "Glowing Moon Clouds and Star Puffs come out at night!",
 			slot = 10, -- 342 degrees
@@ -94,7 +103,11 @@ local WorldConfig = {
 		RainbowFalls = {
 			id = "RainbowFalls",
 			displayName = "Rainbow Falls",
-			price = 20000,
+			goals = {
+				{ kind = "worldCatches", world = "StarryNight", n = 40 },
+				{ kind = "level", n = 4 },
+				{ kind = "critters", n = 3 },
+			},
 			order = 4,
 			tagline = "Mist Clouds and Prism Clouds play in the rainbow spray!",
 			slot = 2, -- 54 degrees
@@ -115,7 +128,11 @@ local WorldConfig = {
 		SnowglobeHills = {
 			id = "SnowglobeHills",
 			displayName = "Snowglobe Hills",
-			price = 35000,
+			goals = {
+				{ kind = "worldCatches", world = "RainbowFalls", n = 50 },
+				{ kind = "level", n = 5 },
+				{ kind = "obby", n = 1 },
+			},
 			order = 5,
 			tagline = "Snowflake Clouds and Cocoa Puffs drift over the snow!",
 			slot = 4, -- 126 degrees
@@ -136,7 +153,11 @@ local WorldConfig = {
 		BubbleBay = {
 			id = "BubbleBay",
 			displayName = "Bubble Bay",
-			price = 55000,
+			goals = {
+				{ kind = "worldCatches", world = "SnowglobeHills", n = 60 },
+				{ kind = "level", n = 6 },
+				{ kind = "critters", n = 6 },
+			},
 			order = 6,
 			tagline = "Seafoam Clouds and Coral Puffs bob above the bay!",
 			slot = 8, -- 270 degrees
@@ -169,7 +190,7 @@ local WorldConfig = {
 	SlotStart = 18, -- degrees of slot 1
 	GroundY = 52, -- top surface of every island
 	Reach = 240, -- every part of a world lies within this many studs of its centre (flat)
-	HubReach = 160, -- the same for the hub: shared island, homes and portals
+	HubReach = 260, -- the same for the hub: the D42 plaza (250) and its gates
 	StreamingRadius = 600, -- Workspace.StreamingTargetRadius (default.project.json)
 	MaxWorldParts = 1200, -- parts under World/Worlds/<id>, portal and spawn included
 
@@ -180,55 +201,76 @@ local WorldConfig = {
 	-- D36: a home island is shown only while its owner is in the server
 	HideFreeHomes = true, -- false brings back the old labelled "Free island" homes
 	HomeFadeTime = 1.2, -- seconds a leaving owner's island takes to fade out
-	HomeEvacuateMargin = 50, -- studs past the island top that count as standing on it (level 10 land reaches ~70)
+	HomeEvacuateMargin = 290, -- studs past the island top that count as standing on it (land and gate isles reach ~305)
 
 	-- D36 (revised 2026-12-10, Master: "The plaza should be a completely separate
 	-- world that you teleport to. Your home island is where you start. Each
 	-- portal should be where the home slot islands are."): every home stands
 	-- alone, far from the plaza and the other homes, ringed by portal islands.
-	HomeRing = 1050, -- studs from the plaza centre to each home; 0 keeps homes where placed
-	HomeReach = 100, -- every part of a home (grown land, portal ring) lies within this (flat)
+	-- D38 made homes 220 studs wide, so the ring moved out past the Sky Worlds
+	-- (about 1600 out) to keep homes out of each other's streaming range
+	HomeRing = 3200, -- studs from the plaza centre to each home; 0 keeps homes where placed
+	HomeReach = 310, -- every part of a home (its land, lobes, portal ring) lies within this (flat)
 	PlazaName = "Grand Sky Plaza",
 	HomePortals = {
-		ring = 62, -- studs from the home centre to each portal island's centre
-		islandRadius = 11,
+		-- D40 (Emile approved 2026-12-11): gates spread far apart round the full
+		-- island, each on its own islet past the edge, joined by a bridge
+		-- Emile, 2026-12-11 23:36 UTC: "spread the portals out more"
+		ring = 290, -- studs from the home centre to each portal island's centre
+		islandRadius = 13,
 		bridgeWidth = 6,
 		-- angle in degrees from the home's front (the way its spawn faces);
-		-- the back stays free for grown land (D27 S5 fans away from the front)
+		-- six gates evenly round the island, about 290 studs apart, each in a
+		-- gap between two of the island's lobes (IslandConfig.Lobes)
 		slots = {
 			{ portal = "Plaza", angle = 0 },
-			{ portal = "CandySky", angle = 40 },
-			{ portal = "StarryNight", angle = -40 },
-			{ portal = "RainbowFalls", angle = 80 },
-			{ portal = "SnowglobeHills", angle = -80 },
-			{ portal = "BubbleBay", angle = 115 },
-			{ portal = "MyIsland", angle = -115 },
+			{ portal = "CandySky", angle = 60 },
+			{ portal = "StarryNight", angle = -60 },
+			{ portal = "RainbowFalls", angle = 120 },
+			{ portal = "SnowglobeHills", angle = -120 },
+			{ portal = "BubbleBay", angle = 180 },
 		},
 	},
-	PlazaHomeGate = { x = -41.4, z = 34.7 }, -- the plaza's "My Island" portal, from the plaza centre
-	PlazaFallReach = 130, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
+	-- D41 (Emile approved 2026-12-11): the My Island panel's Teleport home
+	-- button replaces every "My Island" gate and each Sky World's Home portal
+	HomeTeleportCooldown = 5, -- seconds between two Teleport home taps
+	HideWorldHomePortals = true,
+	PlazaFallReach = 280, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
 
-	-- D36 slice 3 (B1): the plaza grows into one big shared island. The old
-	-- 140-stud plaza (portals, beacon, trade circle, storm) stays in the middle;
-	-- a wider stand-in disc round it holds the new zones. Angles in degrees from
-	-- the plaza centre (0 = +X, 90 = +Z, the spawn side); `dist` in studs.
-	-- Stand-in shapes until Codex makes the plaza art. Free and unsaved.
+	-- D36 slice 3 (B1), grown again by D42 (Emile approved 2026-12-11): the
+	-- plaza is about 500 studs across. The old 140-stud plaza (beacon, trade
+	-- circle, storm) stays in the middle; the D36 zones ring it, and the D42
+	-- zones (Catch Field, obby, three minigames) fill the wide outer ring.
+	-- Angles in degrees from the plaza centre (0 = +X, 90 = +Z, the spawn
+	-- side); `dist` in studs. Stand-in shapes until Codex makes the plaza art.
+	-- Free and unsaved (the obby, eggs and play fluff are in PlazaConfig).
 	Plaza = {
-		radius = 100, -- the grown plaza (about twice the old 70-stud plaza's area)
+		radius = 250,
 		inner = 70, -- the old plaza: zones stay outside it
 		zones = {
-			{ id = "Stage", kind = "stage", angle = 60, dist = 85, r = 12 },
-			{ id = "Showcase", kind = "showcase", angle = 118, dist = 86, r = 11 },
-			{ id = "GiftPost", kind = "gift", angle = 160, dist = 86, r = 7 },
-			{ id = "Market", kind = "market", angle = 225, dist = 87, r = 13, span = 42 },
-			{ id = "Course", kind = "course", angle = 305, dist = 86, r = 13, span = 60 },
+			{ id = "Stage", kind = "stage", angle = 60, dist = 92, r = 13 },
+			{ id = "Showcase", kind = "showcase", angle = 118, dist = 92, r = 11 },
+			{ id = "GiftPost", kind = "gift", angle = 160, dist = 92, r = 7 },
+			{ id = "Market", kind = "market", angle = 225, dist = 95, r = 14, span = 40 },
+			{ id = "Course", kind = "course", angle = 305, dist = 92, r = 13, span = 50 },
+			-- D42: the wide outer ring
+			{ id = "CatchField", kind = "field", angle = 330, dist = 175, r = 68 },
+			{ id = "Obby", kind = "obby", angle = 200, dist = 190, r = 50, span = 36 },
+			{ id = "Dash", kind = "dash", angle = 120, dist = 190, r = 40 },
+			{ id = "Toss", kind = "toss", angle = 45, dist = 190, r = 20 },
+			{ id = "Puddle", kind = "puddle", angle = 262, dist = 190, r = 28 },
 		},
+		-- the Sky World gates move out to the edge, spread round it (D42)
+		gateRing = 232,
+		gates = { CandySky = 20, StarryNight = 82, RainbowFalls = 158, SnowglobeHills = 236, BubbleBay = 288 },
 		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall")
-		stalls = { "Coils", "Movement", "Pets", "Cosmetics" },
+		stalls = { "Movement", "Pets", "Cosmetics", "Boosts" },
 		-- the bounce course: pads climbing along its arc, then a high deck
 		coursePads = { 3, 8, 13, 18 }, -- each pad's top above the plaza, in studs
 		deckHeight = 24,
 		courseApex = 5, -- studs each jelly hop rises above the higher of its two pads
+		-- D42 Catch Field: extra clouds that roam only over the field
+		fieldClouds = { Sunny = 4, Rainy = 3, Windy = 3, CottonCandy = 3, Bubblegum = 2 },
 	},
 
 	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip

@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
+local PlazaConfig = require(Shared.Config:WaitForChild("PlazaConfig"))
 
 local PlazaBuilder = {}
 
@@ -31,6 +32,19 @@ local ZONE = {
 	gift = Color3.fromRGB(190, 225, 255),
 	market = Color3.fromRGB(255, 214, 170),
 	course = Color3.fromRGB(240, 170, 255),
+	field = Color3.fromRGB(170, 238, 150),
+	obby = Color3.fromRGB(255, 255, 255),
+	dash = Color3.fromRGB(255, 220, 120),
+	toss = Color3.fromRGB(190, 230, 255),
+	puddle = Color3.fromRGB(150, 205, 255),
+}
+local RAINBOW = {
+	Color3.fromRGB(255, 120, 120),
+	Color3.fromRGB(255, 190, 110),
+	Color3.fromRGB(255, 240, 120),
+	Color3.fromRGB(140, 230, 140),
+	Color3.fromRGB(120, 190, 255),
+	Color3.fromRGB(190, 150, 255),
 }
 
 local function part(props: { [string]: any }, parent: Instance): Part
@@ -145,6 +159,11 @@ local NAMES = {
 	GiftPost = "Gift Post",
 	Market = "Sky Market",
 	Course = "Bounce Course",
+	CatchField = "Catch Field",
+	Obby = "Sky Obby",
+	Dash = "Sunbeam Dash",
+	Toss = "Fluff Toss",
+	Puddle = "Puddle Hop",
 }
 
 local function buildStage(zone: any, c: Vector3, top: number, folder: Instance)
@@ -325,12 +344,280 @@ local function buildCourse(zone: any, c: Vector3, top: number, folder: Instance)
 	}, folder)
 end
 
+-- D42 Catch Field: a wide meadow where extra clouds roam (CloudService reads
+-- the FieldCentre part), with a little pond.
+local function buildField(zone: any, c: Vector3, top: number, folder: Instance)
+	local at = spot(c, zone.angle, zone.dist, top)
+	local meadow = disc("FieldCentre", at.X, at.Z, top - 0.03, zone.r, 0.6, ZONE.field, folder)
+	meadow.CanCollide = false
+	meadow:SetAttribute("FieldRadius", zone.r)
+	meadow:SetAttribute("PlazaZone", zone.id)
+	local pondAt = spot(c, zone.angle + 5, zone.dist + 30, top)
+	local pond = disc("Pond", pondAt.X, pondAt.Z, top + 0.05, 9, 0.4, Color3.fromRGB(120, 200, 255), folder)
+	pond.Material = Enum.Material.Glass
+	pond.Transparency = 0.25
+	pond.CanCollide = false
+	local post = part({
+		Name = "FieldSign",
+		Size = Vector3.new(1, 6, 1),
+		CFrame = facing(spot(c, zone.angle, zone.dist - zone.r + 4, top + 3), c),
+		Color = WOOD,
+	}, folder)
+	label(NAMES[zone.id] or zone.id, post)
+end
+
+-- D42 obby: a short course along the zone's tangent. Steps up, checkpoint,
+-- a jelly hop, checkpoint, a narrow beam, an updraft hop to the top deck
+-- (checkpoint), then a rainbow slide down to the finish. Invisible nets under
+-- the course send a fallen player back to their last checkpoint (PlazaService).
+local function buildObby(zone: any, c: Vector3, top: number, folder: Instance)
+	local mid = spot(c, zone.angle, zone.dist, top)
+	local inward = (Vector3.new(c.X, top, c.Z) - mid).Unit
+	local along = Vector3.new(-inward.Z, 0, inward.X)
+	local function at(x: number, y: number): Vector3
+		return mid + along * x + Vector3.new(0, y, 0)
+	end
+	local function block(name: string, x: number, y: number, size: Vector3, color: Color3): Part
+		local p = part({
+			Name = name,
+			Size = size,
+			CFrame = CFrame.lookAt(at(x, y - size.Y / 2), at(x, y - size.Y / 2) + along),
+			Color = color,
+		}, folder)
+		p:SetAttribute("PlazaZone", zone.id)
+		return p
+	end
+	local start = block("ObbyStart", -58, 0.4, Vector3.new(8, 0.4, 8), RAINBOW[5])
+	label(NAMES[zone.id] or zone.id, start)
+	for i, x in { -50, -43, -36, -29 } do
+		block("Step" .. i, x, 3 * i, Vector3.new(4, 1.2, 5), ZONE.obby)
+	end
+	local cp1 = block("Checkpoint1", -21, 12, Vector3.new(8, 1.2, 8), RAINBOW[3])
+	cp1:SetAttribute("Checkpoint", 1)
+	local hop = block("Hop", -13, 12.6, Vector3.new(5, 1.2, 5), ZONE.course)
+	local cp2Top = at(-3, 20)
+	hop:SetAttribute("Jelly", true)
+	hop:SetAttribute("Note", 1)
+	hop:SetAttribute("Aim", cp2Top)
+	hop:SetAttribute("Rise", 8 + cfg.Plaza.courseApex)
+	hop:SetAttribute("BounceHeight", math.min(8 + cfg.Plaza.courseApex, cfg.BounceMaxHeight))
+	CollectionService:AddTag(hop, "Bounce")
+	local cp2 = block("Checkpoint2", -3, 20, Vector3.new(8, 1.2, 8), RAINBOW[4])
+	cp2:SetAttribute("Checkpoint", 2)
+	block("Beam", 7, 20, Vector3.new(2, 1, 12), ZONE.obby)
+	local updraft = block("Updraft", 16, 20.6, Vector3.new(5, 1.2, 5), RAINBOW[6])
+	local deckTop = at(27, 30)
+	updraft:SetAttribute("Jelly", true)
+	updraft:SetAttribute("Note", 3)
+	updraft:SetAttribute("Aim", deckTop)
+	updraft:SetAttribute("Rise", 10 + cfg.Plaza.courseApex)
+	updraft:SetAttribute("BounceHeight", math.min(10 + cfg.Plaza.courseApex, cfg.BounceMaxHeight))
+	CollectionService:AddTag(updraft, "Bounce")
+	local deck = block("ObbyDeck", 27, 30, Vector3.new(10, 1.2, 10), RAINBOW[1])
+	deck:SetAttribute("Checkpoint", 3)
+	-- the rainbow slide: one long wedge per colour, side by side
+	local slideFrom, slideTo = at(32, 29.4), at(53, 0.2)
+	local run = slideTo - slideFrom
+	for i, colour in RAINBOW do
+		local offset = Vector3.new(0, 0, 0) + inward * ((i - 3.5) * 1.1)
+		local midPoint = slideFrom + run / 2 + offset
+		local w = Instance.new("WedgePart")
+		w.Name = "Slide" .. i
+		w.Anchored = true
+		w.Size = Vector3.new(1.1, 0.6, run.Magnitude)
+		w.CFrame = CFrame.lookAt(midPoint, midPoint + run)
+		w.Color = colour
+		w.Material = Enum.Material.SmoothPlastic
+		w.Parent = folder
+	end
+	local finish = block("ObbyFinish", 57, 0.4, Vector3.new(8, 0.4, 8), RAINBOW[2])
+	finish:SetAttribute("Finish", true)
+	-- nets under the course, from the first step to the slide
+	for i, span in { { -54, -24 }, { -24, 2 }, { 2, 32 } } do
+		local x = (span[1] + span[2]) / 2
+		local net = block("ObbyNet" .. i, x, 1.2, Vector3.new(16, 1, span[2] - span[1]), ZONE.obby)
+		net.Transparency = 1
+		net.CanCollide = false
+		net:SetAttribute("ObbyNet", true)
+	end
+end
+
+-- D42 Sunbeam Dash: a loop of sun orbs round the zone, and a start pad.
+local function buildDash(zone: any, c: Vector3, top: number, folder: Instance)
+	local at = spot(c, zone.angle, zone.dist, top)
+	local n = PlazaConfig.Dash.orbs
+	local ring = zone.r - 6
+	for i = 1, n do
+		local a = (i - 1) / n * math.pi * 2
+		local p = at + Vector3.new(math.cos(a) * ring, 0, math.sin(a) * ring)
+		part({
+			Name = "Track",
+			Size = Vector3.new(9, 0.3, 2 * math.pi * ring / n + 0.5),
+			CFrame = CFrame.lookAt(p + Vector3.new(0, 0.1, 0), p + Vector3.new(-math.sin(a), 0, math.cos(a))),
+			Color = ZONE.dash,
+			CanCollide = false,
+		}, folder)
+		local orb = part({
+			Name = "DashOrb",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 2.4,
+			CFrame = CFrame.new(p + Vector3.new(0, 3, 0)),
+			Color = Color3.fromRGB(255, 214, 90),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+		}, folder)
+		orb:SetAttribute("OrbId", i)
+	end
+	local pad = part({
+		Name = "DashStart",
+		Size = Vector3.new(7, 0.4, 7),
+		CFrame = facing(at + Vector3.new(0, 0.2, 0), c),
+		Color = RAINBOW[2],
+	}, folder)
+	pad:SetAttribute("PlazaZone", zone.id)
+	label(NAMES[zone.id] or zone.id, pad)
+end
+
+-- D42 Fluff Toss: a stand and a target ring that swings side to side (each
+-- client moves its own copy from the server clock; the server judges hits).
+local function buildToss(zone: any, c: Vector3, top: number, folder: Instance)
+	local at = spot(c, zone.angle, zone.dist, top)
+	local inward = (Vector3.new(c.X, top, c.Z) - at).Unit
+	local stand = part({
+		Name = "TossStand",
+		Size = Vector3.new(6, 1, 6),
+		CFrame = CFrame.lookAt(at + inward * 8 + Vector3.new(0, 0.5, 0), at + Vector3.new(0, 0.5, 0)),
+		Color = ZONE.toss,
+	}, folder)
+	stand:SetAttribute("PlazaZone", zone.id)
+	label(NAMES[zone.id] or zone.id, stand)
+	local ringAt = at - inward * 8 + Vector3.new(0, 6, 0)
+	local ringPart = part({
+		Name = "TossRing",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.6, 6, 6),
+		CFrame = CFrame.lookAt(ringAt, ringAt + inward) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(255, 160, 210),
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CanCollide = false,
+	}, folder)
+	ringPart:SetAttribute("Swing", 10) -- studs either side
+	ringPart:SetAttribute("Home", ringAt)
+	ringPart:SetAttribute("Across", Vector3.new(-inward.Z, 0, inward.X))
+end
+
+-- D42 Puddle Hop: a raised grid of tiles; puddles pop under players in a round.
+local function buildPuddle(zone: any, c: Vector3, top: number, folder: Instance)
+	local at = spot(c, zone.angle, zone.dist, top)
+	local g, size = PlazaConfig.Puddle.grid, PlazaConfig.Puddle.tile
+	local raise = 4
+	for i = 1, g do
+		for j = 1, g do
+			local x = (i - (g + 1) / 2) * size
+			local z = (j - (g + 1) / 2) * size
+			local tile = part({
+				Name = "PuddleTile",
+				Size = Vector3.new(size - 0.3, 1, size - 0.3),
+				CFrame = CFrame.new(at + Vector3.new(x, raise - 0.5, z)),
+				Color = if (i + j) % 2 == 0 then ZONE.puddle else Color3.fromRGB(200, 230, 255),
+			}, folder)
+			tile:SetAttribute("Tile", (i - 1) * g + j)
+		end
+	end
+	local stairs = part({
+		Name = "PuddleSteps",
+		Size = Vector3.new(6, raise, 4),
+		CFrame = CFrame.new(at + Vector3.new(0, raise / 2, -(g * size) / 2 - 2)),
+		Color = WOOD,
+	}, folder)
+	stairs:SetAttribute("PlazaZone", zone.id)
+	local centre = part({
+		Name = "PuddleCentre",
+		Size = Vector3.one,
+		CFrame = CFrame.new(at + Vector3.new(0, raise, 0)),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+	}, folder)
+	centre:SetAttribute("Half", g * size / 2)
+	label(NAMES[zone.id] or zone.id, centre)
+end
+
+-- D42 Easter eggs: small props with a prompt; PlazaService pays the find.
+-- "Rainbow" has no prop (four dancers on the stage find it).
+local function buildEggs(c: Vector3, top: number, folder: Instance)
+	local eggs = Instance.new("Folder")
+	eggs.Name = "Eggs"
+	for _, egg in PlazaConfig.Eggs do
+		local anchor = egg.anchor and folder:FindFirstChild(egg.anchor, true)
+		local p: Vector3? = nil
+		if anchor and anchor:IsA("BasePart") then
+			p = anchor.Position + Vector3.new(2.5, anchor.Size.Y / 2, 2.5)
+		elseif egg.angle then
+			p = spot(c, egg.angle, egg.dist, top + egg.y)
+		end
+		if p then
+			local prop = part({
+				Name = "Egg_" .. egg.id,
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(1.4, 1.8, 1.4),
+				CFrame = CFrame.new(p + Vector3.new(0, 0.9, 0)),
+				Color = Color3.fromHSV((#egg.id * 0.13) % 1, 0.35, 1),
+				CanCollide = false,
+			}, eggs)
+			prop:SetAttribute("EggId", egg.id)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "EggPrompt"
+			prompt.ActionText = "Look closer"
+			prompt.ObjectText = ""
+			prompt.HoldDuration = 0.4
+			prompt.MaxActivationDistance = PlazaConfig.EggRange
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = prop
+		end
+	end
+	eggs.Parent = folder
+end
+
+local function flatYaw(v: Vector3): number
+	return math.atan2(v.X, v.Z)
+end
+
+-- D42: the Sky World gates move out to the plaza's edge, spread round it,
+-- each facing the middle. Runtime only; the place keeps their old spots.
+local function spreadGates(world: Instance, c: Vector3)
+	local plaza = cfg.Plaza
+	local portals = world:FindFirstChild("Portals")
+	if not (portals and plaza.gates) then
+		return
+	end
+	for id, angle in plaza.gates do
+		local model = portals:FindFirstChild(id)
+		local gate = model and model:FindFirstChild("Gate")
+		if model and model:IsA("Model") and gate and gate:IsA("BasePart") then
+			local x, z = Worlds.zoneCentre({ angle = angle, dist = plaza.gateRing })
+			local pivot = model:GetPivot()
+			local at = Vector3.new(c.X + x, pivot.Y, c.Z + z)
+			local from = flatYaw(gate.CFrame.LookVector)
+			local want = flatYaw(Vector3.new(c.X, at.Y, c.Z) - at)
+			model:PivotTo(CFrame.new(at) * CFrame.Angles(0, from - want, 0) * pivot.Rotation)
+		end
+	end
+end
+
 local BUILDERS = {
 	stage = buildStage,
 	showcase = buildShowcase,
 	gift = buildGift,
 	market = buildMarket,
 	course = buildCourse,
+	field = buildField,
+	obby = buildObby,
+	dash = buildDash,
+	toss = buildToss,
+	puddle = buildPuddle,
 }
 
 -- Builds the grown plaza round the old one. `centre` is the plaza centre,
@@ -375,6 +662,8 @@ function PlazaBuilder.build(world: Instance, centre: Vector3, top: number, oldRa
 			warn("[PlazaBuilder] no stand-in for zone kind " .. tostring(zone.kind))
 		end
 	end
+	buildEggs(centre, top, folder)
+	spreadGates(world, centre)
 	folder.Parent = world
 	return folder
 end

@@ -37,10 +37,10 @@ local ctx: any = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConf
 local view: any = nil
 local boards: { [BasePart]: { label: TextLabel } } = {}
 local prompts: { [BasePart]: ProximityPrompt } = {}
-local lastCollect: { [number]: number } = {}
+local lastCollect: { [any]: number } = {}
 local panel: Frame? = nil
 local list: ScrollingFrame? = nil
-local panelSlot = 0
+local panelSlot: any = 0 -- a home pen number, or a D39 ranch key "<WorldId>:<n>"
 
 local REASONS = {
 	too_far = "Walk up to the pen first.",
@@ -122,7 +122,7 @@ local function drawList()
 			name = name,
 			tier = tier,
 			n = n,
-			rate = Pens.rate(ctx, entry, view.island and view.island.level),
+			rate = Pens.penRate(ctx, entry, panelSlot, view.island and view.island.level),
 		})
 	end
 	table.sort(rows, function(a, b)
@@ -265,7 +265,7 @@ local function buildPanel()
 	panel, list = p, l
 end
 
-local function openPanel(slot: number)
+local function openPanel(slot: any)
 	panelSlot = slot
 	drawList()
 	if panel then
@@ -302,7 +302,7 @@ end
 
 local function collect(pad: BasePart)
 	local slot = pad:GetAttribute("Slot")
-	if type(slot) ~= "number" then
+	if type(slot) ~= "number" and type(slot) ~= "string" then
 		return
 	end
 	local t = os.clock()
@@ -325,14 +325,17 @@ local function hookPad(pad: BasePart)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "PenPrompt"
 		prompt.ActionText = if pad:GetAttribute("Rate") then "Change cloud" else "Put a cloud here"
-		prompt.ObjectText = "Pen " .. tostring(pad:GetAttribute("Slot"))
+		local slot = pad:GetAttribute("Slot")
+		prompt.ObjectText = if pad:GetAttribute("Ranch") ~= nil
+			then "Ranch pen " .. tostring(string.match(tostring(slot), "%d+$"))
+			else "Pen " .. tostring(slot)
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = pad
 		prompts[pad] = prompt
 		prompt.Triggered:Connect(function()
-			openPanel(pad:GetAttribute("Slot") :: number)
+			openPanel(pad:GetAttribute("Slot") :: any)
 		end)
 	end
 	pad.Touched:Connect(function(hit)
