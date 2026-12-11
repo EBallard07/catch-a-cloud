@@ -23,6 +23,7 @@ local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -35,6 +36,20 @@ local PenService = {}
 
 local limiter = RateLimiter.new(4, 8)
 local ctx = DataSchema.penCtx()
+
+-- D7: each player's pens earn with their Fast Pens and 2x Sunbeams boost. The
+-- boost in use is kept here, so a change first settles every pen at the old
+-- rate (see settleBoost) and only then earns at the new one.
+local boostOf: { [Player]: number } = {}
+local function ctxFor(player: Player?): any
+	local boost = if player then boostOf[player] else nil
+	if not boost or boost == 1 then
+		return ctx
+	end
+	local c = table.clone(ctx :: any)
+	c.boost = boost
+	return c
+end
 
 type Result = { ok: boolean, reason: string?, paid: number? }
 
@@ -157,6 +172,7 @@ local function drawPen(
 	local tierColour: Color3 = (tier and (RarityConfig :: any).Tiers[tier].color)
 		or Color3.fromRGB(235, 240, 250)
 	local isOpen = slot <= open
+	local ownerCtx = ctxFor(Players:GetPlayerByUserId(ownerId))
 
 	local pad = part({
 		Name = "Pad",
@@ -200,10 +216,10 @@ local function drawPen(
 		pad:SetAttribute("BackAt", away.backAt)
 		pad:SetAttribute("Pending", state.pending)
 	elseif entry and state then
-		pad:SetAttribute("Rate", Pens.rate(ctx, entry))
+		pad:SetAttribute("Rate", Pens.rate(ownerCtx, entry))
 		pad:SetAttribute("Pending", state.pending)
 		pad:SetAttribute("Since", state.since)
-		pad:SetAttribute("Hold", Pens.rate(ctx, entry) * PenConfig.HoldSeconds)
+		pad:SetAttribute("Hold", Pens.rate(ownerCtx, entry) * PenConfig.HoldSeconds)
 		pad:SetAttribute("Stack", Transfer.stackKey(entry))
 		local cloud = PenService.cloudModel(entry)
 		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
@@ -370,7 +386,7 @@ local function onCollect(player: Player, slot: any): Result
 		if paused[player] and paused[player][key] then
 			pen.since = t -- away: it earns nothing until it's back
 		end
-		local amount = Pens.collect(ctx, data, slot, t)
+		local amount = Pens.collect(ctxFor(player), data, slot, t)
 		paid = pay(data, amount)
 		pen.pending += amount - paid -- whatever didn't fit stays in the pen
 	end)
@@ -407,7 +423,7 @@ local function onPlace(player: Player, slot: any, stack: any): Result
 			reason = "no_cloud"
 			return
 		end
-		local placed, why2, collected = Pens.place(ctx, data, slot, picked[1], now())
+		local placed, why2, collected = Pens.place(ctxFor(player), data, slot, picked[1], now())
 		ok, reason = placed, why2
 		if placed then
 			paid = pay(data, collected)
@@ -431,7 +447,7 @@ end
 function PenService.dock(player: Player, list: { string }): ({ [string]: string }, number)
 	local docked: { [string]: string }, left = {}, #list
 	local written = DataService.update(player, function(data)
-		docked, left = Tow.dock(ctx, data, table.clone(list), now())
+		docked, left = Tow.dock(ctxFor(player), data, table.clone(list), now())
 	end)
 	if not written then
 		return {}, #list
@@ -459,7 +475,7 @@ local function onClear(player: Player, slot: any): Result
 	end
 	local ok, reason, paid = false, nil :: string?, 0
 	local written = DataService.update(player, function(data)
-		local cleared, why2, collected = Pens.clear(ctx, data, slot, now())
+		local cleared, why2, collected = Pens.clear(ctxFor(player), data, slot, now())
 		ok, reason = cleared, why2
 		if cleared then
 			paid = pay(data, collected)
@@ -492,7 +508,7 @@ function PenService.pause(player: Player, slot: string, away: Pause?)
 			return
 		end
 		if away then
-			pen.pending = Pens.held(ctx, data, pen, t)
+			pen.pending = Pens.held(ctxFor(player), data, pen, t)
 		end
 		pen.since = t
 	end)
@@ -540,6 +556,38 @@ function PenService.start()
 		limiter:forget(player)
 		paused[player] = nil
 		visitors[player] = nil
+		boostOf[player] = nil
+	end)
+	-- D7: a pass bought (or its owner's join) changes the pen boost. Pens first
+	-- keep what they made at the old rate, then earn at the new one.
+	local function settleBoost(player: Player)
+		local new = BoostService.penBoost(player)
+		if new == (boostOf[player] or 1) then
+			return
+		end
+		if DataService.isLoaded(player) then
+			local old = ctxFor(player)
+			local t = now()
+			DataService.update(player, function(data)
+				for slot, pen in data.pens do
+					if not (paused[player] and paused[player][slot]) then
+						pen.pending = Pens.held(old, data, pen, t)
+						pen.since = t
+					end
+				end
+			end)
+		end
+		boostOf[player] = new
+		PenService.build(player)
+	end
+	BoostService.onChanged(function(player)
+		if player then
+			settleBoost(player)
+		else
+			for _, p in Players:GetPlayers() do
+				settleBoost(p)
+			end
+		end
 	end)
 	-- an island level opens more pens: redraw now and then (cheap: six pens)
 	local levels: { [Player]: number } = {}

@@ -24,6 +24,7 @@ local cfg = RobuxConfig :: any
 local policies: { [Player]: Boosts.Policy } = {}
 local owned: { [Player]: { [string]: boolean } } = {}
 local serverLuckUntil: number? = nil
+local serverLuckBy: string? = nil -- the last buyer's display name (the buyer is named)
 local changedHandlers: { (Player?) -> () } = {}
 
 local function send(player: Player)
@@ -31,6 +32,7 @@ local function send(player: Player)
 	feed:FireClient(player, {
 		paidLuck = BoostService.paidLuck(player),
 		serverLuckUntil = BoostService.serverLuckUntil(),
+		serverLuckBy = if BoostService.serverLuckUntil() then serverLuckBy else nil,
 	})
 end
 
@@ -79,6 +81,25 @@ function BoostService.penRate(player: Player): number
 	return Boosts.penRate(cfg, BoostService.owned(player))
 end
 
+function BoostService.penBoost(player: Player): number
+	return Boosts.penBoost(cfg, BoostService.owned(player))
+end
+
+-- `amount` Sunbeams after the 2x Sunbeams pass.
+function BoostService.sunbeams(player: Player, amount: number): number
+	return Boosts.sunbeams(cfg, BoostService.owned(player), amount)
+end
+
+-- Is this a switched-on Robux product of ours (not a shop collectable)?
+function BoostService.productFor(productId: number): string?
+	for id, product in cfg.Products do
+		if Boosts.isOn(product) and product.id == productId then
+			return id
+		end
+	end
+	return nil
+end
+
 function BoostService.extraPens(player: Player): number
 	return Boosts.extraPens(cfg, BoostService.owned(player))
 end
@@ -97,7 +118,8 @@ function BoostService.serverLuckUntil(): number?
 end
 
 -- Adds one Server Luck buy (called by the receipt handler once it is saved).
-function BoostService.addServerLuck()
+function BoostService.addServerLuck(byName: string)
+	serverLuckBy = byName
 	local ends = Boosts.extendServerLuck(cfg, BoostService.serverLuckUntil(), os.time())
 	serverLuckUntil = ends
 	changed(nil)

@@ -11,7 +11,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local BoostStore = {}
 
-export type State = { paidLuck: number, serverLuckUntil: number? }
+export type State = { paidLuck: number, serverLuckUntil: number?, serverLuckBy: string? }
 
 local latest: State = { paidLuck = 1, serverLuckUntil = nil }
 local listeners: { (State) -> () } = {}
@@ -25,6 +25,9 @@ feed.OnClientEvent:Connect(function(state: any)
 	latest = {
 		paidLuck = if type(luck) == "number" and luck == luck then math.max(1, luck) else 1,
 		serverLuckUntil = if type(state.serverLuckUntil) == "number" then state.serverLuckUntil else nil,
+		serverLuckBy = if type(state.serverLuckBy) == "string"
+			then string.sub(state.serverLuckBy, 1, 40)
+			else nil,
 	}
 	for _, listener in listeners do
 		task.spawn(listener, latest)
