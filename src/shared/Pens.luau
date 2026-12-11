@@ -18,6 +18,7 @@ export type Config = {
 	HoldSeconds: number,
 	HoldSteps: { { level: number, seconds: number } }?,
 	VariantBoost: { level: number, mult: number }?,
+	Ranch: { worlds: { string }, pens: number, homeBonus: number }?,
 }
 -- what the rules need besides the pen config
 export type Ctx = {
@@ -27,6 +28,37 @@ export type Ctx = {
 	boost: number?, -- D7: Fast Pens and 2x Sunbeams for this player (nil = 1)
 	extra: number?, -- D7: pens the Extra Pen pass opens for this player (nil = 0)
 }
+
+-- D39 (Emile approved 2026-12-11): every Sky World has a Cloud Ranch with a
+-- row of pens for each player. A ranch pen's save key is "<WorldId>:<n>"; it
+-- opens with its world and pays like a home pen, plus homeBonus for a cloud
+-- from that same world. Home pens keep their keys "1".."7".
+
+-- The world and pen number of a ranch key, or nil for a home pen.
+function Pens.ranchOf(cfg: Config, key: any): (string?, number?)
+	if type(key) ~= "string" or not cfg.Ranch then
+		return nil, nil
+	end
+	local world, n = string.match(key, "^(%a+):(%d+)$")
+	local num = tonumber(n)
+	if not world or not num or not table.find(cfg.Ranch.worlds, world) then
+		return nil, nil
+	end
+	if num < 1 or num > cfg.Ranch.pens then
+		return nil, nil
+	end
+	return world, num
+end
+
+function Pens.ranchKey(world: string, n: number): string
+	return world .. ":" .. n
+end
+
+-- Is ranch pen `key` open for this save (its world is open)?
+local function ranchOpen(cfg: Config, data: any, key: any): boolean
+	local world = Pens.ranchOf(cfg, key)
+	return world ~= nil and type(data.worlds) == "table" and data.worlds[world] == true
+end
 
 -- How many pens are open at an island level, plus `extra` from the Extra
 -- Pen pass (D7), never past MaxPens.
@@ -84,10 +116,23 @@ function Pens.rate(ctx: Ctx, entry: any, level: number?): number
 	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier) * boost
 end
 
--- What a pen holds at `now`: its pending plus what it made since, up to the hold.
-function Pens.held(ctx: Ctx, data: any, pen: Pen, now: number): number
+-- What a cloud earns in pen `key`: its rate, plus the ranch bonus when it sits
+-- in the ranch of its own world (D39).
+function Pens.penRate(ctx: Ctx, entry: any, key: any, level: number?): number
+	local rate = Pens.rate(ctx, entry, level)
+	local world = Pens.ranchOf(ctx.cfg, key)
+	local def = world and type(entry) == "table" and ctx.cloudTypes[entry.type]
+	if def and def.world == world and ctx.cfg.Ranch then
+		rate *= 1 + ctx.cfg.Ranch.homeBonus
+	end
+	return rate
+end
+
+-- What a pen holds at `now`: its pending plus what it made since, up to the
+-- hold. `key` is the pen's slot (for the ranch bonus; nil = a home pen).
+function Pens.held(ctx: Ctx, data: any, pen: Pen, now: number, key: any): number
 	local level = levelOf(data)
-	local rate = Pens.rate(ctx, data.clouds[pen.uid], level)
+	local rate = Pens.penRate(ctx, data.clouds[pen.uid], key, level)
 	local cap = rate * Pens.holdSeconds(ctx.cfg, level)
 	local made = rate * math.max(0, now - pen.since)
 	return math.min(cap, math.max(0, pen.pending) + made)
@@ -113,6 +158,9 @@ function Pens.penned(data: any): { [string]: boolean }
 end
 
 local function slotKey(ctx: Ctx, data: any, slot: any): string?
+	if type(slot) == "string" and string.find(slot, ":", 1, true) then
+		return if ranchOpen(ctx.cfg, data, slot) then slot else nil
+	end
 	local n = tonumber(slot)
 	if not n or n ~= math.floor(n) or n < 1 or n > Pens.open(ctx, data) then
 		return nil
@@ -128,7 +176,7 @@ function Pens.collect(ctx: Ctx, data: any, slot: any, now: number): (number, str
 	if not pen then
 		return 0, "empty"
 	end
-	local held = Pens.held(ctx, data, pen, now)
+	local held = Pens.held(ctx, data, pen, now, key)
 	local paid = math.floor(held)
 	pen.pending = held - paid
 	pen.since = now
@@ -163,6 +211,8 @@ function Pens.clear(ctx: Ctx, data: any, slot: any, now: number): (boolean, stri
 	local n = tonumber(slot)
 	if not key and n and n == math.floor(n) and n >= 1 and n <= ctx.cfg.MaxPens then
 		key = tostring(n)
+	elseif not key and Pens.ranchOf(ctx.cfg, slot) then
+		key = slot -- a ranch pen can always be emptied
 	end
 	if not key or not data.pens[key] then
 		return false, "empty", 0
@@ -180,12 +230,12 @@ function Pens.cheer(ctx: Ctx, data: any, slot: any, seconds: number, now: number
 	if not pen then
 		return false, "empty"
 	end
-	local rate = Pens.rate(ctx, data.clouds[pen.uid], levelOf(data))
+	local rate = Pens.penRate(ctx, data.clouds[pen.uid], key, levelOf(data))
 	if rate <= 0 then
 		return false, "empty"
 	end
 	-- settle what it made so far, then add the cheer
-	pen.pending = Pens.held(ctx, data, pen, now) + rate * seconds
+	pen.pending = Pens.held(ctx, data, pen, now, key) + rate * seconds
 	pen.since = now
 	return true, nil
 end
@@ -193,8 +243,8 @@ end
 -- Sunbeams per second from every pen.
 function Pens.totalRate(ctx: Ctx, data: any): number
 	local total = 0
-	for _, pen in data.pens do
-		total += Pens.rate(ctx, data.clouds[pen.uid], levelOf(data))
+	for key, pen in data.pens do
+		total += Pens.penRate(ctx, data.clouds[pen.uid], key, levelOf(data))
 	end
 	return total
 end
@@ -221,8 +271,23 @@ function Pens.clean(raw: any, ctx: Ctx, data: any, now: number, passPens: number
 	end
 	local open = Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1, passPens)
 	local used = {}
+	local keys = {}
 	for i = 1, open do
-		local key = tostring(i)
+		table.insert(keys, tostring(i))
+	end
+	-- D39: ranch pens in worlds this save has opened, in a fixed order
+	local ranch = ctx.cfg.Ranch
+	if ranch then
+		for _, world in ranch.worlds do
+			for n = 1, ranch.pens do
+				local key = Pens.ranchKey(world, n)
+				if ranchOpen(ctx.cfg, data, key) then
+					table.insert(keys, key)
+				end
+			end
+		end
+	end
+	for _, key in keys do
 		local pen = raw[key]
 		if
 			type(pen) == "table"

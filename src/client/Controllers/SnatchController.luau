@@ -214,6 +214,9 @@ local function trackPad(pad: BasePart)
 	if not owner or owner == player then
 		return
 	end
+	if pad:GetAttribute("Ranch") ~= nil then
+		return -- D39: ranch pens are safe from snatching
+	end
 	local slot = pad:GetAttribute("Slot")
 	local prompt = makePrompt(pad, "Snatch", owner.DisplayName .. "'s pen", SnatchConfig.PenHold)
 	prompt.Enabled = false
