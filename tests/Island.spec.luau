@@ -248,4 +248,27 @@ tests["Floating clouds: the most caught Cloud Book entries, most first, at most 
 	assert(#Island.floatingClouds(data, IslandConfig.FloatingClouds) == IslandConfig.FloatingClouds)
 end
 
+tests["Island: every level from 2 builds one building (D37)"] = function()
+	local seen = {}
+	for level = 1, IslandConfig.MaxLevel do
+		local b = Island.buildingAt(IslandConfig, level)
+		if level == 1 then
+			assert(b == nil, "level 1 builds nothing")
+		else
+			assert(b, "level " .. level .. " builds something")
+			assert(not seen[b.id], b.id .. " appears once")
+			seen[b.id] = true
+			assert(#b.name > 0 and #b.text > 0 and #b.icon > 0, b.id .. " has a name, icon and text")
+			assert(#b.text <= 60, b.id .. "'s text fits the Grow panel")
+		end
+	end
+	assert(
+		#Island.buildings(IslandConfig, IslandConfig.MaxLevel) == IslandConfig.MaxLevel - 1,
+		"all built at the top"
+	)
+	assert(#Island.buildings(IslandConfig, 1) == 0, "none at level 1")
+	assert(Island.has(IslandConfig, 4, "PenBarn") and not Island.has(IslandConfig, 3, "PenBarn"))
+	assert(not Island.has(IslandConfig, 10, "Nope") and not Island.has(IslandConfig, "x", "PenBarn"))
+end
+
 return tests

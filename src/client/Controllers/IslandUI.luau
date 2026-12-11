@@ -47,6 +47,8 @@ local levelText: TextLabel
 local scoreText: TextLabel
 local needRows: { TextLabel } = {}
 local growButton: TextButton
+local nextText: TextLabel -- D37: the building the next level builds
+local builtText: TextLabel -- D37: what this island has built
 local slotsText: TextLabel
 type Row = { item: any, owned: TextLabel, buy: TextButton, place: TextButton }
 local shopRows: { Row } = {}
@@ -102,6 +104,18 @@ local function drawGrow()
 	local level = view.island.level
 	levelText.Text = string.format("Level %d of %d", level, cfg.MaxLevel)
 	scoreText.Text = string.format("Island Score: %s", commas(view.islandScore or 0))
+	local built = Island.buildings(cfg, level)
+	local names = {}
+	for _, b in built do
+		table.insert(names, b.icon)
+	end
+	builtText.Visible = #built > 0
+	builtText.Text = "Built: " .. table.concat(names, " ")
+	local coming = Island.buildingAt(cfg, level + 1)
+	nextText.Visible = coming ~= nil
+	if coming then
+		nextText.Text = string.format("Next: %s %s. %s", coming.icon, coming.name, coming.text)
+	end
 	local nextDef = Island.nextLevel(cfg, level)
 	if not nextDef then
 		for i, row in needRows do
@@ -113,7 +127,7 @@ local function drawGrow()
 	end
 	local have = { view.currency or 0, view.fluff or 0, view.catchTotal or 0 }
 	local need = { nextDef.sunbeams, nextDef.fluff, nextDef.catches }
-	local names = {
+	names = {
 		UiKit.Icons.Sunbeams .. " Sunbeams",
 		UiKit.Icons.Fluff .. " fluff",
 		UiKit.Icons.Quest .. " catches",
@@ -221,7 +235,14 @@ local function place(item: any)
 end
 
 local function celebrate(level: number)
-	HudController.showFeedback(string.format("Your island grew to level %d! 🏝️", level), C.Sun, 3)
+	local b = Island.buildingAt(cfg, level)
+	HudController.showFeedback(
+		if b
+			then string.format("Level %d! You built the %s %s: %s", level, b.name, b.icon, b.text)
+			else string.format("Your island grew to level %d! 🏝️", level),
+		C.Sun,
+		if b then 5 else 3
+	)
 	SoundController.play("levelUp")
 	NimbusController.tip("levelUp")
 	NimbusController.cheer(false)
@@ -243,6 +264,9 @@ local function buildGrowPage(parent: Frame)
 	for i = 1, 3 do
 		needRows[i] = label(page, "", 26, 3 + i)
 	end
+	nextText = label(page, "", 44, 7)
+	nextText.TextColor3 = Color3.fromRGB(110, 90, 170)
+	builtText = label(page, "", 28, 8)
 	growButton = Instance.new("TextButton")
 	growButton.Name = "Grow"
 	growButton.LayoutOrder = 9
