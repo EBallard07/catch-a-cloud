@@ -1,0 +1,43 @@
+--!strict
+-- The player's paid luck as the server last said (D7), for the odds the
+-- Cloud Book and the catch window show. Display only: the server rolls.
+-- Like ViewStore, this is the only BoostFeed listener and hands the latest
+-- value to screens that subscribe late.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local BoostStore = {}
+
+export type State = { paidLuck: number, serverLuckUntil: number? }
+
+local latest: State = { paidLuck = 1, serverLuckUntil = nil }
+local listeners: { (State) -> () } = {}
+
+local feed = Remotes.get("BoostFeed") :: RemoteEvent
+feed.OnClientEvent:Connect(function(state: any)
+	if type(state) ~= "table" then
+		return
+	end
+	local luck = state.paidLuck
+	latest = {
+		paidLuck = if type(luck) == "number" and luck == luck then math.max(1, luck) else 1,
+		serverLuckUntil = if type(state.serverLuckUntil) == "number" then state.serverLuckUntil else nil,
+	}
+	for _, listener in listeners do
+		task.spawn(listener, latest)
+	end
+end)
+
+function BoostStore.onChanged(listener: (State) -> ())
+	table.insert(listeners, listener)
+	task.spawn(listener, latest)
+end
+
+function BoostStore.get(): State
+	return latest
+end
+
+return BoostStore

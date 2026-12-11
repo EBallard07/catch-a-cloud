@@ -98,4 +98,43 @@ tests["Boosts: lucky uids and union"] = function()
 	assert(next(Boosts.union(nil, nil)) == nil, "union of nothing is empty")
 end
 
+tests["Boosts: odds add up to 100% and paid luck moves them up"] = function()
+	local RarityConfig = require("../src/shared/Config/RarityConfig")
+	local rarity = RarityConfig :: any
+	for _, luck in { 1, 1.5, 2, 5, 10 } do
+		local sum = 0
+		for _, row in Boosts.odds(rarity, luck) do
+			sum += row.percent
+		end
+		assert(math.abs(sum - 100) < 1e-9, "odds sum to " .. sum .. " at luck " .. luck)
+	end
+	local base = Boosts.odds(rarity, 1)
+	local lucky = Boosts.odds(rarity, 2)
+	assert(base[1].id == "Common" and base[1].percent == 60, "Common is 60% with no luck")
+	assert(lucky[1].percent < base[1].percent, "luck didn't lower Common")
+	assert(lucky[#lucky].percent > base[#base].percent, "luck didn't raise the top tier")
+	assert(Boosts.odds(rarity, 0.2)[1].percent == 60, "luck below 1 made rare clouds rarer")
+end
+
+tests["Boosts: percentages read cleanly"] = function()
+	local cases = {
+		{ 60, "60%" },
+		{ 25, "25%" },
+		{ 4, "4%" },
+		{ 4.5, "4.5%" },
+		{ 0.9, "0.9%" },
+		{ 0.09, "0.09%" },
+		{ 0.01, "0.01%" },
+		{ 0.0123, "0.012%" },
+		{ 100, "100%" },
+		{ 0, "0%" },
+	}
+	for _, c in cases do
+		local got = Boosts.formatPercent(c[1])
+		assert(got == c[2], tostring(c[1]) .. " read as " .. got)
+	end
+	local line = Boosts.oddsLine(require("../src/shared/Config/RarityConfig") :: any, 1)
+	assert(string.find(line, "Secret 0.01%", 1, true), "odds line: " .. line)
+end
+
 return tests

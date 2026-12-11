@@ -120,4 +120,50 @@ function Boosts.union(a: { [string]: boolean }?, b: { [string]: boolean }?): { [
 	return out
 end
 
+-- Odds (Roblox paid random items policy: a boost's effect is shown as numbers
+-- before purchase, and the odds update while it runs). Every tier's chance as
+-- a percentage, lowest tier first. `rarity` is RarityConfig, `luck` the total
+-- (net times paid).
+function Boosts.odds(rarity: any, luck: number): { { id: string, percent: number } }
+	local l = math.max(1, num(luck, 1))
+	local total = 0
+	for i, id in rarity.Order do
+		local w = rarity.Tiers[id].weight
+		total += if i == 1 then w else w * l
+	end
+	local out = {}
+	for i, id in rarity.Order do
+		local w = rarity.Tiers[id].weight
+		table.insert(out, { id = id, percent = (if i == 1 then w else w * l) / total * 100 })
+	end
+	return out
+end
+
+-- "60%", "4.5%", "0.09%", "0.009%": two significant digits, never "1e+02".
+function Boosts.formatPercent(p: number): string
+	if p >= 99.95 then
+		return "100%"
+	elseif p >= 10 then
+		return string.format("%d%%", math.floor(p + 0.5))
+	elseif p >= 1 then
+		return (string.gsub(string.format("%.1f", p), "%.0$", "")) .. "%"
+	elseif p <= 0 then
+		return "0%"
+	end
+	local digits = math.max(2, 1 - math.floor(math.log10(p)))
+	local text = string.format("%." .. digits .. "f", p)
+	text = string.gsub(text, "0+$", "")
+	return text .. "%"
+end
+
+-- One line for the Cloud Book and the shop: "Common 60% · Uncommon 25% · ...".
+function Boosts.oddsLine(rarity: any, luck: number): string
+	local parts = {}
+	for _, row in Boosts.odds(rarity, luck) do
+		local name = rarity.Tiers[row.id].displayName or row.id
+		table.insert(parts, name .. " " .. Boosts.formatPercent(row.percent))
+	end
+	return table.concat(parts, " · ")
+end
+
 return Boosts

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boosts = require(Shared:WaitForChild("Boosts"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
 local RobuxConfig = require(Shared.Config:WaitForChild("RobuxConfig"))
 
 local BoostService = {}
@@ -25,7 +26,23 @@ local owned: { [Player]: { [string]: boolean } } = {}
 local serverLuckUntil: number? = nil
 local changedHandlers: { (Player?) -> () } = {}
 
+local function send(player: Player)
+	local feed = Remotes.get("BoostFeed") :: RemoteEvent
+	feed:FireClient(player, {
+		paidLuck = BoostService.paidLuck(player),
+		serverLuckUntil = BoostService.serverLuckUntil(),
+	})
+end
+
 local function changed(player: Player?)
+	-- the client shows the odds with paid luck in them, so it hears every change
+	if player then
+		send(player)
+	else
+		for _, p in Players:GetPlayers() do
+			send(p)
+		end
+	end
 	for _, fn in changedHandlers do
 		task.spawn(fn, player)
 	end
@@ -81,8 +98,15 @@ end
 
 -- Adds one Server Luck buy (called by the receipt handler once it is saved).
 function BoostService.addServerLuck()
-	serverLuckUntil = Boosts.extendServerLuck(cfg, BoostService.serverLuckUntil(), os.time())
+	local ends = Boosts.extendServerLuck(cfg, BoostService.serverLuckUntil(), os.time())
+	serverLuckUntil = ends
 	changed(nil)
+	-- tell everyone again once it ends, so the odds shown drop back
+	task.delay(ends - os.time() + 1, function()
+		if serverLuckUntil == ends then
+			changed(nil)
+		end
+	end)
 end
 
 local function loadPolicy(player: Player)

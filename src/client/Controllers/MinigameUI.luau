@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchMath = require(Shared:WaitForChild("CatchMath"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local BoostStore = require(script.Parent:WaitForChild("BoostStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
@@ -130,6 +131,22 @@ local function makeOverlay(title: string): (Frame, Frame, TextButton, Frame)
 	heading.ZIndex = 12
 	heading.Parent = overlay
 	UiKit.styleText(heading)
+
+	-- D7: while paid luck runs, say so on the catch itself (odds in the Cloud Book)
+	local paid = BoostStore.get().paidLuck
+	if paid > 1 then
+		local luck = Instance.new("TextLabel")
+		luck.Name = "Luck"
+		luck.AnchorPoint = Vector2.new(1, 0)
+		luck.BackgroundTransparency = 1
+		luck.Position = UDim2.new(1, -12, 0, 30)
+		luck.Size = UDim2.fromOffset(110, 22)
+		luck.Text = "🍀 Luck x" .. tostring(paid)
+		luck.TextScaled = true
+		luck.ZIndex = 12
+		luck.Parent = overlay
+		UiKit.styleText(luck)
+	end
 
 	local meterBack = Instance.new("Frame")
 	meterBack.Name = "Meter"
