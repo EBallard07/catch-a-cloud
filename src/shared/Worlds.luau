@@ -167,4 +167,48 @@ function Worlds.cloudTypesIn(
 	return list
 end
 
+-- How one part of a portal should look under cfg.PortalLook: the Gate keeps
+-- its Neon but is at least GateTransparency see-through; any other Neon part
+-- becomes ArchMaterial. Returns the new material name (nil: keep it) and the
+-- new transparency (nil: keep it).
+function Worlds.portalPart(
+	look: any,
+	name: string,
+	material: string,
+	transparency: number
+): (string?, number?)
+	if name == "Gate" then
+		if transparency < look.GateTransparency then
+			return nil, look.GateTransparency
+		end
+		return nil, nil
+	end
+	if material == "Neon" then
+		return look.ArchMaterial, nil
+	end
+	return nil, nil
+end
+
+-- The sparkles' LightEmission under cfg.PortalLook: never brighter than it.
+function Worlds.portalSparkle(look: any, lightEmission: number): number
+	return math.min(lightEmission, look.SparkleLightEmission)
+end
+
+-- Which of Lighting's post effects are extra copies: the place held two
+-- Blooms (and two of each other effect), which doubled every glow. Takes the
+-- children's class names in order and returns the indexes of every second or
+-- later copy of a class in `classes`.
+function Worlds.extraEffects(classNames: { string }, classes: { string }): { number }
+	local seen, extra = {}, {}
+	for i, className in classNames do
+		if table.find(classes, className) then
+			if seen[className] then
+				table.insert(extra, i)
+			end
+			seen[className] = true
+		end
+	end
+	return extra
+end
+
 return Worlds
