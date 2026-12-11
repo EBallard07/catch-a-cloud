@@ -1,0 +1,112 @@
+--!strict
+-- D42 (Emile approved 2026-12-11): the massive Grand Sky Plaza's free things
+-- to do: the obby, three minigames and ten Easter eggs. Everything is free;
+-- rewards are small fluff amounts, capped per UTC day, plus two looks that are
+-- earned and never sold. Placeholders, tuned in playtests. Where each zone
+-- stands is in WorldConfig.Plaza; stand-in shapes until Codex makes the art.
+
+local PlazaConfig = {
+	-- one cap for every minigame and the daily obby clear together
+	DailyFluffCap = 120,
+
+	Obby = {
+		-- the course runs along the obby zone's tangent, studs from its start
+		checkpoints = 3, -- a fall on the course lands on the last one reached
+		firstClearItem = "ObbyTrail", -- a free look, once
+		dailyFluff = 25, -- each UTC day's first clear
+		fallReach = 70, -- studs from the obby zone's centre that count as "on the course"
+	},
+
+	Dash = {
+		seconds = 60,
+		orbs = 24, -- sun orbs round the track
+		fluffPerOrb = 1,
+		grace = 3, -- seconds of network slack on the finish
+		minGap = 0.4, -- seconds a fair run needs between two orbs, at least
+	},
+
+	Toss = {
+		period = 3, -- seconds the target ring takes to swing across and back
+		window = 0.18, -- how close to the middle (0..1 of a half swing) counts as through the ring
+		latency = 0.35, -- seconds back in time the server also checks (network delay)
+		cooldown = 1.2, -- seconds between two tosses
+		fluffPerHit = 2,
+	},
+
+	Puddle = {
+		every = 600, -- seconds between rounds
+		joinSeconds = 20, -- the call to join, before the round starts
+		grid = 7, -- 7 x 7 tiles
+		tile = 6, -- studs per tile
+		popEvery = 0.9, -- seconds between two puddles popping
+		maxSeconds = 75,
+		winners = 3, -- the round ends when this many (or fewer) are left
+		fluff = 15, -- each winner
+		minPlayers = 2,
+	},
+
+	-- the ten hidden Easter eggs: where each sits from the plaza centre (angle
+	-- in degrees, distance and height in studs, or on top of a named plaza part
+	-- with `anchor`) and the Cloud Book hint.
+	-- "Rainbow" has no spot: four players on the Dance Stage at once find it.
+	Eggs = {
+		{
+			id = "SleepyCloud",
+			angle = 12,
+			dist = 52,
+			y = -14,
+			hint = "Something small sleeps under the plaza.",
+		},
+		{
+			id = "GoldenPigeon",
+			angle = 95,
+			dist = 30,
+			y = 34,
+			hint = "Look up at the tallest spot in the middle.",
+		},
+		{
+			id = "StallDoor",
+			angle = 232,
+			dist = 118,
+			y = 1,
+			hint = "One market stall has a door at the back.",
+		},
+		{ id = "Rainbow", hint = "Dance on the stage with three friends." },
+		{
+			id = "Bottle",
+			angle = 335,
+			dist = 205,
+			y = 0.5,
+			hint = "A bottle drifts in the Catch Field pond.",
+		},
+		{
+			id = "TinyHat",
+			angle = 170,
+			dist = 236,
+			y = 1,
+			hint = "A tiny hat sits right on the plaza's edge.",
+		},
+		{
+			id = "SunStone",
+			angle = 48,
+			dist = 214,
+			y = 0.6,
+			hint = "A warm stone hides behind the Fluff Toss.",
+		},
+		{
+			id = "MoonCookie",
+			angle = 118,
+			dist = 222,
+			y = 0.6,
+			hint = "Someone dropped a cookie off the Dash track.",
+		},
+		{ id = "StarSeed", anchor = "ObbyDeck", hint = "The obby's top deck holds a secret." },
+		{ id = "Feather", angle = 268, dist = 160, y = 0.6, hint = "A soft feather by the puddle arena." },
+	},
+	EggRange = 10, -- studs from an egg a find is accepted
+	EggsItem = "ExplorerHat", -- all ten found: a free look
+	EggsTitle = "Sky Explorer", -- and a title on your name tag
+	RainbowDancers = 4, -- players on the stage at once
+}
+
+return PlazaConfig

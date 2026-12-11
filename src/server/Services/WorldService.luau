@@ -450,7 +450,16 @@ end
 function WorldService.spotsOf(id: string): { Worlds.Spot }
 	if id == HUB then
 		local c = WorldService.IslandCenter
-		return { { x = c.X, y = c.Y, z = c.Z, r = WorldService.IslandRadius } }
+		local spots = { { x = c.X, y = c.Y, z = c.Z, r = WorldService.IslandRadius } }
+		-- D42: the Catch Field is a second, open spot on the plaza
+		local world = Workspace:FindFirstChild("World")
+		local zones = world and world:FindFirstChild("PlazaZones")
+		local field = zones and zones:FindFirstChild("FieldCentre", true)
+		if field and field:IsA("BasePart") then
+			local r = (field:GetAttribute("FieldRadius") :: number?) or 60
+			table.insert(spots, { x = field.Position.X, y = c.Y, z = field.Position.Z, r = r })
+		end
+		return spots
 	end
 	local sky = skyWorlds[id]
 	return if sky then sky.spots else {}

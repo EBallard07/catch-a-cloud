@@ -38,6 +38,7 @@ local specs = {
 	require("./Transfer.spec"),
 	require("./Rarity.spec"),
 	require("./Pens.spec"),
+	require("./PlazaPlay.spec"),
 	require("./IslandTheme.spec"),
 	require("./Buildings.spec"),
 	require("./Tow.spec"),

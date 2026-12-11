@@ -50,7 +50,7 @@ tests["Shop: every item is well formed and its effects stay a small edge"] = fun
 		assert(item.id == id, id .. " id mismatch")
 		assert(table.find(cfg.Kinds, item.kind), id .. " bad kind")
 		assert(
-			item.sunbeams or item.robuxProduct or item.stormOnly or item.supporterOnly,
+			item.sunbeams or item.robuxProduct or item.stormOnly or item.supporterOnly or item.prize,
 			id .. " has no price"
 		)
 		if item.supporterOnly then

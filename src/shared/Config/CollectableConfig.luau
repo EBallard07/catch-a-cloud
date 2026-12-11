@@ -27,6 +27,7 @@ export type Item = {
 	cloud: { type: string, variant: string? }?, -- Pet items
 	robuxProduct: number?, -- Robux-only cosmetics
 	stormOnly: boolean?, -- won from the Storm King only, never sold (D28e)
+	prize: string?, -- D42: earned at the Plaza ("Obby prize", "Egg hunt prize"), never sold
 	supporterOnly: boolean?, -- D7: comes with the Supporter Pack pass, never sold alone or traded
 	theme: string?, -- D7 island theme: the Sky World whose Codex palette repaints your home island
 	color: { number }?, -- stand-in colour (0..255 RGB) until Codex's model exists
@@ -145,6 +146,27 @@ local CollectableConfig = {
 			order = 3,
 			sunbeams = 1200,
 			color = { 250, 250, 255 },
+		},
+		-- D42: Plaza prizes, earned free and never sold
+		ObbyTrail = {
+			id = "ObbyTrail",
+			kind = "Cosmetic",
+			slot = "trail",
+			displayName = "Obby Star Trail",
+			icon = "⭐",
+			order = 6,
+			prize = "Obby prize",
+			color = { 255, 230, 120 },
+		},
+		ExplorerHat = {
+			id = "ExplorerHat",
+			kind = "Cosmetic",
+			slot = "hat",
+			displayName = "Sky Explorer Hat",
+			icon = "🧭",
+			order = 7,
+			prize = "Egg hunt prize",
+			color = { 120, 200, 170 },
 		},
 		StormAura = {
 			id = "StormAura",

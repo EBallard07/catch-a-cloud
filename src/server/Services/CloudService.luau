@@ -399,6 +399,17 @@ function CloudService.start()
 	for _, world in WorldConfig.Order do
 		spawnRoaming(world)
 	end
+	-- D42: extra clouds for the plaza's wide Catch Field (they roam the hub)
+	for cloudType, count in (WorldConfig :: any).Plaza.fieldClouds or {} do
+		if CloudTypes[cloudType] then
+			for _ = 1, count do
+				local home = randomHome(cloudType, hub, nil)
+				if home then
+					spawnCloud(cloudType, home, false, hub)
+				end
+			end
+		end
+	end
 
 	task.spawn(runVariants)
 	task.spawn(runLifetimes)

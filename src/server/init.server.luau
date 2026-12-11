@@ -37,6 +37,7 @@ local order = {
 	"ShopService",
 	"TradeService",
 	"PlayService",
+	"PlazaService", -- D42: the Plaza obby, minigames and Easter eggs
 }
 
 local loaded = {}

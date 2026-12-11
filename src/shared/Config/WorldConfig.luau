@@ -131,7 +131,7 @@ local WorldConfig = {
 			goals = {
 				{ kind = "worldCatches", world = "RainbowFalls", n = 50 },
 				{ kind = "level", n = 5 },
-				{ kind = "book", n = 20 },
+				{ kind = "obby", n = 1 },
 			},
 			order = 5,
 			tagline = "Snowflake Clouds and Cocoa Puffs drift over the snow!",
@@ -190,7 +190,7 @@ local WorldConfig = {
 	SlotStart = 18, -- degrees of slot 1
 	GroundY = 52, -- top surface of every island
 	Reach = 240, -- every part of a world lies within this many studs of its centre (flat)
-	HubReach = 160, -- the same for the hub: shared island, homes and portals
+	HubReach = 260, -- the same for the hub: the D42 plaza (250) and its gates
 	StreamingRadius = 600, -- Workspace.StreamingTargetRadius (default.project.json)
 	MaxWorldParts = 1200, -- parts under World/Worlds/<id>, portal and spawn included
 
@@ -233,29 +233,42 @@ local WorldConfig = {
 	-- button replaces every "My Island" gate and each Sky World's Home portal
 	HomeTeleportCooldown = 5, -- seconds between two Teleport home taps
 	HideWorldHomePortals = true,
-	PlazaFallReach = 130, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
+	PlazaFallReach = 280, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
 
-	-- D36 slice 3 (B1): the plaza grows into one big shared island. The old
-	-- 140-stud plaza (portals, beacon, trade circle, storm) stays in the middle;
-	-- a wider stand-in disc round it holds the new zones. Angles in degrees from
-	-- the plaza centre (0 = +X, 90 = +Z, the spawn side); `dist` in studs.
-	-- Stand-in shapes until Codex makes the plaza art. Free and unsaved.
+	-- D36 slice 3 (B1), grown again by D42 (Emile approved 2026-12-11): the
+	-- plaza is about 500 studs across. The old 140-stud plaza (beacon, trade
+	-- circle, storm) stays in the middle; the D36 zones ring it, and the D42
+	-- zones (Catch Field, obby, three minigames) fill the wide outer ring.
+	-- Angles in degrees from the plaza centre (0 = +X, 90 = +Z, the spawn
+	-- side); `dist` in studs. Stand-in shapes until Codex makes the plaza art.
+	-- Free and unsaved (the obby, eggs and play fluff are in PlazaConfig).
 	Plaza = {
-		radius = 100, -- the grown plaza (about twice the old 70-stud plaza's area)
+		radius = 250,
 		inner = 70, -- the old plaza: zones stay outside it
 		zones = {
-			{ id = "Stage", kind = "stage", angle = 60, dist = 85, r = 12 },
-			{ id = "Showcase", kind = "showcase", angle = 118, dist = 86, r = 11 },
-			{ id = "GiftPost", kind = "gift", angle = 160, dist = 86, r = 7 },
-			{ id = "Market", kind = "market", angle = 225, dist = 87, r = 13, span = 42 },
-			{ id = "Course", kind = "course", angle = 305, dist = 86, r = 13, span = 60 },
+			{ id = "Stage", kind = "stage", angle = 60, dist = 92, r = 13 },
+			{ id = "Showcase", kind = "showcase", angle = 118, dist = 92, r = 11 },
+			{ id = "GiftPost", kind = "gift", angle = 160, dist = 92, r = 7 },
+			{ id = "Market", kind = "market", angle = 225, dist = 95, r = 14, span = 40 },
+			{ id = "Course", kind = "course", angle = 305, dist = 92, r = 13, span = 50 },
+			-- D42: the wide outer ring
+			{ id = "CatchField", kind = "field", angle = 330, dist = 175, r = 68 },
+			{ id = "Obby", kind = "obby", angle = 200, dist = 190, r = 50, span = 36 },
+			{ id = "Dash", kind = "dash", angle = 120, dist = 190, r = 40 },
+			{ id = "Toss", kind = "toss", angle = 45, dist = 190, r = 20 },
+			{ id = "Puddle", kind = "puddle", angle = 262, dist = 190, r = 28 },
 		},
+		-- the Sky World gates move out to the edge, spread round it (D42)
+		gateRing = 232,
+		gates = { CandySky = 20, StarryNight = 82, RainbowFalls = 158, SnowglobeHills = 236, BubbleBay = 288 },
 		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall")
-		stalls = { "Coils", "Movement", "Pets", "Cosmetics" },
+		stalls = { "Movement", "Pets", "Cosmetics", "Boosts" },
 		-- the bounce course: pads climbing along its arc, then a high deck
 		coursePads = { 3, 8, 13, 18 }, -- each pad's top above the plaza, in studs
 		deckHeight = 24,
 		courseApex = 5, -- studs each jelly hop rises above the higher of its two pads
+		-- D42 Catch Field: extra clouds that roam only over the field
+		fieldClouds = { Sunny = 4, Rainy = 3, Windy = 3, CottonCandy = 3, Bubblegum = 2 },
 	},
 
 	PortalRange = 14, -- studs from a portal's Gate the server accepts a trip

@@ -36,6 +36,10 @@ local EconomyConfig = if script
 local CloudTypes = if script then require(script.Parent.Config.CloudTypes) else require("./Config/CloudTypes")
 local Pens = if script then require(script.Parent.Pens) else require("./Pens")
 local Worlds = if script then require(script.Parent.Worlds) else require("./Worlds")
+local PlazaPlay = if script then require(script.Parent.PlazaPlay) else require("./PlazaPlay")
+local PlazaConfig = if script
+	then require(script.Parent.Config.PlazaConfig)
+	else require("./Config/PlazaConfig")
 local WorldConfig = if script
 	then require(script.Parent.Config.WorldConfig)
 	else require("./Config/WorldConfig")
@@ -116,6 +120,7 @@ export type Data = {
 	lastSeen: number,
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
+	plaza: PlazaPlay.State, -- D42: the Plaza obby, Easter eggs and today's play fluff
 	buildings: { pondSince: number, palaceDay: number }, -- D37: Fluff Pond clock (0 = not started), last Palace chest UTC day
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
@@ -176,6 +181,7 @@ function DataSchema.template(): Data
 		},
 		purchases = {},
 		buildings = { pondSince = 0, palaceDay = 0 },
+		plaza = PlazaPlay.template(),
 		book = {},
 		quests = {},
 		questsDone = 0,
@@ -446,6 +452,8 @@ local function repair(data: any)
 		data.upgrades.growth = 0
 		data.gardenRetired = true
 	end
+	-- D42: the plaza table keeps known eggs and sane numbers
+	data.plaza = PlazaPlay.clean(data.plaza, PlazaConfig)
 	-- D31: pens hold only open slots and clouds the player owns, one pen each
 	if type(data.clouds) == "table" then
 		-- D7: a pen from the Extra Pen pass is kept (ownership is checked later)
@@ -522,6 +530,16 @@ function DataSchema.validate(data: any): (boolean, string?)
 		or not isCount(data.buildings.palaceDay)
 	then
 		return false, "bad_buildings"
+	end
+	if
+		type(data.plaza) ~= "table"
+		or type(data.plaza.obby) ~= "boolean"
+		or type(data.plaza.eggs) ~= "table"
+		or not isCount(data.plaza.obbyDay)
+		or not isCount(data.plaza.playDay)
+		or not isCount(data.plaza.playFluff)
+	then
+		return false, "bad_plaza"
 	end
 	if type(data.book) ~= "table" then
 		return false, "bad_book"
@@ -838,6 +856,7 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		quests = deepCopy(data.quests),
 		worlds = deepCopy(data.worlds),
 		worldGoals = goals, -- D40: progress on each shut world's goals
+		plaza = { obby = data.plaza.obby, eggs = table.clone(data.plaza.eggs) }, -- D42
 		bookPages = deepCopy(data.bookPages),
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
 		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many free (not in a pen)

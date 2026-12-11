@@ -83,6 +83,9 @@ local function priceText(item: any): string
 	if item.stormOnly then
 		return "Storm prize"
 	end
+	if item.prize then
+		return item.prize
+	end
 	if item.supporterOnly then
 		return "Supporter"
 	end
@@ -128,7 +131,12 @@ local function draw()
 				row.wear.Text = if on then "Take off" else "Wear"
 			end
 			row.buy.Visible = not have
-				or (item.robuxProduct == nil and not item.stormOnly and not item.supporterOnly)
+				or (
+					item.robuxProduct == nil
+					and not item.stormOnly
+					and not item.supporterOnly
+					and not item.prize
+				)
 		end
 	end
 	for kind, tab in tabs do
@@ -142,6 +150,10 @@ end
 local function buy(item: any)
 	if item.stormOnly then
 		HudController.showFeedback("Win it by driving off the Storm King at the plaza!", C.Lilac)
+		return
+	end
+	if item.prize then
+		HudController.showFeedback("Earn it at the Grand Sky Plaza: the obby and the Easter eggs!", C.Lilac)
 		return
 	end
 	if item.supporterOnly then

@@ -45,6 +45,7 @@ local order = {
 	"GlideController",
 	"HomeFadeController", -- D36: home islands come and go with their owners
 	"PlazaController", -- D36: the grown plaza's stage, showcase and Gift Post
+	"PlazaPlayController", -- D42: Sunbeam Dash, Fluff Toss and the plaza play news
 }
 local loaded = {}
 for _, name in order do
