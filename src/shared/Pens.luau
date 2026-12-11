@@ -23,14 +23,22 @@ export type Ctx = {
 	cloudTypes: { [string]: any }, -- CloudTypes: each has `world`
 	rarity: Rarity.Config,
 	boost: number?, -- D7: Fast Pens and 2x Sunbeams for this player (nil = 1)
+	extra: number?, -- D7: pens the Extra Pen pass opens for this player (nil = 0)
 }
 
--- How many pens are open at an island level.
-function Pens.count(cfg: Config, level: any): number
+-- How many pens are open at an island level, plus `extra` from the Extra
+-- Pen pass (D7), never past MaxPens.
+function Pens.count(cfg: Config, level: any, extra: number?): number
 	local n = if type(level) == "number"
 		then cfg.PensByLevel[math.clamp(math.floor(level), 1, #cfg.PensByLevel)]
 		else nil
-	return math.min(n or cfg.PensByLevel[1], cfg.MaxPens)
+	local more = if type(extra) == "number" and extra > 0 then math.floor(extra) else 0
+	return math.min((n or cfg.PensByLevel[1]) + more, cfg.MaxPens)
+end
+
+-- How many pens this player has open (their level and their Extra Pen pass).
+function Pens.open(ctx: Ctx, data: any): number
+	return Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1, ctx.extra)
 end
 
 -- Sunbeams per second a cloud entry earns in a pen.
@@ -77,7 +85,7 @@ end
 
 local function slotKey(ctx: Ctx, data: any, slot: any): string?
 	local n = tonumber(slot)
-	if not n or n ~= math.floor(n) or n < 1 or n > Pens.count(ctx.cfg, data.island.level) then
+	if not n or n ~= math.floor(n) or n < 1 or n > Pens.open(ctx, data) then
 		return nil
 	end
 	return tostring(n)
@@ -122,6 +130,11 @@ end
 -- Empties pen `slot`, collecting what it holds. Returns ok, reason, collected.
 function Pens.clear(ctx: Ctx, data: any, slot: any, now: number): (boolean, string?, number)
 	local key = slotKey(ctx, data, slot)
+	-- a pen kept from an Extra Pen pass the player no longer has can still be emptied
+	local n = tonumber(slot)
+	if not key and n and n == math.floor(n) and n >= 1 and n <= ctx.cfg.MaxPens then
+		key = tostring(n)
+	end
 	if not key or not data.pens[key] then
 		return false, "empty", 0
 	end
@@ -159,7 +172,7 @@ end
 
 -- The first empty open pen, or nil.
 function Pens.firstEmpty(ctx: Ctx, data: any): string?
-	for i = 1, Pens.count(ctx.cfg, data.island.level) do
+	for i = 1, Pens.open(ctx, data) do
 		if not data.pens[tostring(i)] then
 			return tostring(i)
 		end
@@ -170,12 +183,14 @@ end
 -- Loading: keeps only pens that are open, hold a cloud the player owns (each
 -- cloud in one pen) and have sane numbers. A pen past the open count (an
 -- island level went down) is dropped; its cloud stays in the collection.
-function Pens.clean(raw: any, ctx: Ctx, data: any, now: number): { [string]: Pen }
+-- Pass ownership isn't known while a save loads, so a pen the Extra Pen pass
+-- opened is kept (`passPens`): it stays put if the pass is ever missing.
+function Pens.clean(raw: any, ctx: Ctx, data: any, now: number, passPens: number?): { [string]: Pen }
 	local out: { [string]: Pen } = {}
 	if type(raw) ~= "table" then
 		return out
 	end
-	local open = Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1)
+	local open = Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1, passPens)
 	local used = {}
 	for i = 1, open do
 		local key = tostring(i)

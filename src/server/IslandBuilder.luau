@@ -48,14 +48,16 @@ end
 -- A flat round piece of land whose top sits at `top`, with a rocky bottom.
 local function blob(centre: Vector3, diameter: number, top: number, color: Color3, parent: Instance)
 	local height = 3
-	part({
+	local land = part({
 		Name = "Land",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(height, diameter, diameter),
 		CFrame = CFrame.new(centre.X, top - height / 2, centre.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = color,
 	}, parent)
-	part({
+	-- D7 island themes repaint by role (IslandTheme); the lighter blobs take the edge colour
+	land:SetAttribute("ThemeRole", if color == GRASS then "surface" else "edge")
+	local rock = part({
 		Name = "Rock",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.one * diameter * 0.8,
@@ -64,6 +66,7 @@ local function blob(centre: Vector3, diameter: number, top: number, color: Color
 		CanCollide = false,
 		CastShadow = false,
 	}, parent)
+	rock:SetAttribute("ThemeRole", "underside")
 end
 
 -- Where decor slot `n` sits on this island, on the ground (D27 S5). The

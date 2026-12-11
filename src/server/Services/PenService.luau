@@ -41,13 +41,17 @@ local ctx = DataSchema.penCtx()
 -- boost in use is kept here, so a change first settles every pen at the old
 -- rate (see settleBoost) and only then earns at the new one.
 local boostOf: { [Player]: number } = {}
+-- D7 Extra Pen: pens the pass opens for each player (read from BoostService)
+local extraOf: { [Player]: number } = {}
 local function ctxFor(player: Player?): any
 	local boost = if player then boostOf[player] else nil
-	if not boost or boost == 1 then
+	local extra = if player then extraOf[player] else nil
+	if (not boost or boost == 1) and not extra then
 		return ctx
 	end
 	local c = table.clone(ctx :: any)
 	c.boost = boost
+	c.extra = extra
 	return c
 end
 
@@ -202,12 +206,16 @@ local function drawPen(
 	pad:SetAttribute("Owner", ownerId)
 	pad:SetAttribute("Open", isOpen)
 	if not isOpen then
-		-- which island level opens it
+		-- which island level opens it (counting the owner's Extra Pen pass)
+		local extra = ownerCtx.extra or 0
 		for level, n in PenConfig.PensByLevel do
-			if n >= slot then
+			if n + extra >= slot then
 				pad:SetAttribute("OpensAt", level)
 				break
 			end
+		end
+		if pad:GetAttribute("OpensAt") == nil then
+			pad:SetAttribute("OpensWith", "Extra Pen") -- no level opens it
 		end
 	end
 	if entry and state and away then
@@ -316,10 +324,20 @@ function PenService.build(player: Player)
 		f.Parent = home.model
 		folder = f
 	end
-	local open = Pens.count(PenConfig, data.island.level)
+	local open = Pens.open(ctxFor(player), data)
 	local away = paused[player] or {}
 	for slot = 1, PenConfig.MaxPens do
-		drawPen(home, folder :: Folder, slot, data, open, player.UserId, away[tostring(slot)])
+		-- a spot only the Extra Pen pass opens isn't drawn (no locked pass pen
+		-- on every island) unless it's open or still holds a cloud
+		local byLevel = slot <= PenConfig.PensByLevel[#PenConfig.PensByLevel]
+		if byLevel or slot <= open or data.pens[tostring(slot)] then
+			drawPen(home, folder :: Folder, slot, data, open, player.UserId, away[tostring(slot)])
+		else
+			local old = (folder :: Folder):FindFirstChild("Pen_" .. slot)
+			if old then
+				old:Destroy()
+			end
+		end
 	end
 	drawVisitor(home, folder :: Folder, player)
 	drawLockButton(home, folder :: Folder, player)
@@ -557,11 +575,20 @@ function PenService.start()
 		paused[player] = nil
 		visitors[player] = nil
 		boostOf[player] = nil
+		extraOf[player] = nil
 	end)
 	-- D7: a pass bought (or its owner's join) changes the pen boost. Pens first
 	-- keep what they made at the old rate, then earn at the new one.
 	local function settleBoost(player: Player)
 		local new = BoostService.penBoost(player)
+		local extra = BoostService.extraPens(player)
+		if extra ~= (extraOf[player] or 0) then
+			extraOf[player] = if extra > 0 then extra else nil
+			if new == (boostOf[player] or 1) then
+				PenService.build(player)
+				return
+			end
+		end
 		if new == (boostOf[player] or 1) then
 			return
 		end

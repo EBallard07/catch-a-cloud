@@ -27,6 +27,9 @@ local RarityConfig = if script
 	then require(script.Parent.Config.RarityConfig)
 	else require("./Config/RarityConfig")
 local PenConfig = if script then require(script.Parent.Config.PenConfig) else require("./Config/PenConfig")
+local RobuxConfig = if script
+	then require(script.Parent.Config.RobuxConfig)
+	else require("./Config/RobuxConfig")
 local EconomyConfig = if script
 	then require(script.Parent.Config.EconomyConfig)
 	else require("./Config/EconomyConfig")
@@ -439,7 +442,8 @@ local function repair(data: any)
 	end
 	-- D31: pens hold only open slots and clouds the player owns, one pen each
 	if type(data.clouds) == "table" then
-		data.pens = Pens.clean(data.pens, DataSchema.penCtx(), data, os.time())
+		-- D7: a pen from the Extra Pen pass is kept (ownership is checked later)
+		data.pens = Pens.clean(data.pens, DataSchema.penCtx(), data, os.time(), RobuxConfig.MaxExtraPens)
 	end
 end
 

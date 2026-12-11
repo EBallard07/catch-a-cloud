@@ -21,9 +21,11 @@ local FallCheck = require(Shared:WaitForChild("FallCheck"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
+local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
+local IslandPaint = require(script.Parent.Parent:WaitForChild("IslandPaint"))
 local WorldMaps = require(script.Parent.Parent:WaitForChild("WorldMaps"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -99,6 +101,30 @@ local function readHome(index: number, model: Model): Home?
 		plots[i] = plot
 	end
 	local pivot = model:GetPivot()
+	-- D7 Extra Pen: spots past the six hand-placed plots. A placed Plot_<n>
+	-- wins; otherwise an invisible stand-in goes at its PenConfig spot (the pen
+	-- draws its own pad, so nothing shows until that pen opens).
+	for i = DataSchema.PLOT_COUNT + 1, PenConfig.MaxPens do
+		local plot = plotsFolder:FindFirstChild("Plot_" .. i)
+		local at = PenConfig.ExtraPlotSpots[i - DataSchema.PLOT_COUNT]
+		if not (plot and plot:IsA("BasePart")) and at then
+			local template = plots[DataSchema.PLOT_COUNT]
+			local made = template:Clone()
+			made:ClearAllChildren()
+			made.Name = "Plot_" .. i
+			made.CFrame = pivot * CFrame.new(at[1], at[2], at[3])
+			made.Transparency = 1
+			made.CanCollide = false
+			made.CanQuery = false
+			made.CanTouch = false
+			made.Parent = plotsFolder
+			plot = made
+		end
+		if plot and plot:IsA("BasePart") then
+			plot:SetAttribute("PlotIndex", i)
+			plots[i] = plot
+		end
+	end
 	-- face the shared island from wherever the home was placed, so a moved or
 	-- rotated home still works
 	local toShared = WorldService.IslandCenter - pivot.Position
@@ -636,6 +662,8 @@ local function release(player: Player)
 		plot:SetAttribute("Growing", nil)
 		plot:SetAttribute("PlantName", nil)
 	end
+	-- and its own colours (D7 island theme)
+	IslandPaint.apply(home.model, nil)
 	-- a freed island goes back to its plain size (D27 S5 grown land and decor)
 	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds", "Pens" } do
 		local extra = home.model:FindFirstChild(name)

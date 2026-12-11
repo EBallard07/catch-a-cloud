@@ -26,13 +26,15 @@ export type Item = {
 	robuxProduct: number?, -- Robux-only cosmetics
 	stormOnly: boolean?, -- won from the Storm King only, never sold (D28e)
 	supporterOnly: boolean?, -- D7: comes with the Supporter Pack pass, never sold alone or traded
+	theme: string?, -- D7 island theme: the Sky World whose Codex palette repaints your home island
 	color: { number }?, -- stand-in colour (0..255 RGB) until Codex's model exists
 }
 
 local CollectableConfig = {
 	Kinds = { "Coil", "Movement", "Pet", "Cosmetic" },
 	KindNames = { Coil = "Coils", Movement = "Movement", Pet = "Pets", Cosmetic = "Looks" },
-	Slots = { "coil", "movement", "trail", "aura", "hat", "skin" }, -- skin: D7 pet colour
+	-- skin: D7 pet colour; theme: D7 home island colours
+	Slots = { "coil", "movement", "trail", "aura", "hat", "skin", "theme" },
 	MaxOwned = 99, -- of one item (spares can be traded or gifted)
 
 	BaseWalkSpeed = 16,
@@ -234,6 +236,52 @@ local CollectableConfig = {
 			order = 22,
 			robuxProduct = 0,
 			color = { 150, 235, 200 },
+		},
+		-- island themes (199 to 399 Robux): your home island in a Sky World's
+		-- colours, from that world's Codex map palette. Looks only, 0 points.
+		ThemeCandy = {
+			id = "ThemeCandy",
+			kind = "Cosmetic",
+			slot = "theme",
+			displayName = "Candy Sky Island",
+			icon = "🍭",
+			order = 40,
+			robuxProduct = 0,
+			theme = "CandySky",
+			color = { 255, 184, 214 },
+		},
+		ThemeStarry = {
+			id = "ThemeStarry",
+			kind = "Cosmetic",
+			slot = "theme",
+			displayName = "Starry Night Island",
+			icon = "🌠",
+			order = 41,
+			robuxProduct = 0,
+			theme = "StarryNight",
+			color = { 72, 64, 130 },
+		},
+		ThemeSnow = {
+			id = "ThemeSnow",
+			kind = "Cosmetic",
+			slot = "theme",
+			displayName = "Snowglobe Island",
+			icon = "❄️",
+			order = 42,
+			robuxProduct = 0,
+			theme = "SnowglobeHills",
+			color = { 245, 250, 255 },
+		},
+		ThemeBubble = {
+			id = "ThemeBubble",
+			kind = "Cosmetic",
+			slot = "theme",
+			displayName = "Bubble Bay Island",
+			icon = "🫧",
+			order = 43,
+			robuxProduct = 0,
+			theme = "BubbleBay",
+			color = { 252, 224, 166 },
 		},
 		-- the Supporter Pack's three looks: given with the pass, never sold alone
 		SupporterTrail = {
