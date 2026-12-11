@@ -265,4 +265,39 @@ tests["Pens: the Extra Pen pass opens one more pen (D7)"] = function()
 	assert(not (Pens.clear(ctx, d, "99", T0)), "slots past the max are refused")
 end
 
+tests["Pens: island buildings lengthen the hold and boost variants (D37)"] = function()
+	local Island = require("../src/shared/Island")
+	-- the levels in PenConfig match the buildings in IslandConfig
+	assert(Island.buildingAt(IslandConfig, PenConfig.HoldSteps[1].level).id == "PenBarn", "Pen Barn level")
+	assert(
+		Island.buildingAt(IslandConfig, PenConfig.HoldSteps[2].level).id == "SkyPalace",
+		"Sky Palace level"
+	)
+	assert(
+		Island.buildingAt(IslandConfig, PenConfig.VariantBoost.level).id == "UpperTier",
+		"Upper Tier level"
+	)
+	assert(Pens.holdSeconds(PenConfig, 1) == 3600 and Pens.holdSeconds(PenConfig, 3) == 3600)
+	assert(Pens.holdSeconds(PenConfig, 4) == 7200 and Pens.holdSeconds(PenConfig, 9) == 7200)
+	assert(Pens.holdSeconds(PenConfig, 10) == 10800, "the palace holds 3 hours")
+	assert(Pens.holdSeconds(PenConfig, nil) == 3600, "a bad level holds the base")
+
+	local gold = { type = "Sunny", variant = "Golden" }
+	local base = Pens.rate(ctx, gold, 7)
+	assert(Pens.rate(ctx, gold, 8) == base * PenConfig.VariantBoost.mult, "the Upper Tier boosts Golden")
+	assert(
+		Pens.rate(ctx, { type = "Sunny" }, 8) == Pens.rate(ctx, { type = "Sunny" }, 1),
+		"Normal clouds unchanged"
+	)
+	assert(Pens.rate(ctx, gold) == base, "no level, no boost")
+
+	-- a level 4 pen keeps filling past the first hour
+	local d = save(4)
+	local a = assert(DataSchema.addCloud(d, "Sunny", T0, 200, nil, nil))
+	assert(Pens.place(ctx, d, "1", a, T0))
+	local rate = Pens.rate(ctx, d.clouds[a], 4)
+	local held = Pens.held(ctx, d, d.pens["1"], T0 + 3 * 3600)
+	assert(held == rate * 7200, "capped at 2 hours on a level 4 island")
+end
+
 return tests

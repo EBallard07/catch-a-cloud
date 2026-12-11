@@ -31,6 +31,11 @@ local PenConfig = {
 	VariantIncome = { Golden = 2, Rainbow = 4 } :: { [string]: number },
 
 	HoldSeconds = 3600, -- a pen stops filling after an hour of its rate
+	-- D37 island buildings (IslandConfig.Buildings; tests check the levels match):
+	-- the Pen Barn (level 4) and the Sky Palace (level 10) hold longer
+	HoldSteps = { { level = 4, seconds = 7200 }, { level = 10, seconds = 10800 } },
+	-- the Upper Tier (level 8): Golden and Rainbow clouds in pens earn more
+	VariantBoost = { level = 8, mult = 1.25 },
 	CollectRange = 14, -- studs from the pad's centre a collect is accepted
 }
 
