@@ -42,6 +42,7 @@ local order = {
 	"BuildingsController", -- D37: island building news
 	"ShopUI",
 	"InventoryUI", -- D44: everything you own in one window
+	"CompanionController", -- D43: companion pets
 	"TradeUI",
 	"GlideController",
 	"HomeFadeController", -- D36: home islands come and go with their owners

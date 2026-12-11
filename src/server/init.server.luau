@@ -38,6 +38,7 @@ local order = {
 	"TradeService",
 	"PlayService",
 	"PlazaService", -- D42: the Plaza obby, minigames and Easter eggs
+	"CompanionService", -- D43: companion pets earned from goals and events
 }
 
 local loaded = {}

@@ -37,6 +37,10 @@ local CloudTypes = if script then require(script.Parent.Config.CloudTypes) else 
 local Pens = if script then require(script.Parent.Pens) else require("./Pens")
 local Worlds = if script then require(script.Parent.Worlds) else require("./Worlds")
 local PlazaPlay = if script then require(script.Parent.PlazaPlay) else require("./PlazaPlay")
+local Companions = if script then require(script.Parent.Companions) else require("./Companions")
+local CompanionConfig = if script
+	then require(script.Parent.Config.CompanionConfig)
+	else require("./Config/CompanionConfig")
 local PlazaConfig = if script
 	then require(script.Parent.Config.PlazaConfig)
 	else require("./Config/PlazaConfig")
@@ -121,6 +125,7 @@ export type Data = {
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
 	plaza: PlazaPlay.State, -- D42: the Plaza obby, Easter eggs and today's play fluff
+	companions: Companions.State, -- D43: companion pets owned, the one following you, event counters
 	buildings: { pondSince: number, palaceDay: number }, -- D37: Fluff Pond clock (0 = not started), last Palace chest UTC day
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
@@ -182,6 +187,7 @@ function DataSchema.template(): Data
 		purchases = {},
 		buildings = { pondSince = 0, palaceDay = 0 },
 		plaza = PlazaPlay.template(),
+		companions = Companions.template(),
 		book = {},
 		quests = {},
 		questsDone = 0,
@@ -454,6 +460,8 @@ local function repair(data: any)
 	end
 	-- D42: the plaza table keeps known eggs and sane numbers
 	data.plaza = PlazaPlay.clean(data.plaza, PlazaConfig)
+	-- D43: known companions only, and the one following you must be owned
+	data.companions = Companions.clean(data.companions, CompanionConfig)
 	-- D31: pens hold only open slots and clouds the player owns, one pen each
 	if type(data.clouds) == "table" then
 		-- D7: a pen from the Extra Pen pass is kept (ownership is checked later)
@@ -540,6 +548,14 @@ function DataSchema.validate(data: any): (boolean, string?)
 		or not isCount(data.plaza.playFluff)
 	then
 		return false, "bad_plaza"
+	end
+	if
+		type(data.companions) ~= "table"
+		or type(data.companions.owned) ~= "table"
+		or type(data.companions.events) ~= "table"
+		or (data.companions.equipped ~= nil and type(data.companions.equipped) ~= "string")
+	then
+		return false, "bad_companions"
 	end
 	if type(data.book) ~= "table" then
 		return false, "bad_book"
@@ -681,6 +697,20 @@ function DataSchema.bookPageEntries(): { [string]: { string } }
 end
 
 -- The garden weather of a cloud type, or nil for an unknown type.
+-- D43: what the Inventory's Pets tab needs: owned, followed, and progress.
+local function companionView(data: any): any
+	local progress = {}
+	for _, id in CompanionConfig.Order do
+		local have, need = Companions.progress(CompanionConfig, data, id, CloudTypes :: any)
+		progress[id] = { have = have, need = need, counting = data.companions.events[id] ~= nil }
+	end
+	return {
+		owned = table.clone(data.companions.owned),
+		equipped = data.companions.equipped,
+		progress = progress,
+	}
+end
+
 function DataSchema.weatherOf(cloudType: any): string?
 	return if type(cloudType) == "string" then DataSchema.WEATHER[cloudType] else nil
 end
@@ -857,6 +887,7 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		worlds = deepCopy(data.worlds),
 		worldGoals = goals, -- D40: progress on each shut world's goals
 		plaza = { obby = data.plaza.obby, eggs = table.clone(data.plaza.eggs) }, -- D42
+		companions = companionView(data), -- D43
 		bookPages = deepCopy(data.bookPages),
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
 		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many free (not in a pen)
