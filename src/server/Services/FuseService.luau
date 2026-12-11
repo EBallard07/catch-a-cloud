@@ -9,8 +9,11 @@ local Players = game:GetService("Players")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Fuse = require(Shared:WaitForChild("Fuse"))
+local Island = require(Shared:WaitForChild("Island"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
+local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -22,6 +25,7 @@ local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local FuseService = {}
 
 local limiter = RateLimiter.new(2, 4)
+local rng = Random.new()
 
 type Result = { ok: boolean, reason: string?, type: string?, variant: string?, tier: string? }
 
@@ -42,8 +46,12 @@ local function onFuse(player: Player, stack: any): Result
 	end
 	local made: string?, why: string? = nil, nil
 	local entry: any = nil
+	local gaveBack = false
 	local written = DataService.update(player, function(data)
-		made, why = Fuse.fuse(RarityConfig :: any, data, stack, os.time(), exclude)
+		-- D37 Cloud Workshop: now and then one of the three comes back
+		gaveBack = Island.has(IslandConfig, data.island.level, "Workshop")
+			and rng:NextNumber() < (BuildingConfig :: any).Workshop.refundChance
+		made, why = Fuse.fuse(RarityConfig :: any, data, stack, os.time(), exclude, gaveBack)
 		entry = made and data.clouds[made]
 	end)
 	if not written then
@@ -54,7 +62,13 @@ local function onFuse(player: Player, stack: any): Result
 	end
 	InventoryService.refresh(player)
 	Telemetry.event(player, "Fuse_" .. tostring(entry.tier))
-	return { ok = true, type = entry.type, variant = entry.variant, tier = entry.tier }
+	return {
+		ok = true,
+		type = entry.type,
+		variant = entry.variant,
+		tier = entry.tier,
+		gaveBack = gaveBack or nil,
+	}
 end
 
 function FuseService.start()

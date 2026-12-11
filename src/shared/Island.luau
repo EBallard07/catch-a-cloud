@@ -45,6 +45,45 @@ function Island.slots(cfg: Config, level: number): number
 	return def.slots
 end
 
+export type Building = { level: number, id: string, name: string, icon: string, text: string }
+
+-- D37: the building a level builds, or nil (level 1 builds none).
+function Island.buildingAt(cfg: any, level: number): Building?
+	for _, b in cfg.Buildings or {} do
+		if b.level == level then
+			return b
+		end
+	end
+	return nil
+end
+
+-- D37: has an island at `level` built building `id`? (Unknown ids: no.)
+function Island.has(cfg: any, level: any, id: string): boolean
+	if type(level) ~= "number" then
+		return false
+	end
+	for _, b in cfg.Buildings or {} do
+		if b.id == id then
+			return level >= b.level
+		end
+	end
+	return false
+end
+
+-- D37: every building an island at `level` has, lowest level first.
+function Island.buildings(cfg: any, level: number): { Building }
+	local out = {}
+	for _, b in cfg.Buildings or {} do
+		if level >= b.level then
+			table.insert(out, b)
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.level < b.level
+	end)
+	return out
+end
+
 -- What the next level needs, or nil at the top level.
 function Island.nextLevel(cfg: Config, level: number): Level?
 	if level >= cfg.MaxLevel then

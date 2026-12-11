@@ -20,6 +20,7 @@ local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local InventoryService = require(script.Parent:WaitForChild("InventoryService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -60,7 +61,8 @@ function EconomyService.rewardCatch(
 	player: Player,
 	cloud: { id: string, cloudType: string, isStarter: boolean },
 	variant: string?,
-	tier: string?
+	tier: string?,
+	lucky: boolean?
 ): CatchReward
 	local reward: CatchReward = {
 		granted = false,
@@ -102,8 +104,15 @@ function EconomyService.rewardCatch(
 		end
 
 		if not full then
-			local uid =
-				DataSchema.addCloud(data, cloud.cloudType, os.time(), DataConfig.CollectionCap, variant, tier)
+			local uid = DataSchema.addCloud(
+				data,
+				cloud.cloudType,
+				os.time(),
+				DataConfig.CollectionCap,
+				variant,
+				tier,
+				lucky
+			)
 			reward.addedToCollection = uid ~= nil
 			reward.uid = uid
 		end
@@ -112,6 +121,7 @@ function EconomyService.rewardCatch(
 		local page = (CloudTypes :: any)[cloud.cloudType].world :: string
 		local bonus, isNew, complete =
 			Variants.bookReward(VariantConfig :: any, data.book, key, PAGES[page] or {}, data.bookPages[page])
+		bonus = BoostService.sunbeams(player, bonus) -- D7: 2x Sunbeams pass
 		data.book[key] = (data.book[key] or 0) + 1
 		if complete then
 			data.bookPages[page] = true -- pays once, even if the bonus didn't fit the balance

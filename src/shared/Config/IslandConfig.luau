@@ -22,6 +22,76 @@ local IslandConfig = {
 		{ sunbeams = 90000, fluff = 900, catches = 600, slots = 23 }, -- the Sky Palace
 	} :: { Level },
 
+	-- D37 (Emile approved option A, 2026-12-11): every level from 2 builds one
+	-- working building. Free from play, never sold; no Island Score of their
+	-- own. Effects live in their own config below and in the systems that use
+	-- them; numbers are placeholders for the playtest.
+	Buildings = {
+		{
+			level = 2,
+			id = "Nursery",
+			name = "Cloud Nursery",
+			icon = "🐣",
+			text = "A free cloud drifts onto your island every 10 minutes",
+		},
+		{
+			level = 3,
+			id = "Telescope",
+			name = "Lookout Telescope",
+			icon = "🔭",
+			text = "See where the next rare cloud appears, 20 seconds early",
+		},
+		{
+			level = 4,
+			id = "PenBarn",
+			name = "Pen Barn",
+			icon = "🛖",
+			text = "Pens hold 2 hours of Sunbeams instead of 1",
+		},
+		{
+			level = 5,
+			id = "FluffPond",
+			name = "Fluff Pond",
+			icon = "🌊",
+			text = "Makes 1 fluff every 5 minutes, up to 30",
+		},
+		{
+			level = 6,
+			id = "CloudBridge",
+			name = "Cloud Bridge",
+			icon = "🌉",
+			text = "Pens pay you when you land on your island",
+		},
+		{
+			level = 7,
+			id = "WeatherVane",
+			name = "Weather Vane",
+			icon = "🌬️",
+			text = "Storms warn you a minute early; +25% storm rewards",
+		},
+		{
+			level = 8,
+			id = "UpperTier",
+			name = "Upper Tier",
+			icon = "⛰️",
+			text = "Golden and Rainbow clouds in pens earn +25%",
+		},
+		{
+			level = 9,
+			id = "Workshop",
+			name = "Cloud Workshop",
+			icon = "🛠️",
+			text = "Each fuse has a 10% chance to give a cloud back",
+		},
+		{
+			level = 10,
+			id = "SkyPalace",
+			name = "Sky Palace",
+			icon = "🏰",
+			text = "A daily Palace chest, a palace title and 3 hour pens",
+		},
+	} :: { { level: number, id: string, name: string, icon: string, text: string } },
+
 	-- Island Score = level x LevelPoints + decor points + BookPoints per Cloud Book entry + Hearts
 	LevelPoints = 100,
 	BookPoints = 5,

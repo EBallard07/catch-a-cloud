@@ -117,7 +117,13 @@ local function drawList()
 	local rows = {}
 	for stack, n in view.cloudStacks or {} do
 		local name, tier, entry = describe(stack)
-		table.insert(rows, { stack = stack, name = name, tier = tier, n = n, rate = Pens.rate(ctx, entry) })
+		table.insert(rows, {
+			stack = stack,
+			name = name,
+			tier = tier,
+			n = n,
+			rate = Pens.rate(ctx, entry, view.island and view.island.level),
+		})
 	end
 	table.sort(rows, function(a, b)
 		if a.rate ~= b.rate then
@@ -183,6 +189,14 @@ local function drawList()
 					)
 					closePanel()
 					RevealUI.show(name, answer.tier)
+					if answer.gaveBack then
+						-- D37 Cloud Workshop
+						HudController.showFeedback(
+							"🛠️ Cloud Workshop: one of the three came back to you!",
+							C.Mint,
+							4
+						)
+					end
 				end
 			end)
 		end
@@ -374,7 +388,10 @@ local function refreshBoards()
 				b.label.TextColor3 = C.White
 			else
 				local at = pad:GetAttribute("OpensAt")
-				b.label.Text = UiKit.Icons.Lock .. " Island level " .. tostring(at or "?")
+				local with = pad:GetAttribute("OpensWith")
+				b.label.Text = if at == nil and type(with) == "string"
+					then UiKit.Icons.Lock .. " " .. with
+					else UiKit.Icons.Lock .. " Island level " .. tostring(at or "?")
 				b.label.TextColor3 = C.Cream
 			end
 		end

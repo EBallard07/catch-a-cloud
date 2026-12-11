@@ -20,6 +20,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
 
 local Controllers = script.Parent
+local BoostShop = require(Controllers:WaitForChild("BoostShop"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 
 local ShopUI = {}
@@ -27,7 +28,9 @@ local ShopUI = {}
 local C = UiKit.Colors
 local cfg = CollectableConfig :: any
 local player = Players.LocalPlayer
-local STALL_KIND = { Coils = "Coil", Movement = "Movement", Pets = "Pet", Cosmetics = "Cosmetic" }
+local STALL_KIND =
+	{ Coils = "Coil", Movement = "Movement", Pets = "Pet", Cosmetics = "Cosmetic", Boosts = "Boost" }
+local BOOST = "Boost" -- D7: the Robux passes and Server Luck (BoostShop)
 local REASONS = {
 	sunbeams = "Not enough Sunbeams yet. Catch more clouds!",
 	fluff = "Not enough fluff yet. Catch more clouds!",
@@ -63,6 +66,8 @@ local function effectText(item: any): string
 		return string.format("Walk faster (%d)", e.walkSpeed)
 	elseif e and e.glideFall then
 		return "Tap jump in the air to glide"
+	elseif item.theme then
+		return "Your home island in new colours"
 	end
 	return "Looks only"
 end
@@ -77,6 +82,9 @@ local function priceText(item: any): string
 	end
 	if item.stormOnly then
 		return "Storm prize"
+	end
+	if item.supporterOnly then
+		return "Supporter"
 	end
 	return if (item.robuxProduct or 0) > 0 then "Robux" else "Soon"
 end
@@ -112,8 +120,15 @@ local function draw()
 		if row.wear then
 			local have = (owned[item.id] or 0) > 0
 			row.wear.Visible = have
-			row.wear.Text = if equipped[item.slot] == item.id then "Take off" else "Wear"
-			row.buy.Visible = not have or (item.robuxProduct == nil and not item.stormOnly)
+			local on = equipped[item.slot] == item.id
+			if item.slot == "theme" then
+				-- an island theme repaints your home island, it isn't worn
+				row.wear.Text = if on then "Plain island" else "Use"
+			else
+				row.wear.Text = if on then "Take off" else "Wear"
+			end
+			row.buy.Visible = not have
+				or (item.robuxProduct == nil and not item.stormOnly and not item.supporterOnly)
 		end
 	end
 	for kind, tab in tabs do
@@ -127,6 +142,10 @@ end
 local function buy(item: any)
 	if item.stormOnly then
 		HudController.showFeedback("Win it by driving off the Storm King at the plaza!", C.Lilac)
+		return
+	end
+	if item.supporterOnly then
+		HudController.showFeedback("It comes with the Supporter Pack (Boosts tab).", C.Lilac)
 		return
 	end
 	if not item.sunbeams then
@@ -158,7 +177,7 @@ local function wear(item: any)
 	end
 end
 
-local function buildPage(kind: string, parent: Instance)
+local function buildPage(kind: string, parent: Instance): ScrollingFrame
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = kind .. "Page"
 	scroll.LayoutOrder = 3
@@ -249,11 +268,23 @@ local function buildPage(kind: string, parent: Instance)
 		local buyButton = smallButton(buttons, "Buy", priceText(item), 106, C.Sun)
 		buyButton.LayoutOrder = 2
 		buyButton.TextScaled = true
+		if (item.robuxProduct or 0) > 0 then
+			-- D8: the Robux price is read live from Roblox, never typed in code
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfo(item.robuxProduct, Enum.InfoType.Product)
+				end)
+				if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+					buyButton.Text = "R$ " .. tostring(info.PriceInRobux)
+				end
+			end)
+		end
 		buyButton.Activated:Connect(function()
 			buy(item)
 		end)
 		table.insert(rows, { item = item, owned = owned, buy = buyButton, wear = wearButton })
 	end
+	return scroll
 end
 
 local function build()
@@ -302,8 +333,9 @@ local function build()
 	tabRow.Size = UDim2.new(1, 0, 0, 44)
 	tabRow.Parent = panel
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromScale(0.235, 1)
-	grid.CellPadding = UDim2.fromScale(0.02, 0)
+	-- four item tabs plus Boosts (D7)
+	grid.CellSize = UDim2.fromScale(0.19, 1)
+	grid.CellPadding = UDim2.fromScale(0.0125, 0)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = tabRow
 	for i, kind in cfg.Kinds do
@@ -321,6 +353,19 @@ local function build()
 		tabs[kind] = t
 		buildPage(kind, panel)
 	end
+	local boostTab = Instance.new("TextButton")
+	boostTab.Name = BOOST
+	boostTab.LayoutOrder = #cfg.Kinds + 1
+	boostTab.TextScaled = true
+	boostTab.Text = "Boosts"
+	boostTab.Parent = tabRow
+	UiKit.skinButton(boostTab, C.Sun)
+	boostTab.Activated:Connect(function()
+		current = BOOST
+		draw()
+	end)
+	tabs[BOOST] = boostTab
+	BoostShop.build(buildPage(BOOST, panel), panel)
 
 	local close = Instance.new("TextButton")
 	close.LayoutOrder = 9
@@ -341,7 +386,7 @@ local function build()
 	end)
 end
 
--- Opens the shop on the tab for `kind` (Coil, Movement, Pet or Cosmetic).
+-- Opens the shop on the tab for `kind` (Coil, Movement, Pet, Cosmetic or Boost).
 function ShopUI.open(kind: string?)
 	for _, other in gui:GetChildren() do
 		if other ~= panel and other:IsA("Frame") and other.Name:match("Panel$") then

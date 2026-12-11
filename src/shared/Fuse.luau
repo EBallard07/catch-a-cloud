@@ -37,13 +37,15 @@ end
 
 -- Fuses three of `stack` ("Type:Variant:Tier"). Returns the new cloud's uid
 -- and its tier, or nil and why: "bad_stack", "top" (Secret can't go higher),
--- "not_enough".
+-- "not_enough". `giveBack` (D37 Cloud Workshop): the newest of the three
+-- stays in the collection.
 function Fuse.fuse(
 	rarity: Rarity.Config,
 	data: any,
 	stack: any,
 	now: number,
-	exclude: { [string]: boolean }?
+	exclude: { [string]: boolean }?,
+	giveBack: boolean?
 ): (string?, string?)
 	if type(stack) ~= "string" or #stack > 64 then
 		return nil, "bad_stack"
@@ -60,7 +62,11 @@ function Fuse.fuse(
 	if #free < Fuse.COUNT then
 		return nil, "not_enough"
 	end
-	for i = 1, Fuse.COUNT do
+	-- a fused cloud made from any cloud caught with paid luck stays lucky (D7)
+	local lucky = false
+	local used = if giveBack then Fuse.COUNT - 1 else Fuse.COUNT
+	for i = 1, used do
+		lucky = lucky or data.clouds[free[i]].lucky == true
 		data.clouds[free[i]] = nil
 	end
 	local uid = tostring(data.nextCloudUid)
@@ -70,6 +76,7 @@ function Fuse.fuse(
 		caughtAt = now,
 		variant = if variant ~= "Normal" then variant else nil,
 		tier = nextTier, -- never Common: the lowest result is Uncommon
+		lucky = if lucky then true else nil,
 	}
 	return uid, nextTier
 end

@@ -38,6 +38,8 @@ local specs = {
 	require("./Transfer.spec"),
 	require("./Rarity.spec"),
 	require("./Pens.spec"),
+	require("./IslandTheme.spec"),
+	require("./Buildings.spec"),
 	require("./Tow.spec"),
 	require("./Snatch.spec"),
 	require("./Fuse.spec"),
@@ -45,6 +47,8 @@ local specs = {
 	require("./MapPaint.spec"),
 	require("./ModelPaint.spec"),
 	require("./Loaned.spec"),
+	require("./Boosts.spec"),
+	require("./LuckyClouds.spec"),
 }
 
 local passed, failed = 0, 0

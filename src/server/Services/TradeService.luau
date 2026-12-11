@@ -23,12 +23,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Boosts = require(Shared:WaitForChild("Boosts"))
 local Transfer = require(Shared:WaitForChild("Transfer"))
 local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local SocialConfig = require(Shared.Config:WaitForChild("SocialConfig"))
 
 local TransferLog = require(script.Parent.Parent:WaitForChild("TransferLog"))
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local IslandService = require(script.Parent:WaitForChild("IslandService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
@@ -82,12 +84,23 @@ local function refresh(player: Player)
 	ShopService.apply(player)
 end
 
+-- The clouds of a save that can't leave in this gift or trade: ones out on
+-- loan, plus (D7) ones caught with paid luck when either player may not trade
+-- paid items (Roblox PolicyService).
+local function awayOf(data: any, giver: Player, receiver: Player?): { [string]: boolean }
+	if receiver and BoostService.luckyMayMove(giver, receiver) then
+		return Loaned.of(data)
+	end
+	return Boosts.union(Loaned.of(data), Boosts.luckyUids(data))
+end
+
 -- The offer a client sent ({ clouds = kinds, decor, items }) as uids, checked.
-local function resolve(data: any, raw: any): (any?, string?)
+local function resolve(data: any, raw: any, giver: Player, receiver: Player?): (any?, string?)
 	if type(raw) ~= "table" then
 		return nil, "bad_offer"
 	end
-	local uids, why = Transfer.pickClouds(data, raw.clouds or {}, Loaned.of(data))
+	local away = awayOf(data, giver, receiver)
+	local uids, why = Transfer.pickClouds(data, raw.clouds or {}, away)
 	if not uids then
 		return nil, why
 	end
@@ -96,7 +109,7 @@ local function resolve(data: any, raw: any): (any?, string?)
 		decor = if type(raw.decor) == "table" then raw.decor else {},
 		items = if type(raw.items) == "table" then raw.items else {},
 	}
-	local ok, reason = Transfer.checkOffer(data, offer, cfg(), Loaned.of(data))
+	local ok, reason = Transfer.checkOffer(data, offer, cfg(), away)
 	if not ok then
 		return nil, reason
 	end
@@ -213,7 +226,7 @@ local function onGiftSend(player: Player, targetId: any, raw: any): Result
 	if not data then
 		return { ok = false, reason = "not_ready" }
 	end
-	local offer, why = resolve(data, raw)
+	local offer, why = resolve(data, raw, player, target)
 	if not offer then
 		return { ok = false, reason = why }
 	end
@@ -247,7 +260,7 @@ local function onGiftAnswer(player: Player, id: any, accept: any): Result
 	if not (giverData and receiverData) then
 		return { ok = false, reason = "gone" }
 	end
-	local offer, why = resolve(giverData, gift.offer)
+	local offer, why = resolve(giverData, gift.offer, giver, player)
 	if not offer then
 		tell(giver, "notice", "Your gift couldn't be sent (" .. tostring(why) .. ").")
 		return { ok = false, reason = "changed" }
@@ -263,7 +276,7 @@ local function onGiftAnswer(player: Player, id: any, accept: any): Result
 	-- prepare
 	local entry
 	local written = DataService.update(giver, function(d)
-		if Transfer.checkOffer(d, offer, cfg(), Loaned.of(d)) then
+		if Transfer.checkOffer(d, offer, cfg(), awayOf(d, giver, player)) then
 			entry = Transfer.take(d, offer, id, player.UserId, "gift", os.time())
 		end
 	end)
@@ -411,10 +424,10 @@ local function execute(t: Trade)
 	local da, db = DataService.read(a), DataService.read(b)
 	local oa, ob, whyA, whyB = nil, nil, "gone", "gone"
 	if da then
-		oa, whyA = resolve(da, t.offers[a])
+		oa, whyA = resolve(da, t.offers[a], a, b)
 	end
 	if db then
-		ob, whyB = resolve(db, t.offers[b])
+		ob, whyB = resolve(db, t.offers[b], b, a)
 	end
 	if not (oa and ob and da and db) then
 		finish(
@@ -442,13 +455,13 @@ local function execute(t: Trade)
 	-- prepare both sides with no yield in between
 	local ea, eb
 	DataService.update(a, function(d)
-		if Transfer.checkOffer(d, oa, cfg(), Loaned.of(d)) then
+		if Transfer.checkOffer(d, oa, cfg(), awayOf(d, a, b)) then
 			ea = Transfer.take(d, oa, id, b.UserId, "trade", os.time())
 		end
 	end)
 	if ea then
 		DataService.update(b, function(d)
-			if Transfer.checkOffer(d, ob, cfg(), Loaned.of(d)) then
+			if Transfer.checkOffer(d, ob, cfg(), awayOf(d, b, a)) then
 				eb = Transfer.take(d, ob, id, a.UserId, "trade", os.time())
 			end
 		end)
@@ -568,7 +581,7 @@ actions.offer = function(player, raw)
 	if not t or t.busy or not data then
 		return { ok = false, reason = "gone" }
 	end
-	local offer, why = resolve(data, raw)
+	local offer, why = resolve(data, raw, player, other(t, player))
 	if not offer then
 		return { ok = false, reason = why }
 	end

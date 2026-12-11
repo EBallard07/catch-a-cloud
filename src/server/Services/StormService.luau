@@ -19,11 +19,14 @@ local Activities = require(Shared:WaitForChild("Activities"))
 local Collectables = require(Shared:WaitForChild("Collectables"))
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local Island = require(Shared:WaitForChild("Island"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
+local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
 local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
+local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
@@ -137,15 +140,25 @@ local function spawnStormCloud(i: number)
 	end
 end
 
-local function pay(player: Player, prize: boolean): (number, boolean)
-	local paid, won = 0, false
+-- D37 Weather Vane: more for driving the Storm King off
+local function vaneMult(data: any): number
+	return if Island.has(IslandConfig, data.island.level, "WeatherVane")
+		then (BuildingConfig :: any).WeatherVane.rewardMult
+		else 1
+end
+
+local function pay(player: Player, prize: boolean): (number, boolean, number)
+	local paid, won, fluff = 0, false, 0
 	DataService.update(player, function(data)
-		local balance = Economy.addToBalance(data.currency, cfg.Reward, EconomyConfig.MaxBalance)
+		local mult = vaneMult(data)
+		local reward = math.floor(cfg.Reward * mult)
+		fluff = math.floor(cfg.RewardFluff * mult)
+		local balance = Economy.addToBalance(data.currency, reward, EconomyConfig.MaxBalance)
 		if balance ~= nil then
 			data.currency = balance
-			paid = cfg.Reward
+			paid = reward
 		end
-		data.fluff = math.min(EconomyConfig.MaxBalance, data.fluff + cfg.RewardFluff)
+		data.fluff = math.min(EconomyConfig.MaxBalance, data.fluff + fluff)
 		local item = (CollectableConfig :: any).Items[cfg.Prize]
 		if prize and item and (data.shop.owned[cfg.Prize] or 0) < 1 then
 			won = Collectables.grant(
@@ -162,9 +175,9 @@ local function pay(player: Player, prize: boolean): (number, boolean)
 	local data = DataService.read(player)
 	if data and paid > 0 then
 		Telemetry.economy(player, "Source", "Sunbeams", paid, data.currency, "Gameplay", "StormKing")
-		Telemetry.economy(player, "Source", "Fluff", cfg.RewardFluff, data.fluff, "Gameplay", "StormKing")
+		Telemetry.economy(player, "Source", "Fluff", fluff, data.fluff, "Gameplay", "StormKing")
 	end
-	return paid, won
+	return paid, won, fluff
 end
 
 local function driveOff()
@@ -174,11 +187,11 @@ local function driveOff()
 	StormFace.set(king, true)
 	for _, player in Players:GetPlayers() do
 		if (hits[player] or 0) > 0 then
-			local paid, won = pay(player, rng:NextNumber() < cfg.PrizeChance)
+			local paid, won, fluff = pay(player, rng:NextNumber() < cfg.PrizeChance)
 			feed(
 				player,
 				"cleared",
-				{ sunbeams = paid, fluff = cfg.RewardFluff, prize = if won then cfg.Prize else nil }
+				{ sunbeams = paid, fluff = fluff, prize = if won then cfg.Prize else nil }
 			)
 		else
 			feed(player, "watched")

@@ -17,12 +17,15 @@ local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Tow = require(Shared:WaitForChild("Tow"))
 local Transfer = require(Shared:WaitForChild("Transfer"))
+local Island = require(Shared:WaitForChild("Island"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
@@ -35,6 +38,24 @@ local PenService = {}
 
 local limiter = RateLimiter.new(4, 8)
 local ctx = DataSchema.penCtx()
+
+-- D7: each player's pens earn with their Fast Pens and 2x Sunbeams boost. The
+-- boost in use is kept here, so a change first settles every pen at the old
+-- rate (see settleBoost) and only then earns at the new one.
+local boostOf: { [Player]: number } = {}
+-- D7 Extra Pen: pens the pass opens for each player (read from BoostService)
+local extraOf: { [Player]: number } = {}
+local function ctxFor(player: Player?): any
+	local boost = if player then boostOf[player] else nil
+	local extra = if player then extraOf[player] else nil
+	if (not boost or boost == 1) and not extra then
+		return ctx
+	end
+	local c = table.clone(ctx :: any)
+	c.boost = boost
+	c.extra = extra
+	return c
+end
 
 type Result = { ok: boolean, reason: string?, paid: number? }
 
@@ -157,6 +178,7 @@ local function drawPen(
 	local tierColour: Color3 = (tier and (RarityConfig :: any).Tiers[tier].color)
 		or Color3.fromRGB(235, 240, 250)
 	local isOpen = slot <= open
+	local ownerCtx = ctxFor(Players:GetPlayerByUserId(ownerId))
 
 	local pad = part({
 		Name = "Pad",
@@ -186,12 +208,16 @@ local function drawPen(
 	pad:SetAttribute("Owner", ownerId)
 	pad:SetAttribute("Open", isOpen)
 	if not isOpen then
-		-- which island level opens it
+		-- which island level opens it (counting the owner's Extra Pen pass)
+		local extra = ownerCtx.extra or 0
 		for level, n in PenConfig.PensByLevel do
-			if n >= slot then
+			if n + extra >= slot then
 				pad:SetAttribute("OpensAt", level)
 				break
 			end
+		end
+		if pad:GetAttribute("OpensAt") == nil then
+			pad:SetAttribute("OpensWith", "Extra Pen") -- no level opens it
 		end
 	end
 	if entry and state and away then
@@ -200,10 +226,11 @@ local function drawPen(
 		pad:SetAttribute("BackAt", away.backAt)
 		pad:SetAttribute("Pending", state.pending)
 	elseif entry and state then
-		pad:SetAttribute("Rate", Pens.rate(ctx, entry))
+		local level = data.island.level
+		pad:SetAttribute("Rate", Pens.rate(ownerCtx, entry, level))
 		pad:SetAttribute("Pending", state.pending)
 		pad:SetAttribute("Since", state.since)
-		pad:SetAttribute("Hold", Pens.rate(ctx, entry) * PenConfig.HoldSeconds)
+		pad:SetAttribute("Hold", Pens.rate(ownerCtx, entry, level) * Pens.holdSeconds(PenConfig, level))
 		pad:SetAttribute("Stack", Transfer.stackKey(entry))
 		local cloud = PenService.cloudModel(entry)
 		cloud:PivotTo(top * CFrame.new(0, CLOUD_HEIGHT, 0))
@@ -300,10 +327,20 @@ function PenService.build(player: Player)
 		f.Parent = home.model
 		folder = f
 	end
-	local open = Pens.count(PenConfig, data.island.level)
+	local open = Pens.open(ctxFor(player), data)
 	local away = paused[player] or {}
 	for slot = 1, PenConfig.MaxPens do
-		drawPen(home, folder :: Folder, slot, data, open, player.UserId, away[tostring(slot)])
+		-- a spot only the Extra Pen pass opens isn't drawn (no locked pass pen
+		-- on every island) unless it's open or still holds a cloud
+		local byLevel = slot <= PenConfig.PensByLevel[#PenConfig.PensByLevel]
+		if byLevel or slot <= open or data.pens[tostring(slot)] then
+			drawPen(home, folder :: Folder, slot, data, open, player.UserId, away[tostring(slot)])
+		else
+			local old = (folder :: Folder):FindFirstChild("Pen_" .. slot)
+			if old then
+				old:Destroy()
+			end
+		end
 	end
 	drawVisitor(home, folder :: Folder, player)
 	drawLockButton(home, folder :: Folder, player)
@@ -370,7 +407,7 @@ local function onCollect(player: Player, slot: any): Result
 		if paused[player] and paused[player][key] then
 			pen.since = t -- away: it earns nothing until it's back
 		end
-		local amount = Pens.collect(ctx, data, slot, t)
+		local amount = Pens.collect(ctxFor(player), data, slot, t)
 		paid = pay(data, amount)
 		pen.pending += amount - paid -- whatever didn't fit stays in the pen
 	end)
@@ -407,7 +444,7 @@ local function onPlace(player: Player, slot: any, stack: any): Result
 			reason = "no_cloud"
 			return
 		end
-		local placed, why2, collected = Pens.place(ctx, data, slot, picked[1], now())
+		local placed, why2, collected = Pens.place(ctxFor(player), data, slot, picked[1], now())
 		ok, reason = placed, why2
 		if placed then
 			paid = pay(data, collected)
@@ -431,7 +468,7 @@ end
 function PenService.dock(player: Player, list: { string }): ({ [string]: string }, number)
 	local docked: { [string]: string }, left = {}, #list
 	local written = DataService.update(player, function(data)
-		docked, left = Tow.dock(ctx, data, table.clone(list), now())
+		docked, left = Tow.dock(ctxFor(player), data, table.clone(list), now())
 	end)
 	if not written then
 		return {}, #list
@@ -459,7 +496,7 @@ local function onClear(player: Player, slot: any): Result
 	end
 	local ok, reason, paid = false, nil :: string?, 0
 	local written = DataService.update(player, function(data)
-		local cleared, why2, collected = Pens.clear(ctx, data, slot, now())
+		local cleared, why2, collected = Pens.clear(ctxFor(player), data, slot, now())
 		ok, reason = cleared, why2
 		if cleared then
 			paid = pay(data, collected)
@@ -492,7 +529,7 @@ function PenService.pause(player: Player, slot: string, away: Pause?)
 			return
 		end
 		if away then
-			pen.pending = Pens.held(ctx, data, pen, t)
+			pen.pending = Pens.held(ctxFor(player), data, pen, t)
 		end
 		pen.since = t
 	end)
@@ -523,8 +560,69 @@ function PenService.rate(entry: any): number
 	return Pens.rate(ctx, entry)
 end
 
+-- D37 Cloud Bridge: landing on your own island pays every pen at once. Pens
+-- whose cloud is out on loan, and anything a full balance can't take, stay put.
+local function collectAll(player: Player): number
+	local paid = 0
+	DataService.update(player, function(data)
+		local t = now()
+		local c = ctxFor(player)
+		for key, pen in data.pens do
+			if not (paused[player] and paused[player][key]) then
+				local amount = Pens.collect(c, data, key, t)
+				local got = pay(data, amount)
+				pen.pending += amount - got
+				paid += got
+			end
+		end
+	end)
+	if paid > 0 then
+		local data = DataService.read(player)
+		Telemetry.economy(
+			player,
+			"Source",
+			"Sunbeams",
+			paid,
+			data and data.currency or 0,
+			"Gameplay",
+			"PenBridge"
+		)
+		QuestService.record(player, "collect", nil, paid)
+		PenService.build(player)(Remotes.get("IslandFeed") :: RemoteEvent):FireClient(player, "bridge", paid)
+	end
+	return paid
+end
+
+local BRIDGE_REACH = 30 -- studs from the home top's centre that count as "landed"
+local function watchBridge()
+	local home: { [Player]: boolean } = {}
+	while true do
+		task.wait(1)
+		for _, player in Players:GetPlayers() do
+			local data = DataService.read(player)
+			local h = WorldService.getHome(player) :: any
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local here = false
+			if data and h and root and Island.has(IslandConfig, data.island.level, "CloudBridge") then
+				local d = root.Position - h.center
+				here = Vector3.new(d.X, 0, d.Z).Magnitude <= BRIDGE_REACH and math.abs(d.Y) < 20
+			end
+			if here and not home[player] then
+				collectAll(player)
+			end
+			home[player] = here
+		end
+		for player in home do
+			if player.Parent == nil then
+				home[player] = nil
+			end
+		end
+	end
+end
+
 function PenService.start()
-	(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
+	task.spawn(watchBridge)(Remotes.get("CollectPen") :: RemoteFunction).OnServerInvoke = onCollect;
 	(Remotes.get("PlacePen") :: RemoteFunction).OnServerInvoke = onPlace;
 	(Remotes.get("ClearPen") :: RemoteFunction).OnServerInvoke = onClear
 	DataService.onLoaded(function(player)
@@ -540,6 +638,47 @@ function PenService.start()
 		limiter:forget(player)
 		paused[player] = nil
 		visitors[player] = nil
+		boostOf[player] = nil
+		extraOf[player] = nil
+	end)
+	-- D7: a pass bought (or its owner's join) changes the pen boost. Pens first
+	-- keep what they made at the old rate, then earn at the new one.
+	local function settleBoost(player: Player)
+		local new = BoostService.penBoost(player)
+		local extra = BoostService.extraPens(player)
+		if extra ~= (extraOf[player] or 0) then
+			extraOf[player] = if extra > 0 then extra else nil
+			if new == (boostOf[player] or 1) then
+				PenService.build(player)
+				return
+			end
+		end
+		if new == (boostOf[player] or 1) then
+			return
+		end
+		if DataService.isLoaded(player) then
+			local old = ctxFor(player)
+			local t = now()
+			DataService.update(player, function(data)
+				for slot, pen in data.pens do
+					if not (paused[player] and paused[player][slot]) then
+						pen.pending = Pens.held(old, data, pen, t)
+						pen.since = t
+					end
+				end
+			end)
+		end
+		boostOf[player] = new
+		PenService.build(player)
+	end
+	BoostService.onChanged(function(player)
+		if player then
+			settleBoost(player)
+		else
+			for _, p in Players:GetPlayers() do
+				settleBoost(p)
+			end
+		end
 	end)
 	-- an island level opens more pens: redraw now and then (cheap: six pens)
 	local levels: { [Player]: number } = {}

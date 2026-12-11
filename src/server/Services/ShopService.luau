@@ -22,8 +22,10 @@ local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CollectableConfig = require(Shared.Config:WaitForChild("CollectableConfig"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
+local RobuxConfig = require(Shared.Config:WaitForChild("RobuxConfig"))
 
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -139,12 +141,21 @@ end
 -- Puts the save's worn items on the character: speed, jump, glide and looks.
 function ShopService.apply(player: Player)
 	local data = DataService.read(player)
+	if data then
+		-- D7 island theme: IslandService repaints the home island from this
+		local themeItem = cfg.Items[data.shop.equipped.theme or ""]
+		player:SetAttribute("IslandTheme", themeItem and themeItem.theme)
+	end
 	local character = player.Character
 	if not (data and character) then
 		return
 	end
 	local fx = Collectables.effects(data, cfg)
 	player:SetAttribute("GlideFall", fx.glideFall)
+	-- D7 cloud skin: every client recolours this player's pet from it
+	local skinItem = cfg.Items[data.shop.equipped.skin or ""]
+	local c = skinItem and skinItem.color
+	player:SetAttribute("PetSkin", if c then Color3.fromRGB(c[1], c[2], c[3]) else nil)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = fx.walkSpeed * towFactor(player)
@@ -264,7 +275,32 @@ local function productItems(): { [number]: any }
 	return map
 end
 
+-- D7: a boost product (Server Luck). The receipt is saved first, so a repeat
+-- of the same receipt never starts the boost twice.
+local function processBoost(receipt: any, productId: string): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not (player and DataService.isLoaded(player)) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local fresh = false
+	local written = DataService.update(player, function(d)
+		fresh = Collectables.recordReceipt(d, tostring(receipt.PurchaseId))
+	end)
+	if not written or not DataService.saveAndWait(player, 20) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if fresh and productId == "ServerLuck" then
+		BoostService.addServerLuck(player.DisplayName)
+		Telemetry.event(player, "Robux_" .. productId)
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
+	local boost = BoostService.productFor(receipt.ProductId)
+	if boost then
+		return processBoost(receipt, boost)
+	end
 	local item = productItems()[receipt.ProductId]
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not (item and player and DataService.isLoaded(player)) then
@@ -295,7 +331,11 @@ function ShopService.start()
 	buyRemote.OnServerInvoke = onBuy
 	local equipRemote = Remotes.get("EquipItem") :: RemoteFunction
 	equipRemote.OnServerInvoke = onEquip
-	if next(productItems()) then
+	local anyBoost = false
+	for _, product in (RobuxConfig :: any).Products do
+		anyBoost = anyBoost or product.id > 0
+	end
+	if next(productItems()) or anyBoost then
 		MarketplaceService.ProcessReceipt = processReceipt
 	end
 	local function watch(player: Player)
@@ -314,6 +354,36 @@ function ShopService.start()
 	end
 	DataService.onLoaded(function(player)
 		ShopService.apply(player)
+	end)
+	-- D7: the Supporter Pack's looks, given once its owner's save is loaded
+	local function supporterLooks(player: Player)
+		local pass = (RobuxConfig :: any).Passes.SupporterPack
+		if not (pass and pass.id > 0 and BoostService.owned(player).SupporterPack) then
+			return
+		end
+		if not DataService.isLoaded(player) then
+			return
+		end
+		local gave = false
+		DataService.update(player, function(d)
+			for id, item in cfg.Items do
+				if item.supporterOnly and (d.shop.owned[id] or 0) < 1 then
+					d.shop.owned[id] = 1
+					gave = true
+				end
+			end
+		end)
+		if gave then
+			ShopService.apply(player)
+		end
+	end
+	BoostService.onChanged(function(player)
+		if player then
+			supporterLooks(player)
+		end
+	end)
+	DataService.onLoaded(function(player)
+		supporterLooks(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)

@@ -53,16 +53,22 @@ local function ball(model: Model, size: number, offset: Vector3, color: Color3):
 	return p
 end
 
-local function build(kind: string): Pet?
+-- `skin` (D7 cloud skin, from the owner's PetSkin attribute) recolours the
+-- pet's puffs; it changes nothing else.
+local function build(kind: string, skin: Color3?): Pet?
 	local cloudType, variant = Pets.split(kind)
 	local def = cloudType and CloudTypes[cloudType]
 	if not def then
 		return nil
 	end
+	local key = kind .. (if skin then "|" .. skin:ToHex() else "")
 	local color = def.color or CREAM
 	local rare = variant and VariantConfig.Variants[variant]
 	if rare and rare.color then
 		color = color:Lerp(rare.color, 0.6)
+	end
+	if skin then
+		color = skin
 	end
 	-- Codex's follower (Templates/Pets/<CloudType>, D29) when it exists; a
 	-- rainbow one shimmers its named "Puff" parts, as the stand-in does
@@ -78,12 +84,15 @@ local function build(kind: string): Pet?
 				d.CastShadow = false
 				if d.Name == "Puff" then
 					table.insert(tinted, d)
+					if skin then
+						d.Color = skin
+					end
 				end
 			end
 		end
 		art.Name = "Pet"
 		return {
-			kind = kind,
+			kind = key,
 			model = art,
 			puffs = tinted,
 			phase = math.random() * math.pi * 2,
@@ -107,7 +116,7 @@ local function build(kind: string): Pet?
 	ball(model, 0.22, Vector3.new(-0.5, -0.12, -0.6), BLUSH)
 	model.PrimaryPart = core
 	return {
-		kind = kind,
+		kind = key,
 		model = model,
 		puffs = puffs,
 		phase = math.random() * math.pi * 2,
@@ -125,8 +134,11 @@ end
 -- keeps each player's pet model in step with their PetCloud attribute
 local function sync(player: Player)
 	local kind = player:GetAttribute("PetCloud")
+	local rawSkin = player:GetAttribute("PetSkin")
+	local skin: Color3? = if typeof(rawSkin) == "Color3" then rawSkin else nil
+	local key = if type(kind) == "string" then kind .. (if skin then "|" .. skin:ToHex() else "") else nil
 	local pet = pets[player]
-	if pet and pet.kind == kind then
+	if pet and pet.kind == key then
 		return
 	end
 	if pet then
@@ -135,12 +147,15 @@ local function sync(player: Player)
 		shown[player] = nil
 	end
 	if type(kind) == "string" then
-		pets[player] = build(kind)
+		pets[player] = build(kind, skin)
 	end
 end
 
 local function watch(player: Player)
 	player:GetAttributeChangedSignal("PetCloud"):Connect(function()
+		sync(player)
+	end)
+	player:GetAttributeChangedSignal("PetSkin"):Connect(function()
 		sync(player)
 	end)
 	sync(player)

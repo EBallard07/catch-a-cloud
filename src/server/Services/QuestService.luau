@@ -18,6 +18,7 @@ local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
@@ -52,7 +53,8 @@ function QuestService.record(player: Player, event: string, info: Quests.Info?, 
 		local done = Quests.apply(cfg, data.quests, event, info, amount or 1)
 		local penRate = Pens.totalRate(DataSchema.penCtx(), data)
 		for _, quest in done do
-			local reward = Quests.payout(cfg, quest.reward, penRate)
+			-- D7: the 2x Sunbeams pass doubles quest rewards
+			local reward = BoostService.sunbeams(player, Quests.payout(cfg, quest.reward, penRate))
 			local balance = Economy.addToBalance(data.currency, reward, EconomyConfig.MaxBalance)
 			local paid = 0
 			if balance ~= nil then

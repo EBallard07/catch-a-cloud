@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
 local CloudSpots = require(Shared:WaitForChild("CloudSpots"))
+local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
@@ -37,6 +38,7 @@ export type CloudRecord = {
 	moving: boolean, -- a move is already scheduled (after a catch or its lifetime)
 	isStorm: boolean?, -- a Storm King cloud (D28e): poofs for good, never moves elsewhere
 	hidden: boolean?, -- a hidden home's starter cloud (D36): out of the world, can't be caught
+	onlyFor: number?, -- D37 Nursery: only this player may catch it; poofs for good
 }
 
 local clouds: { [string]: CloudRecord } = {}
@@ -144,8 +146,8 @@ local function moveLater(record: CloudRecord, delay: number)
 		end
 		clouds[record.id] = nil
 		record.model:Destroy() -- clients see it leave and play a puff
-		if record.isStorm then
-			return -- StormService brings storm clouds back itself
+		if record.isStorm or record.onlyFor then
+			return -- StormService brings storm clouds back itself; Nursery clouds are one-offs
 		end
 		task.wait(rng:NextNumber(roam.respawnDelay[1], roam.respawnDelay[2]))
 		local home = randomHome(record.cloudType, record.world, record.home)
@@ -199,6 +201,34 @@ function CloudService.spawnStorm(
 	return record
 end
 
+-- D37 Cloud Nursery: a cloud only `player` can catch, at `home` in the hub,
+-- gone after `stays` seconds. Returns nil if the cloud model is missing.
+function CloudService.spawnNursery(
+	player: Player,
+	cloudType: string,
+	home: Vector3,
+	stays: number
+): CloudRecord?
+	local record = spawnCloud(cloudType, home, false, WorldConfig.Hub)
+	if record then
+		record.onlyFor = player.UserId
+		record.expiresAt = record.spawnTime + stays
+		record.model:SetAttribute("OnlyFor", player.UserId)
+	end
+	return record
+end
+
+-- How many Nursery clouds `player` has out now.
+function CloudService.nurseryCount(player: Player): number
+	local n = 0
+	for _, record in clouds do
+		if record.onlyFor == player.UserId then
+			n += 1
+		end
+	end
+	return n
+end
+
 -- Removes every storm cloud now (the storm is over).
 function CloudService.clearStorm()
 	for id, record in clouds do
@@ -227,6 +257,12 @@ end
 local function setVariant(record: CloudRecord, variant: string?, untilTime: number)
 	record.model:SetAttribute("Variant", variant)
 	record.model:SetAttribute("VariantUntil", if variant then untilTime else nil)
+end
+
+-- D37: set by IslandService's Telescope hook (record, variant, leadSeconds)
+local announce: ((any, string, number) -> ())? = nil
+function CloudService.onVariantSoon(fn: (any, string, number) -> ())
+	announce = fn
 end
 
 -- Turns roaming clouds Golden or Rainbow now and then and back again (D23).
@@ -268,8 +304,27 @@ local function runVariants()
 				if Variants.countActive(candidates, id) < def.maxAtOnce then
 					local pick = Variants.pickCloud(candidates, rng:NextNumber())
 					local record = pick and clouds[pick]
+					if record and record.onlyFor then
+						record = nil -- Nursery clouds stay plain
+					end
 					if record then
-						setVariant(record, id, t + def.lastsSeconds)
+						-- D37 Lookout Telescope: owners in this world hear first; it turns
+						-- after the lead time (still there and still plain)
+						local lead = (BuildingConfig :: any).Telescope.leadSeconds
+						if announce then
+							announce(record, id, lead)
+						end
+						local turning = record
+						local lasts = def.lastsSeconds
+						record.model:SetAttribute("VariantSoon", id)
+						task.delay(lead, function()
+							if clouds[turning.id] == turning then
+								turning.model:SetAttribute("VariantSoon", nil)
+								if CloudService.variantOf(turning) == nil then
+									setVariant(turning, id, Workspace:GetServerTimeNow() + lasts)
+								end
+							end
+						end)
 						for _, c in candidates do
 							if c.id == pick then
 								c.variant = id

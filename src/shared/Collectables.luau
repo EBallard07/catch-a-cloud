@@ -42,7 +42,7 @@ function Collectables.canBuy(
 	if type(item) ~= "table" or cfg.Items[item.id] ~= item then
 		return false, "unknown"
 	end
-	if item.stormOnly then
+	if item.stormOnly or item.supporterOnly then
 		return false, "not_sold"
 	end
 	if not item.sunbeams then

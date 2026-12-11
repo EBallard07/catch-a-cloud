@@ -27,6 +27,9 @@ local RarityConfig = if script
 	then require(script.Parent.Config.RarityConfig)
 	else require("./Config/RarityConfig")
 local PenConfig = if script then require(script.Parent.Config.PenConfig) else require("./Config/PenConfig")
+local RobuxConfig = if script
+	then require(script.Parent.Config.RobuxConfig)
+	else require("./Config/RobuxConfig")
 local EconomyConfig = if script
 	then require(script.Parent.Config.EconomyConfig)
 	else require("./Config/EconomyConfig")
@@ -97,7 +100,7 @@ for _, id in DataSchema.VARIANTS do
 end
 
 export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
-export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string? } -- tier: D31, nil = Common
+export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string?, lucky: boolean? } -- tier: D31, nil = Common; lucky: caught with paid luck (D7)
 export type Data = {
 	version: number,
 	currency: number,
@@ -109,6 +112,7 @@ export type Data = {
 	lastSeen: number,
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
+	buildings: { pondSince: number, palaceDay: number }, -- D37: Fluff Pond clock (0 = not started), last Palace chest UTC day
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
@@ -167,6 +171,7 @@ function DataSchema.template(): Data
 			harvests = 0,
 		},
 		purchases = {},
+		buildings = { pondSince = 0, palaceDay = 0 },
 		book = {},
 		quests = {},
 		questsDone = 0,
@@ -439,7 +444,8 @@ local function repair(data: any)
 	end
 	-- D31: pens hold only open slots and clouds the player owns, one pen each
 	if type(data.clouds) == "table" then
-		data.pens = Pens.clean(data.pens, DataSchema.penCtx(), data, os.time())
+		-- D7: a pen from the Extra Pen pass is kept (ownership is checked later)
+		data.pens = Pens.clean(data.pens, DataSchema.penCtx(), data, os.time(), RobuxConfig.MaxExtraPens)
 	end
 end
 
@@ -477,6 +483,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 		if cloud.tier ~= nil and not (RarityConfig :: any).Tiers[cloud.tier] then
 			return false, "bad_cloud_entry"
 		end
+		if cloud.lucky ~= nil and cloud.lucky ~= true then
+			return false, "bad_cloud_entry"
+		end
 	end
 	if type(data.plots) ~= "table" or #data.plots ~= DataSchema.PLOT_COUNT then
 		return false, "bad_plots"
@@ -502,6 +511,13 @@ function DataSchema.validate(data: any): (boolean, string?)
 	end
 	if type(data.purchases) ~= "table" then
 		return false, "bad_purchases"
+	end
+	if
+		type(data.buildings) ~= "table"
+		or not isCount(data.buildings.pondSince)
+		or not isCount(data.buildings.palaceDay)
+	then
+		return false, "bad_buildings"
 	end
 	if type(data.book) ~= "table" then
 		return false, "bad_book"
@@ -719,13 +735,15 @@ end
 -- the type is unknown. Owned clouds are never removed to make room.
 -- `variant` is "Golden" or "Rainbow" (D23), or nil for a normal cloud.
 -- `tier` is a rarity tier (D31); nil or the lowest tier is stored as nil.
+-- `lucky` marks a cloud caught with paid luck (D7); it keeps the mark for life.
 function DataSchema.addCloud(
 	data: Data,
 	cloudType: string,
 	now: number,
 	cap: number,
 	variant: string?,
-	tier: string?
+	tier: string?,
+	lucky: boolean?
 ): string?
 	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
 		return nil
@@ -741,7 +759,13 @@ function DataSchema.addCloud(
 	end
 	local uid = tostring(data.nextCloudUid)
 	data.nextCloudUid += 1
-	data.clouds[uid] = { type = cloudType, caughtAt = now, variant = variant, tier = tier }
+	data.clouds[uid] = {
+		type = cloudType,
+		caughtAt = now,
+		variant = variant,
+		tier = tier,
+		lucky = if lucky == true then true else nil,
+	}
 	return uid
 end
 
@@ -779,7 +803,7 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		local cloud = data.clouds[pen.uid]
 		pens[slot] = {
 			stack = Transfer.stackKey(cloud),
-			rate = Pens.rate(DataSchema.penCtx(), cloud),
+			rate = Pens.rate(DataSchema.penCtx(), cloud, data.island.level),
 			pending = pen.pending,
 			since = pen.since,
 		}

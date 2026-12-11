@@ -16,24 +16,57 @@ export type Config = {
 	BaseRate: { [string]: number },
 	VariantIncome: { [string]: number },
 	HoldSeconds: number,
+	HoldSteps: { { level: number, seconds: number } }?,
+	VariantBoost: { level: number, mult: number }?,
 }
 -- what the rules need besides the pen config
 export type Ctx = {
 	cfg: Config,
 	cloudTypes: { [string]: any }, -- CloudTypes: each has `world`
 	rarity: Rarity.Config,
+	boost: number?, -- D7: Fast Pens and 2x Sunbeams for this player (nil = 1)
+	extra: number?, -- D7: pens the Extra Pen pass opens for this player (nil = 0)
 }
 
--- How many pens are open at an island level.
-function Pens.count(cfg: Config, level: any): number
+-- How many pens are open at an island level, plus `extra` from the Extra
+-- Pen pass (D7), never past MaxPens.
+function Pens.count(cfg: Config, level: any, extra: number?): number
 	local n = if type(level) == "number"
 		then cfg.PensByLevel[math.clamp(math.floor(level), 1, #cfg.PensByLevel)]
 		else nil
-	return math.min(n or cfg.PensByLevel[1], cfg.MaxPens)
+	local more = if type(extra) == "number" and extra > 0 then math.floor(extra) else 0
+	return math.min((n or cfg.PensByLevel[1]) + more, cfg.MaxPens)
 end
 
--- Sunbeams per second a cloud entry earns in a pen.
-function Pens.rate(ctx: Ctx, entry: any): number
+-- How many pens this player has open (their level and their Extra Pen pass).
+function Pens.open(ctx: Ctx, data: any): number
+	return Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1, ctx.extra)
+end
+
+local function levelOf(data: any): number
+	return if type(data) == "table"
+			and type(data.island) == "table"
+			and type(data.island.level) == "number"
+		then data.island.level
+		else 1
+end
+
+-- How long a pen keeps filling at an island level (D37 Pen Barn, Sky Palace).
+function Pens.holdSeconds(cfg: Config, level: any): number
+	local hold = cfg.HoldSeconds
+	if type(level) == "number" then
+		for _, step in cfg.HoldSteps or {} do
+			if level >= step.level and step.seconds > hold then
+				hold = step.seconds
+			end
+		end
+	end
+	return hold
+end
+
+-- Sunbeams per second a cloud entry earns in a pen. `level` is the owner's
+-- island level (D37 Upper Tier); nil counts as no buildings.
+function Pens.rate(ctx: Ctx, entry: any, level: number?): number
 	if type(entry) ~= "table" then
 		return 0
 	end
@@ -43,13 +76,19 @@ function Pens.rate(ctx: Ctx, entry: any): number
 		return 0
 	end
 	local variant = if entry.variant then ctx.cfg.VariantIncome[entry.variant] or 1 else 1
-	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier)
+	local vb = ctx.cfg.VariantBoost
+	if variant > 1 and vb and type(level) == "number" and level >= vb.level then
+		variant *= vb.mult
+	end
+	local boost = if type(ctx.boost) == "number" and ctx.boost > 0 then ctx.boost else 1
+	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier) * boost
 end
 
 -- What a pen holds at `now`: its pending plus what it made since, up to the hold.
 function Pens.held(ctx: Ctx, data: any, pen: Pen, now: number): number
-	local rate = Pens.rate(ctx, data.clouds[pen.uid])
-	local cap = rate * ctx.cfg.HoldSeconds
+	local level = levelOf(data)
+	local rate = Pens.rate(ctx, data.clouds[pen.uid], level)
+	local cap = rate * Pens.holdSeconds(ctx.cfg, level)
 	local made = rate * math.max(0, now - pen.since)
 	return math.min(cap, math.max(0, pen.pending) + made)
 end
@@ -75,7 +114,7 @@ end
 
 local function slotKey(ctx: Ctx, data: any, slot: any): string?
 	local n = tonumber(slot)
-	if not n or n ~= math.floor(n) or n < 1 or n > Pens.count(ctx.cfg, data.island.level) then
+	if not n or n ~= math.floor(n) or n < 1 or n > Pens.open(ctx, data) then
 		return nil
 	end
 	return tostring(n)
@@ -120,6 +159,11 @@ end
 -- Empties pen `slot`, collecting what it holds. Returns ok, reason, collected.
 function Pens.clear(ctx: Ctx, data: any, slot: any, now: number): (boolean, string?, number)
 	local key = slotKey(ctx, data, slot)
+	-- a pen kept from an Extra Pen pass the player no longer has can still be emptied
+	local n = tonumber(slot)
+	if not key and n and n == math.floor(n) and n >= 1 and n <= ctx.cfg.MaxPens then
+		key = tostring(n)
+	end
 	if not key or not data.pens[key] then
 		return false, "empty", 0
 	end
@@ -136,7 +180,7 @@ function Pens.cheer(ctx: Ctx, data: any, slot: any, seconds: number, now: number
 	if not pen then
 		return false, "empty"
 	end
-	local rate = Pens.rate(ctx, data.clouds[pen.uid])
+	local rate = Pens.rate(ctx, data.clouds[pen.uid], levelOf(data))
 	if rate <= 0 then
 		return false, "empty"
 	end
@@ -150,14 +194,14 @@ end
 function Pens.totalRate(ctx: Ctx, data: any): number
 	local total = 0
 	for _, pen in data.pens do
-		total += Pens.rate(ctx, data.clouds[pen.uid])
+		total += Pens.rate(ctx, data.clouds[pen.uid], levelOf(data))
 	end
 	return total
 end
 
 -- The first empty open pen, or nil.
 function Pens.firstEmpty(ctx: Ctx, data: any): string?
-	for i = 1, Pens.count(ctx.cfg, data.island.level) do
+	for i = 1, Pens.open(ctx, data) do
 		if not data.pens[tostring(i)] then
 			return tostring(i)
 		end
@@ -168,12 +212,14 @@ end
 -- Loading: keeps only pens that are open, hold a cloud the player owns (each
 -- cloud in one pen) and have sane numbers. A pen past the open count (an
 -- island level went down) is dropped; its cloud stays in the collection.
-function Pens.clean(raw: any, ctx: Ctx, data: any, now: number): { [string]: Pen }
+-- Pass ownership isn't known while a save loads, so a pen the Extra Pen pass
+-- opened is kept (`passPens`): it stays put if the pass is ever missing.
+function Pens.clean(raw: any, ctx: Ctx, data: any, now: number, passPens: number?): { [string]: Pen }
 	local out: { [string]: Pen } = {}
 	if type(raw) ~= "table" then
 		return out
 	end
-	local open = Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1)
+	local open = Pens.count(ctx.cfg, if type(data.island) == "table" then data.island.level else 1, passPens)
 	local used = {}
 	for i = 1, open do
 		local key = tostring(i)
