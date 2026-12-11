@@ -30,6 +30,7 @@ local order = {
 	"CritterService",
 	"SettingsService",
 	"IslandService",
+	"BuildingService", -- D37: island buildings with live effects
 	"SocialService",
 	"DevService",
 	"CodeService",
