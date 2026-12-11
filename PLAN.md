@@ -1678,10 +1678,16 @@ Brief: https://claude.ai/artifact/JoK3kL7M8rM4xkRSZtSBb9. No save changes in any
 - Two-player test passed in Studio (2026-12-11): visiting, the My Island gate on a friend's ring,
   and a leaving owner's visitor sent to the plaza while the island fades and hides.
 
-### Slice 3: the bigger plaza (next)
-- Stand-in layout in Studio first for Master to look at: about twice today's 140-stud plaza, zones
-  for trading, the storm arena, shops, portals, and the new activities. The plaza is now its own
-  place, so it can grow freely.
-- Then from config, like D30: bounce and glide course, dance and emote stage, "Island of the hour"
-  showcase with a Visit button, Gift Post. Codex gets a brief for the final art.
-
+### Slice 3: the bigger plaza (built as stand-ins, waiting on Master's look)
+- `PlazaBuilder` (server, at startup, never saved) grows the plaza to `WorldConfig.Plaza.radius`
+  (100, about twice the old 70) round the old plaza, which stays as it is, and builds each zone's
+  stand-in from `WorldConfig.Plaza.zones`. `Worlds.plazaProblems` checks the layout (Lune test).
+- Dance Stage (tag `DanceStage`): standing on it shows a Dance button that plays the avatar's own
+  default dances (`PlazaController`). Island of the Hour (tag `IslandShowcase`): the board names
+  the best `IslandScore` in the server, Visit goes there. Gift Post (tag `GiftPost`): a meeting
+  spot whose prompt opens the Visit list (gifts work from anywhere, D28d). Sky Market: four
+  `ShopStall` stalls (Coils, Movement, Pets, Cosmetics) that open the Shop. Bounce Course: four
+  jelly pads (BounceController, each hop aimed at the next) up to a 24-stud deck; no Glider needed.
+- Roaming clouds and drops now use the whole grown plaza (`IslandRadius` grows to 100).
+- Layout picture: /mnt/project-files/d36/grown-plaza-layout.png. Not yet run in Studio
+  (Master asked Claude off his screen on 2026-12-11). Codex gets the art brief after his look.
