@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 local CloudNames = require(Shared:WaitForChild("CloudNames"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
@@ -148,7 +149,9 @@ local function attempt(cloudId: string)
 			caughtOnce = true
 			text ..= " It will follow you home."
 		end
-		HudController.showFeedback(text, GOOD, 2.5)
+		if HudConfig.CatchToast then
+			HudController.showFeedback(text, GOOD, 2.5)
+		end
 		-- Cloud Book (D23): a new entry gets its own line once the catch line has been read
 		local bonus = result.bookBonus
 		if result.newEntry == true then
