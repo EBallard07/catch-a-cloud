@@ -205,7 +205,7 @@ local function drawPieces()
 	for _, piece in cfg.Pieces do
 		local b = pieceButtons[piece.id]
 		local built = builtPiece(piece)
-		b.Text = if built then piece.name else string.format("Lv %d", piece.level)
+		b.Text = if built then piece.name else string.format("%s\nLv %d", piece.name, piece.level)
 		UiKit.tintButton(b, if not built then GREY elseif piece.id == selected then C.Sun else C.Sky)
 	end
 end
@@ -289,8 +289,8 @@ function KingdomUI.build(parent: Instance, context: Ctx, layoutOrder: number): F
 		local b = Instance.new("TextButton")
 		b.Name = piece.id
 		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(112, 44)
-		b.TextSize = 16
+		b.Size = UDim2.fromOffset(150, 44)
+		b.TextSize = 15
 		b.Text = piece.name
 		b.Parent = pieces
 		UiKit.skinButton(b, C.Sky)

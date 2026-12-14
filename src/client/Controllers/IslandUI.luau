@@ -452,7 +452,7 @@ local function build()
 	goHome.LayoutOrder = 0
 	goHome.Size = UDim2.new(0.23, 0, 0, 44)
 	goHome.TextSize = 20
-	goHome.Text = "Go home"
+	goHome.Text = "Home"
 	goHome.Parent = tabs
 	UiKit.skinButton(goHome, C.Mint, UiKit.Icons.Island)
 	goHome.Activated:Connect(function()
