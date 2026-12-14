@@ -11,10 +11,23 @@ local function walk(dir: string)
 			walk(path)
 		elseif string.sub(name, -5) == ".luau" then
 			checked += 1
-			local ok, err = pcall(luau.compile, fs.readFile(path))
+			local source = fs.readFile(path)
+			local ok, err = pcall(luau.compile, source)
 			if not ok then
 				failed += 1
 				print("SYNTAX ERROR " .. path .. "\n  " .. tostring(err))
+			end
+			-- A line that starts with "(" right after a call is read as one
+			-- call: `f()` then `(Remotes.get(...))...` becomes `f()(Remotes...)`.
+			-- It compiles, then fails at run time. Ending the line before with
+			-- ";" keeps them apart. StyLua joins them, so check for the join.
+			local line = 0
+			for text in string.gmatch(source .. "\n", "([^\n]*)\n") do
+				line += 1
+				if string.find(text, "%)%(Remotes%.get%(") then
+					failed += 1
+					print(string.format("JOINED CALL %s:%d (end the line before with ';')", path, line))
+				end
 			end
 		end
 	end

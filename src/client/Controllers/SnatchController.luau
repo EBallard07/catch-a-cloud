@@ -19,6 +19,7 @@ local UiKit = require(Shared:WaitForChild("UiKit"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local SnatchConfig = require(Shared.Config:WaitForChild("SnatchConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 
 local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
@@ -136,7 +137,7 @@ local function makeBoard(adornee: BasePart, height: number): TextLabel
 	gui.Name = "SnatchBoard"
 	gui.Size = UDim2.fromScale(5.5, 1.7) -- studs, like the pen boards
 	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.MaxDistance = 90
+	gui.MaxDistance = HudConfig.LockBoardDistance
 	gui.Adornee = adornee
 	gui.Parent = adornee
 	local label = Instance.new("TextLabel")

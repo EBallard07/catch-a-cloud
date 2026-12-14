@@ -124,68 +124,67 @@ function BuildingsController.start()
 		end
 	end)
 	local acc = 0
-	RunService.Heartbeat
-		:Connect(function(dt)
-			acc += dt
-			if acc >= 1 then
-				acc = 0
-				drawPonds()
-			end
-		end)(Remotes.get("IslandFeed") :: RemoteEvent).OnClientEvent
-		:Connect(function(kind: any, ...)
-			if kind == "bridge" then
-				local paid = ...
-				if type(paid) == "number" then
-					HudController.showFeedback(
-						string.format("🌉 Cloud Bridge: your pens paid %s %d!", UiKit.Icons.Sunbeams, paid),
-						C.Sun,
-						3
-					)
-					SoundController.play("coin")
-				end
-			end
-			if kind == "palace" then
-				local gave = ...
-				if type(gave) == "table" then
-					HudController.showFeedback(
-						string.format(
-							"🏰 Sky Palace chest: %s %d and %s %d!",
-							UiKit.Icons.Sunbeams,
-							gave.sunbeams or 0,
-							UiKit.Icons.Fluff,
-							gave.fluff or 0
-						),
-						C.Sun,
-						5
-					)
-					SoundController.play("coin")
-				end
-			elseif kind == "nursery" then
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc >= 1 then
+			acc = 0
+			drawPonds()
+		end
+	end);
+	(Remotes.get("IslandFeed") :: RemoteEvent).OnClientEvent:Connect(function(kind: any, ...)
+		if kind == "bridge" then
+			local paid = ...
+			if type(paid) == "number" then
 				HudController.showFeedback(
-					"🐣 A cloud drifted onto your island from the Nursery! Catch it.",
-					C.Mint,
-					4
+					string.format("🌉 Cloud Bridge: your pens paid %s %d!", UiKit.Icons.Sunbeams, paid),
+					C.Sun,
+					3
 				)
-				SoundController.play("star")
-			elseif kind == "vane" then
-				local seconds = ...
+				SoundController.play("coin")
+			end
+		end
+		if kind == "palace" then
+			local gave = ...
+			if type(gave) == "table" then
 				HudController.showFeedback(
 					string.format(
-						"🌬️ Weather Vane: a storm gathers over the plaza in %d seconds!",
-						tonumber(seconds) or 60
+						"🏰 Sky Palace chest: %s %d and %s %d!",
+						UiKit.Icons.Sunbeams,
+						gave.sunbeams or 0,
+						UiKit.Icons.Fluff,
+						gave.fluff or 0
 					),
-					C.Sky,
+					C.Sun,
 					5
 				)
-			elseif kind == "telescope" then
-				local cloudId, variant, lead = ...
-				showSoon(tostring(cloudId), tostring(variant), tonumber(lead) or 20)
+				SoundController.play("coin")
 			end
-			local fn = handlers[kind]
-			if fn then
-				fn(...)
-			end
-		end)
+		elseif kind == "nursery" then
+			HudController.showFeedback(
+				"🐣 A cloud drifted onto your island from the Nursery! Catch it.",
+				C.Mint,
+				4
+			)
+			SoundController.play("star")
+		elseif kind == "vane" then
+			local seconds = ...
+			HudController.showFeedback(
+				string.format(
+					"🌬️ Weather Vane: a storm gathers over the plaza in %d seconds!",
+					tonumber(seconds) or 60
+				),
+				C.Sky,
+				5
+			)
+		elseif kind == "telescope" then
+			local cloudId, variant, lead = ...
+			showSoon(tostring(cloudId), tostring(variant), tonumber(lead) or 20)
+		end
+		local fn = handlers[kind]
+		if fn then
+			fn(...)
+		end
+	end)
 end
 
 return BuildingsController
