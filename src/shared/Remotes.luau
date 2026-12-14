@@ -23,7 +23,6 @@ local DEFINITIONS = {
 	FuseClouds = "RemoteFunction", -- client -> server: ("Type:Variant:Tier") -> { ok, reason?, type?, variant?, tier? } three into the next tier (D31 S6)
 	ClearPen = "RemoteFunction", -- client -> server: (slot) -> { ok, reason, paid } (D31)
 	CollectPen = "RemoteFunction", -- client -> server: (slot) -> { ok, reason, paid } (D31)
-	AssignCloud = "RemoteFunction", -- client -> server: (plotIndex, assign: boolean) -> { ok, reason? }
 	BuyUpgrade = "RemoteFunction", -- client -> server: (upgradeId) -> { ok, reason? }
 	SentHome = "RemoteEvent", -- server -> one client: (target CFrame, fell) after spawn or a fall (D21)
 	QuestDone = "RemoteEvent", -- server -> one client: (questId, reward) a Sky Quest was finished (D24)

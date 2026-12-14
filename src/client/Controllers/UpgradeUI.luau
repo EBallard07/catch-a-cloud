@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local UiMath = require(Shared:WaitForChild("UiMath"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
@@ -137,7 +138,8 @@ local function draw()
 		padding.Parent = button
 		if tier then
 			local affordable = view.currency >= tier.sunbeams and view.fluff >= tier.fluff
-			button.Text = string.format("%d Sunbeams\n+ %d Fluff", tier.sunbeams, tier.fluff)
+			button.Text =
+				string.format("%s Sunbeams\n+ %d Fluff", UiMath.shortPrice(tier.sunbeams), tier.fluff)
 			button.BackgroundColor3 = if affordable then SUN else GREY
 			button.AutoButtonColor = affordable
 			if affordable then
