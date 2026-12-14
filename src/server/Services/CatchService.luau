@@ -18,6 +18,8 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
 
 local BoostService = require(script.Parent:WaitForChild("BoostService"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
@@ -97,6 +99,7 @@ type SubmitResult = {
 	fluff: number?,
 	variant: string?,
 	tier: string?, -- rarity tier (D31)
+	size: string?, -- D52 cloud size (Little to King)
 	bookBonus: number?, -- Sunbeams for a new Cloud Book entry (D23)
 	newEntry: boolean?,
 	bookComplete: boolean?,
@@ -127,16 +130,24 @@ local function grant(
 	extra.fluff = reward.fluff
 	extra.variant = challenge.variant
 	extra.tier = challenge.tier
+	extra.size = cloud.size
 	Telemetry.catchResult(player, challenge.style, true, extra)
 	local feed = Remotes.get("CatchFeed") :: RemoteEvent
-	feed:FireAllClients(player.UserId, cloud.id, cloud.cloudType, challenge.variant, challenge.tier)
+	feed:FireAllClients(
+		player.UserId,
+		cloud.id,
+		cloud.cloudType,
+		challenge.variant,
+		challenge.tier,
+		cloud.size
+	)
 	-- a caught roaming cloud poofs and comes back somewhere else (D27)
 	CloudService.caught(cloud)
 	-- the new cloud floats behind you until you reach your island (D31 S4)
 	TowService.begin(
 		player,
 		reward.uid,
-		{ cloudType = cloud.cloudType, variant = challenge.variant, tier = challenge.tier }
+		{ cloudType = cloud.cloudType, variant = challenge.variant, tier = challenge.tier, size = cloud.size }
 	)
 	-- every catch, starters too, counts toward the guided opening (D27 S4b);
 	-- the garden it used to grow is retired (D31)
@@ -151,6 +162,7 @@ local function grant(
 		fluff = reward.fluff,
 		variant = challenge.variant,
 		tier = challenge.tier,
+		size = cloud.size,
 		bookBonus = reward.bookBonus,
 		newEntry = reward.newEntry,
 		bookComplete = reward.bookComplete,
@@ -209,6 +221,9 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 		then RarityConfig.StarterTier
 		else Rarity.roll(RarityConfig :: any, math.random(), luck * paidLuck)
 
+	local steady = Economy.upgradeEffect(UpgradeConfig.steady, data and data.upgrades.steady, 0)
+	local sizeWobble, sizeHit = Sizes.trackTuning(SizeConfig :: any, cloud.size, steady)
+
 	local challenge: Challenge = {
 		id = HttpService:GenerateGUID(false),
 		cloudId = cloudId,
@@ -220,9 +235,10 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 		lucky = paidLuck > 1,
 		startTime = t + CatchConfig.LeadIn,
 		seed = math.random(1, 2 ^ 30),
-		-- the starter cloud wobbles less and has a bigger net so the first catch is easy
-		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1),
-		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * net,
+		-- the starter cloud wobbles less and has a bigger net so the first catch is easy;
+		-- D52: bigger clouds wobble more with a smaller target; D53 Steady Hands calms the wobble
+		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1) * sizeWobble,
+		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * net * sizeHit,
 	}
 	-- a previous challenge still here was never submitted (the client dropped it); count it as abandoned so every
 	-- catchStarted has a matching catchResult and catch rates add up

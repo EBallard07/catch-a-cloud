@@ -15,6 +15,8 @@ local Tow = require(Shared:WaitForChild("Tow"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local TowConfig = require(Shared.Config:WaitForChild("TowConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
+local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
+local Economy = require(Shared:WaitForChild("Economy"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
@@ -54,9 +56,20 @@ local function rootOf(player: Player): BasePart?
 end
 
 -- Where tow `i` floats, relative to the root (+Z is behind a character).
+local BORROWED = -1 -- offset() index of the borrowed cloud's spot
+
 local function offset(i: number): CFrame
-	local spot = TowConfig.Spots[i] or TowConfig.Spots[#TowConfig.Spots]
+	local spot = if i == BORROWED
+		then (TowConfig :: any).BorrowedSpot
+		else TowConfig.Spots[i] or TowConfig.Spots[#TowConfig.Spots]
 	return CFrame.new(spot[1], spot[2], spot[3])
+end
+
+-- D53 Tow Rope: how many clouds this player can tow at once.
+local function maxTows(player: Player): number
+	local data = DataService.read(player)
+	local extra = Economy.upgradeEffect(UpgradeConfig.tow, data and data.upgrades.tow, 0)
+	return TowConfig.Max + math.clamp(math.floor(extra), 0, (TowConfig :: any).MaxExtra)
 end
 
 local function clearModels(s: State)
@@ -133,6 +146,7 @@ local function buildOne(player: Player, root: BasePart, entry: any, i: number, r
 	beam.Parent = primary
 	model:SetAttribute("Owner", player.UserId)
 	model:SetAttribute("Tier", entry.tier or "Common")
+	model:SetAttribute("Size", entry.size or "Little") -- D52
 	-- the attachments on the root go when the model does
 	model.Destroying:Connect(function()
 		target:Destroy()
@@ -166,7 +180,7 @@ local function rebuild(player: Player)
 	end
 	local b = s.borrowed
 	if b then
-		local m = buildOne(player, root, b.entry, TowConfig.Max + 1, BORROWED_COLOUR)
+		local m = buildOne(player, root, b.entry, BORROWED, BORROWED_COLOUR)
 		m.Name = "Borrowed_" .. player.UserId
 		m:SetAttribute("Owner", nil)
 		m:SetAttribute("BorrowedFrom", b.owner)
@@ -233,13 +247,14 @@ end
 -- room; otherwise the cloud just waits at home, unpenned.
 function TowService.begin(player: Player, uid: string?, cloud: any)
 	local s = stateOf(player)
-	if uid and Tow.add(TowConfig :: any, s.list, uid) then
+	local max = maxTows(player)
+	if uid and Tow.add(TowConfig :: any, s.list, uid, max) then
 		rebuild(player)
 		setSpeed(player, s)
-		feed(player, "start", cloud.cloudType, cloud.variant, cloud.tier, #s.list)
+		feed(player, "start", cloud.cloudType, cloud.variant, cloud.tier, #s.list, max, cloud.size)
 		Telemetry.event(player, "TowStart", #s.list)
 	else
-		feed(player, "waiting", cloud.cloudType, cloud.variant, cloud.tier)
+		feed(player, "waiting", cloud.cloudType, cloud.variant, cloud.tier, nil, nil, cloud.size)
 	end
 end
 
@@ -265,7 +280,7 @@ local function check(player: Player, s: State)
 	local b = s.borrowed
 	if b and b.model and b.model.PrimaryPart then
 		if (b.model.PrimaryPart.Position - root.Position).Magnitude > SNAP_DISTANCE then
-			b.model:PivotTo(root.CFrame * offset(TowConfig.Max + 1))
+			b.model:PivotTo(root.CFrame * offset(BORROWED))
 		end
 	end
 	if b and atHome and borrowedHome then

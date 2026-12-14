@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 local CloudNames = require(Shared:WaitForChild("CloudNames"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -87,6 +89,8 @@ local function cloudName(model: Model?, variant: string?): string
 	local typeId = model and model:GetAttribute("CloudType")
 	local def = if type(typeId) == "string" then CloudTypes[typeId] else nil
 	local typeName = if def then def.displayName else "Cloud"
+	-- D52: "Giant Sunny Cloud" (Little clouds keep their plain name)
+	typeName = Sizes.label(SizeConfig :: any, model and model:GetAttribute("Size"), typeName)
 	if variant then
 		typeName = variant .. " " .. typeName
 	end

@@ -15,6 +15,11 @@ local Pens = require(Shared:WaitForChild("Pens"))
 local Fuse = require(Shared:WaitForChild("Fuse"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Economy = require(Shared:WaitForChild("Economy"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local Transfer = require(Shared:WaitForChild("Transfer"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
+local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
@@ -33,7 +38,7 @@ local PenController = {}
 
 local player = Players.LocalPlayer
 local C = UiKit.Colors
-local ctx: any = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig }
+local ctx: any = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig, sizes = SizeConfig }
 
 local view: any = nil
 local boards: { [BasePart]: { label: TextLabel } } = {}
@@ -71,10 +76,11 @@ local function short(n: number): string
 end
 
 -- "Sunny:Golden:Epic" -> "Epic Golden Sunny Cloud", tier id, entry table
+-- D52: "Sunny:Golden:Epic:Giant" -> "Epic Golden Giant Sunny Cloud"
 local function describe(stack: string): (string, string, any)
-	local t, v, r = string.match(stack, "^(%w+):(%w+):(%w+)$")
+	local t, v, r, z = Transfer.parseStack(stack)
 	local def = t and (CloudTypes :: any)[t]
-	local name = if def then def.displayName else (t or "Cloud")
+	local name = Sizes.label(SizeConfig :: any, z, if def then def.displayName else (t or "Cloud"))
 	if v and v ~= "Normal" then
 		name = v .. " " .. name
 	end
@@ -82,7 +88,7 @@ local function describe(stack: string): (string, string, any)
 	if tier ~= "Common" then
 		name = tier .. " " .. name
 	end
-	return name, tier, { type = t, variant = if v ~= "Normal" then v else nil, tier = r }
+	return name, tier, { type = t, variant = if v ~= "Normal" then v else nil, tier = r, size = z }
 end
 
 local function invoke(name: string, ...: any): any
@@ -123,7 +129,9 @@ local function drawList()
 			name = name,
 			tier = tier,
 			n = n,
-			rate = Pens.penRate(ctx, entry, panelSlot, view.island and view.island.level),
+			-- D53 Pen Polish multiplies every pen, as the server counts it
+			rate = Pens.penRate(ctx, entry, panelSlot, view.island and view.island.level)
+				* Economy.upgradeEffect(UpgradeConfig.polish, view.upgrades and view.upgrades.polish, 1),
 		})
 	end
 	table.sort(rows, function(a, b)
@@ -185,9 +193,12 @@ local function drawList()
 			fuse.Activated:Connect(function()
 				local answer = invoke("FuseClouds", row.stack)
 				if answer and answer.ok then
-					local name = describe(
-						string.format("%s:%s:%s", answer.type, answer.variant or "Normal", answer.tier)
-					)
+					local name = describe(Transfer.stackKey({
+						type = answer.type,
+						variant = answer.variant,
+						tier = answer.tier,
+						size = answer.size, -- D52
+					}))
 					closePanel()
 					RevealUI.show(name, answer.tier)
 					if answer.gaveBack then

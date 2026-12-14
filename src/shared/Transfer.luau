@@ -15,7 +15,7 @@
 
 local Transfer = {}
 
-export type CloudCopy = { type: string, variant: string?, tier: string?, lucky: boolean? } -- tier: D31, nil = Common; lucky: D7
+export type CloudCopy = { type: string, variant: string?, tier: string?, lucky: boolean?, size: string? } -- tier: D31, nil = Common; lucky: D7; size: D52, nil = Little
 export type Bundle = { clouds: { CloudCopy }, decor: { [string]: number }, items: { [string]: number } }
 export type Offer = { clouds: { string }, decor: { [string]: number }, items: { [string]: number } }
 export type Entry = { to: number, kind: string, at: number, bundle: Bundle }
@@ -29,12 +29,31 @@ export type Config = {
 	cloudTypes: { [string]: any }, -- valid cloud type ids
 	variants: { [string]: any }, -- valid rare variants (Normal is nil)
 	tiers: { [string]: any }?, -- valid rarity tiers (D31); nil tier = the lowest
+	sizes: { [string]: any }?, -- valid cloud sizes (D52); nil size = the smallest
+	plainSize: string?, -- the smallest size, never saved
 }
 
 -- A cloud's stack key, "Sunny:Golden:Epic" (D31). Clients offer clouds by this
 -- key, so tiers of one kind never mix. A cloud with no tier is Common.
+-- D52: a cloud bigger than Little adds its size, "Sunny:Golden:Epic:Giant",
+-- so sizes never mix either and every older key still means a Little cloud.
 function Transfer.stackKey(c: any): string
-	return c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common")
+	local key = c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common")
+	return if type(c.size) == "string" then key .. ":" .. c.size else key
+end
+
+-- The parts of a stack key: type, variant ("Normal" for none), tier, size
+-- (nil for Little). Nil if the key is malformed.
+function Transfer.parseStack(stack: any): (string?, string?, string?, string?)
+	if type(stack) ~= "string" or #stack > 64 then
+		return nil, nil, nil, nil
+	end
+	local t, v, r = string.match(stack, "^(%w+):(%w+):(%w+)$")
+	if t then
+		return t, v, r, nil
+	end
+	local t4, v4, r4, s4 = string.match(stack, "^(%w+):(%w+):(%w+):(%w+)$")
+	return t4, v4, r4, s4
 end
 
 -- Older clients send "Sunny:Golden"; that means the Common one, never a rarer one.
@@ -237,7 +256,10 @@ function Transfer.bundleOf(data: any, offer: Offer): Bundle
 	local b: Bundle = { clouds = {}, decor = table.clone(offer.decor), items = table.clone(offer.items) }
 	for _, uid in offer.clouds do
 		local c = data.clouds[uid]
-		table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier, lucky = c.lucky })
+		table.insert(
+			b.clouds,
+			{ type = c.type, variant = c.variant, tier = c.tier, lucky = c.lucky, size = c.size }
+		)
 	end
 	return b
 end
@@ -308,7 +330,7 @@ function Transfer.add(
 	data: any,
 	b: Bundle,
 	cfg: Config,
-	addCloud: (any, string, number, number, string?, string?, boolean?) -> string?,
+	addCloud: (any, string, number, number, string?, string?, boolean?, string?) -> string?,
 	now: number,
 	cap: number,
 	refund: boolean?
@@ -316,7 +338,7 @@ function Transfer.add(
 	local cloudCap = if refund then cap + Transfer.REFUND_CLOUDS else cap + Transfer.ROOM
 	local room = if refund then Transfer.REFUND_ROOM else 0
 	for _, c in b.clouds do
-		addCloud(data, c.type, now, cloudCap, c.variant, c.tier, c.lucky)
+		addCloud(data, c.type, now, cloudCap, c.variant, c.tier, c.lucky, c.size)
 	end
 	for id, n in b.decor do
 		data.island.items[id] = Transfer.capAdd(data.island.items[id] or 0, n, cfg.decorMax + room)
@@ -403,7 +425,17 @@ function Transfer.cleanBundle(raw: any, cfg: Config): Bundle?
 				and #b.clouds < Transfer.MAX_CLOUDS * 2
 			then
 				local lucky = if c.lucky == true then true else nil
-				table.insert(b.clouds, { type = c.type, variant = c.variant, tier = c.tier, lucky = lucky })
+				-- D52: an unknown size reads as Little rather than losing the cloud
+				local size = if type(c.size) == "string"
+						and cfg.sizes
+						and cfg.sizes[c.size]
+						and c.size ~= cfg.plainSize
+					then c.size
+					else nil
+				table.insert(
+					b.clouds,
+					{ type = c.type, variant = c.variant, tier = c.tier, lucky = lucky, size = size }
+				)
 				any = true
 			end
 		end

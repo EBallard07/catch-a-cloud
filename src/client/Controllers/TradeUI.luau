@@ -9,6 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local Transfer = require(Shared:WaitForChild("Transfer"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
 
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
@@ -71,10 +74,14 @@ local function emptyOffer(): Offer
 end
 
 -- "Sunny:Golden" or "Sunny:Golden:Epic" (D31) -> "Epic Golden Sunny Cloud"
+-- D52: a fourth part is the size, "Sunny:Golden:Epic:Giant" -> "Epic Golden Giant Sunny Cloud"
 local function cloudName(kind: string): string
-	local t, v, r = string.match(kind, "^(%w+):(%w+):?(%w*)$")
+	local t, v, r, z = Transfer.parseStack(kind)
+	if not t then
+		t, v = string.match(kind, "^(%w+):(%w+)$")
+	end
 	local def = t and (CloudTypes :: any)[t]
-	local base = if def then def.displayName else (t or kind)
+	local base = Sizes.label(SizeConfig :: any, z, if def then def.displayName else (t or kind))
 	local name = if v and v ~= "Normal" then v .. " " .. base else base
 	return if r and r ~= "" and r ~= "Common" then r .. " " .. name else name
 end
@@ -105,7 +112,7 @@ local function bundleSummary(b: any): string
 	end
 	local kinds = {}
 	for _, c in b.clouds or {} do
-		table.insert(kinds, c.type .. ":" .. (c.variant or "Normal") .. ":" .. (c.tier or "Common"))
+		table.insert(kinds, Transfer.stackKey(c))
 	end
 	return summary({ clouds = kinds, decor = b.decor, items = b.items })
 end

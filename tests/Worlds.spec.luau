@@ -247,7 +247,7 @@ tests["Worlds: D36 the grown plaza's zones fit and keep apart"] = function()
 	assert(#problems == 0, table.concat(problems, "; "))
 	assert(Worlds.plazaReach(plaza) <= cfg.HubReach, "plaza inside the hub reach")
 	assert(Worlds.plazaReach(plaza) < cfg.PlazaFallReach, "a fall off the edge lands back on the plaza")
-	assert(#plaza.stalls == 4, "four shop stalls")
+	assert(#plaza.stalls == 5, "five stalls (four shops and the D54 Sky Boutique)")
 	local x, z = Worlds.zoneCentre({ angle = 90, dist = 10 })
 	assert(math.abs(x) < 1e-9 and math.abs(z - 10) < 1e-9, "angle 90 is +Z")
 	local bad = Worlds.plazaProblems({

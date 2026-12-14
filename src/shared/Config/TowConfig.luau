@@ -16,12 +16,19 @@ local TowConfig = {
 	-- (x right, y up, z behind). Up and beside you like a pet, so it never
 	-- hides you from the camera; the left one sits above the pet (-2.8, 1.6).
 	Size = 2.6,
+	-- D53 Tow Rope adds up to MaxExtra more clouds on the rope (Max + 5 = 8)
+	MaxExtra = 5,
 	Spots = {
 		{ 3, 3, 0.5 },
 		{ -3, 4.4, 1.2 },
 		{ 0, 5, 2 },
-		{ 0, 7.8, 2.8 }, -- a borrowed cloud (D31 S5) floats highest, on a pink rope
+		{ 3.4, 6.4, 2.6 },
+		{ -3.4, 7, 3 },
+		{ 0, 8, 3.6 },
+		{ 3, 9.2, 4.2 },
+		{ -3, 9.8, 4.6 },
 	} :: { { number } },
+	BorrowedSpot = { 0, 11.6, 5 }, -- a borrowed cloud (D31 S5) floats highest, on a pink rope
 }
 
 return TowConfig

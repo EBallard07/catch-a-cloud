@@ -23,6 +23,9 @@ local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local PenConfig = require(Shared.Config:WaitForChild("PenConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 
 local BoostService = require(script.Parent:WaitForChild("BoostService"))
@@ -43,17 +46,32 @@ local ctx = DataSchema.penCtx()
 -- boost in use is kept here, so a change first settles every pen at the old
 -- rate (see settleBoost) and only then earns at the new one.
 local boostOf: { [Player]: number } = {}
+local polishOf: { [Player]: number } = {} -- D53 Pen Polish, cached from the save
 -- D7 Extra Pen: pens the pass opens for each player (read from BoostService)
 local extraOf: { [Player]: number } = {}
+-- D53 Pen Polish: the income multiplier a save's polish level gives.
+local function polishFrom(data: any): number
+	return Economy.upgradeEffect(UpgradeConfig.polish, data and data.upgrades.polish, 1)
+end
+
 local function ctxFor(player: Player?): any
 	local boost = if player then boostOf[player] else nil
 	local extra = if player then extraOf[player] else nil
-	if (not boost or boost == 1) and not extra then
+	local polish = if player then polishOf[player] else nil
+	if player and polish == nil then
+		local data = DataService.read(player)
+		if data then
+			polish = polishFrom(data)
+			polishOf[player] = polish
+		end
+	end
+	if (not boost or boost == 1) and not extra and (not polish or polish == 1) then
 		return ctx
 	end
 	local c = table.clone(ctx :: any)
 	c.boost = boost
 	c.extra = extra
+	c.polish = polish
 	return c
 end
 
@@ -123,7 +141,8 @@ end
 -- The cloud model for a save entry, `size` studs across (Codex art or a
 -- stand-in). Anchored; TowService unanchors and welds it to tow it.
 function PenService.cloudModel(entry: any, size: number?): Model
-	local want = size or CLOUD_SIZE
+	-- D52: bigger clouds sit a little bigger in pens and on tow ropes
+	local want = (size or CLOUD_SIZE) * Sizes.def(SizeConfig :: any, entry.size).penScale
 	local def = (CloudTypes :: any)[entry.type]
 	local model = Assets.clone("Clouds/" .. entry.type) :: Model?
 	if model then
@@ -679,6 +698,32 @@ function PenService.padPosition(player: Player, slot: any): Vector3?
 	return plot and plot.Position
 end
 
+-- D53: after a Pen Polish purchase, pens keep what they made at the old rate,
+-- then earn at the new one (UpgradeService calls this).
+function PenService.settlePolish(player: Player)
+	local data = DataService.read(player)
+	if not data then
+		return
+	end
+	local new = polishFrom(data)
+	if new == (polishOf[player] or 1) then
+		polishOf[player] = new
+		return
+	end
+	local old = ctxFor(player)
+	local t = now()
+	DataService.update(player, function(d)
+		for slot, pen in d.pens do
+			if not (paused[player] and paused[player][slot]) then
+				pen.pending = Pens.held(old, d, pen, t, slot)
+				pen.since = t
+			end
+		end
+	end)
+	polishOf[player] = new
+	PenService.build(player)
+end
+
 -- The cloud rate for a save entry (the visitor pen uses it).
 function PenService.rate(entry: any): number
 	return Pens.rate(ctx, entry)
@@ -782,6 +827,7 @@ function PenService.start()
 		visitors[player] = nil
 		boostOf[player] = nil
 		extraOf[player] = nil
+		polishOf[player] = nil
 		clearRanch(player)
 	end)
 	-- D7: a pass bought (or its owner's join) changes the pen boost. Pens first

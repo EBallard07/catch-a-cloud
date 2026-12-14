@@ -280,8 +280,8 @@ local WorldConfig = {
 			BubbleBay = "FieldLobe",
 		},
 		gateInset = 16,
-		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall")
-		stalls = { "Movement", "Pets", "Cosmetics", "Boosts" },
+		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall"; the D54 Boutique stall is tagged "BoutiqueStall")
+		stalls = { "Movement", "Pets", "Cosmetics", "Boosts", "Boutique" },
 		-- the bounce course: pads climbing along its arc, then a high deck
 		coursePads = { 3, 8, 13, 18 }, -- each pad's top above the plaza, in studs
 		deckHeight = 24,

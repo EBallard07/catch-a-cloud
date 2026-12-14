@@ -161,6 +161,7 @@ local NAMES = {
 	Showcase = "Island of the Hour",
 	GiftPost = "Gift Post",
 	Market = "Sky Market",
+	Boutique = "Sky Boutique",
 	Course = "Bounce Course",
 	CatchField = "Catch Field",
 	Obby = "Sky Obby",
@@ -266,7 +267,13 @@ local function buildMarket(zone: any, c: Vector3, top: number, folder: Instance)
 			}, folder)
 		counter:SetAttribute("Shop", shop)
 		counter:SetAttribute("PlazaZone", zone.id)
-		CollectionService:AddTag(counter, "ShopStall")
+		if shop == "Boutique" then
+			-- D54: opens the Inventory's Boutique tab (BoutiqueUI), not the Sky Shop
+			CollectionService:AddTag(counter, "BoutiqueStall")
+			label(NAMES.Boutique, counter)
+		else
+			CollectionService:AddTag(counter, "ShopStall")
+		end
 		if i == 1 then
 			label(NAMES.Market, counter)
 		end

@@ -47,10 +47,8 @@ function Fuse.fuse(
 	exclude: { [string]: boolean }?,
 	giveBack: boolean?
 ): (string?, string?)
-	if type(stack) ~= "string" or #stack > 64 then
-		return nil, "bad_stack"
-	end
-	local cloudType, variant, tier = string.match(stack, "^(%w+):(%w+):(%w+)$")
+	-- D52: a fourth part is the cloud's size; the fused cloud keeps it
+	local cloudType, variant, tier, size = Transfer.parseStack(stack)
 	if not (cloudType and variant and tier) or not Rarity.isTier(rarity, tier) then
 		return nil, "bad_stack"
 	end
@@ -77,6 +75,7 @@ function Fuse.fuse(
 		variant = if variant ~= "Normal" then variant else nil,
 		tier = nextTier, -- never Common: the lowest result is Uncommon
 		lucky = if lucky then true else nil,
+		size = size,
 	}
 	return uid, nextTier
 end

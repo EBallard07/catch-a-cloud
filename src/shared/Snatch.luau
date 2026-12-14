@@ -127,7 +127,7 @@ function Snatch.start(cfg: Config, st: State, a: Attempt, slot: string?, entry: 
 		borrower = a.borrower,
 		uid = a.uid,
 		slot = slot,
-		entry = { type = entry.type, variant = entry.variant, tier = entry.tier },
+		entry = { type = entry.type, variant = entry.variant, tier = entry.tier, size = entry.size },
 		phase = "tow",
 		started = now,
 		visitStart = nil,
