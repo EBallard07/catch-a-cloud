@@ -39,6 +39,7 @@ local order = {
 	"TradeService",
 	"PlayService",
 	"PlazaService", -- D42: the Plaza obby, minigames and Easter eggs
+	"BoutiqueService", -- D54: the Sky Boutique (Roblox Marketplace wearables, try-on)
 	"CompanionService", -- D43: companion pets earned from goals and events
 }
 

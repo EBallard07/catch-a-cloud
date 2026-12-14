@@ -54,6 +54,7 @@ local specs = {
 	require("./Boosts.spec"),
 	require("./LuckyClouds.spec"),
 	require("./Sizes.spec"),
+	require("./Boutique.spec"),
 }
 
 local passed, failed = 0, 0

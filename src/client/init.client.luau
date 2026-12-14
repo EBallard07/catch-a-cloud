@@ -42,6 +42,7 @@ local order = {
 	"ChatTagController", -- D7: VIP and Supporter chat names
 	"BuildingsController", -- D37: island building news
 	"ShopUI",
+	"BoutiqueUI", -- D54: the Sky Boutique shelf (drawn inside the Inventory)
 	"InventoryUI", -- D44: everything you own in one window
 	"CompanionController", -- D43: companion pets
 	"TradeUI",

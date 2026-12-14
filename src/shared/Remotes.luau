@@ -64,6 +64,9 @@ local DEFINITIONS = {
 	KingdomAct = "RemoteFunction", -- client -> server: ("style", pieceId, styleId) | ("all", styleId) | ("buy", styleId) | ("colour", "wall"|"roof"|"trim", index) -> { ok, reason? } the Cloud Kingdom (D47, D48)
 	CollectPond = "RemoteFunction", -- client -> server: () -> { ok, reason?, fluff? } tap your Fluff Pond (D37)
 	IslandFeed = "RemoteEvent", -- server -> one client: (kind, ...) island building news: ("bridge", paid) | ("pond", fluff) | ("palace", { sunbeams, fluff }) | ("nursery") | ("telescope", worldId, position, cloudType) | ("vane", seconds) (D37) | ("style", styleId) a castle style was earned by play (D48)
+	BoutiqueList = "RemoteFunction", -- client -> server: () -> { enabled, items = { { assetId, name, price, typeName, owned, worn } } } the Sky Boutique shelf with live Marketplace info (D54)
+	BoutiqueTryOn = "RemoteFunction", -- client -> server: (assetId) -> { ok, reason?, worn? } try on or wear a listed item, looks only (D54)
+	BoutiqueTakeOff = "RemoteFunction", -- client -> server: (assetId) -> { ok, reason?, worn? } take a boutique item off (D54)
 	BoostFeed = "RemoteEvent", -- server -> one client: ({ paidLuck, serverLuckUntil?, serverLuckBy?, owned, luckOffered } | { chest = { sunbeams, fluff } }) paid luck now, for the odds shown (D7)
 }
 

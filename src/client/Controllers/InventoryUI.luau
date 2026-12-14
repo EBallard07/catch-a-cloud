@@ -4,8 +4,8 @@
 -- glide), Pets (companions, D43), Looks (trails, auras, pet and island
 -- colours) and Boutique. Wear and Take off go through the same EquipItem
 -- remote as the shop; the server checks ownership (ShopService).
--- The Boutique tab only says it is coming: Roblox catalog items for Robux need
--- Emile's own yes on the item list and on going live.
+-- The Boutique tab is BoutiqueUI (D54): real Roblox Marketplace items, shown
+-- only once BoutiqueConfig is enabled with Emile's yes on the item list.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +20,7 @@ local Controllers = script.Parent
 local ViewStore = require(Controllers:WaitForChild("ViewStore"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local ShopUI = require(Controllers:WaitForChild("ShopUI"))
+local BoutiqueUI = require(Controllers:WaitForChild("BoutiqueUI"))
 
 local InventoryUI = {}
 
@@ -144,12 +145,7 @@ local function fill(tab: string)
 	local page = pages[tab]
 	clear(page)
 	if tab == "Boutique" then
-		label(
-			page,
-			"The Sky Boutique is coming: real Roblox items you can wear everywhere. It isn't open yet.",
-			80,
-			C.Ink
-		)
+		BoutiqueUI.fill(page)
 		return
 	end
 	if tab == "Pets" then
