@@ -82,7 +82,7 @@ end
 -- the Sunbeam and fluff counters, smaller than before, instead of across the
 -- top middle of the screen.
 local TOAST_SHOWN = UDim2.fromOffset(34, 66)
-local TOAST_HIDDEN = UDim2.new(0, -420, 0, 66)
+local TOAST_HIDDEN = UDim2.fromOffset(-420, 66)
 
 -- A toast that slides in under the counters, its outline tinted by `color`.
 function HudController.showFeedback(text: string, color: Color3?, seconds: number?)
