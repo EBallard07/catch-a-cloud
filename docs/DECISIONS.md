@@ -102,7 +102,7 @@ products or destructive edits. Each still needs its own named yes.
 | L3 | Launch playtest gate (changes D21 gate for launch) | Approved (2026-12-14) | A: 4-player Studio runs (Mon, Fri) plus the real-phone test on Sat 19 Dec with Emile and 1 to 3 friends. The full D21 gate becomes a post-launch check | Launch plan |
 | L4 | Codex art cut-off | Approved (2026-12-14) | A: art freeze Thu 17 Dec end of day (PT); later art ships in an update | Launch plan |
 | L5 | Limited pet event dates (D43) | Approved (2026-12-14) | A: Snow Festival 20 Dec 2026 to 3 Jan 2027; Bubble Otter keeps 1 to 15 Apr 2027 | Launch plan |
-| L6 | Sunbeam prices | Approved (2026-12-14) | A: one tuning day with a first-hour Lune sim; Emile approves the resulting price table | Launch plan |
+| L6 | Sunbeam prices | Approved (2026-12-14); table approved 2026-12-14 | A: tuning day with `tools/economy-sim`. Emile chose "Approve as proposed" on "Approve the launch price table as proposed?" (08:32 UTC). Table: https://claude.ai/artifact/37VCS9nh865Lv5tPLScrgG. Island levels 3 to 10: 10k, 35k, 100k, 250k, 600k, 2.5M, 4M, 6M; net 1k, 20k, 150k, 600k, 2M; D53 tracks as in the table; decor x10 past the first three; Sunbeam wearables and coils x10; castle styles 25k and 120k. Catch counts, fluff, rates, odds unchanged | PR 40 (D53 tracks in PR 41) |
 | L7 | Sky Boutique (D44 B) | Approved (2026-12-14) | A: deferred until after launch | — |
 | L8 | Store page and rating | Approved (2026-12-14) | A: Claude drafts description, thumbnails and suggested questionnaire answers; Emile answers the questionnaire and uploads | Launch plan |
 
@@ -366,6 +366,7 @@ Recorded 2026-12-14 from Emile's playtest ("there are barely any clouds spawning
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | L6 price table approved ("Approve as proposed", 08:32 UTC) and built in PR 40: Sunbeam prices raised so they run out about when each level's catch count is met; pacing tests now follow the sim. L5: Snow Festival 20 Dec 2026 to 3 Jan 2027 (PT). |
 | 2026-12-14 | Launch war room L1 to L8: Emile approved the 7-day plan with L2 changed to option B (three passes at launch); the rest as recommended. |
 | 2026-12-09 | Emile answered the overnight report: merges of fixes and docs count as approval, new decisions still need his words; Robux war room (D6 to D8) deferred until after the playtest gate; D29 layout kept until two-player tests; one private tester-only place approved (D14, partial); no strict type check in CI. |
 | 2026-12-09 | Emile chose "Merges count as approval": everything built in PRs #2 to #10 is approved as built, except Robux products (D6 to D8) and actions that need their own yes. Statuses updated in the glance table and register. |
