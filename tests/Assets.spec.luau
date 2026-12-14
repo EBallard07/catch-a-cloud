@@ -328,10 +328,10 @@ tests["Assets: a broken optional model is reported (D29)"] = function()
 	)
 	expectProblem(
 		problems(function(t)
-			t.Decor.Lamp.PrimaryPart.Size = Vector3.new(9, 5, 2)
+			t.Decor.Lamp.PrimaryPart.Size = Vector3.new(18, 5, 2)
 			t.Decor.Lamp.PrimaryPart.PivotOffset = CFrame.new(0, -2.5, 0)
 		end),
-		"Decor/Lamp is 9.0 studs across"
+		"Decor/Lamp is 18.0 studs across"
 	)
 	expectProblem(
 		problems(function(t)

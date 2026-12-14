@@ -22,7 +22,9 @@ Every slot below works the moment the model is on the shelf: no code change.
 | `Templates/Plants/<Id>` (3) | bottom | | simple parts |
 | `Templates/Nimbus` | centre | parts `EyeL`, `EyeR` (they blink by squashing flat) | code parts |
 | `Templates/Pets/<CloudType>` | centre | about 2.5 studs; parts named `Puff` shimmer on Rainbow pets | code parts |
-| `Templates/Decor/<DecorId>` (9) | bottom | front -Z, at most 7 studs across | code shapes |
+| `Templates/Decor/<DecorId>` (19) | bottom | front -Z, at most 16 studs across at scale 1 (lobe gardens draw it 1.5x); colours kept; a child `Spin` model is reserved for moving parts | code shapes |
+| `Templates/Kingdom/<PieceId>` (11, D46-D51) | bottom centre | front -Z faces the island centre; parts named `Wall*`/`Roof*`/`Trim*` are recoloured per style; roof versions in child models `Roof_Cone`, `Roof_Dome`, `Roof_Puff`, `Roof_Flat`; the Moat's water part is named `Pond` ([art brief](https://claude.ai/artifact/SRcEvtGkLvuN3xV2RcuK4u), approved 2026-12-14) | code stand-ins (`KingdomBuilder`) |
+| `Templates/Scenery/<Kind>` (10): `Tree`, `BlossomTree`, `PineTree`, `Bush`, `Flowers`, `SunFlower`, `Mushroom`, `Rock`, `CloudTuft`, `LampPost` | bottom | 12 parts or fewer; scaled 1.5 to 2.4x at random | code shapes (`SceneryBuilder`) |
 | `Templates/Collectables/<Id>` | hats: bottom | hats weld on the head | code stand-ins |
 | `Templates/Storm/StormKing` | centre | optional `Face` + `FaceSad` (both needed for the swap) | code parts |
 | `Templates/Plaza/<Slot>` (D36): `Ground`, `Stage`, `Showcase`, `GiftPost`, `Stall` (or `Stall_<Shop>`), `JellyPad`, `CourseDeck` | bottom centre; `JellyPad`, `CourseDeck`, `Ground`: centre of the top face | front -Z faces the plaza centre; named parts `Floor`, `Board`, `Post`, `Counter`, `Pad`, `Deck` ([art brief](https://claude.ai/artifact/7sX8RrKQdCyRLCRisZcA1M)) | code stand-ins (`PlazaBuilder`) |
