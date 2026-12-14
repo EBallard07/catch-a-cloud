@@ -11,8 +11,6 @@ type Config = {
 	Levels: { Level },
 	LevelPoints: number,
 	BookPoints: number,
-	SlotRows: { { d: number, count: number } }?,
-	SlotChord: number?,
 }
 type Item = { id: string, price: number, points: number }
 type Decor = { Items: { [string]: Item }, MaxOwned: number }
@@ -198,27 +196,44 @@ end
 -- Where decor slot `n` sits, as studs outward (away from the shared island)
 -- and to the right, from the home island's top centre (D27 S5). Slots 1 and 2
 -- are the back corners of the home top, beside the spawn pad and clear of the
--- six plots; the rest fill the land rows (IslandConfig.SlotRows) nearest
--- first, each row centred on the outward line. Returns also the row's
--- distance (0 for the home top).
-function Island.slotOffset(cfg: Config, n: number): (number, number, number)
+-- six plots. D49: the rest are dealt in turn to five gardens, the castle
+-- courtyard (`cfg.Courtyard`) and one per lobe (`cfg.Lobes`). Returns also the
+-- garden: 0 the home top, 1 the courtyard, 2 and up each lobe.
+function Island.slotOffset(cfg: any, n: number): (number, number, number)
 	if n <= 2 then
 		return -7, if n == 1 then -12 else 12, 0
 	end
-	local rows = cfg.SlotRows or { { d = 22, count = 3 } }
-	local chord = cfg.SlotChord or 11
-	local i = n - 2
-	for _, row in rows do
-		if i <= row.count then
-			local step = 2 * math.asin(chord / 2 / row.d)
-			local angle = (i - (row.count + 1) / 2) * step
-			return row.d * math.cos(angle), row.d * math.sin(angle), row.d
-		end
-		i -= row.count
+	local court = cfg.Courtyard or {}
+	local lobes = cfg.Lobes or {}
+	local gardens = 1 + #lobes
+	local i = n - 3 -- 0-based past the top
+	local garden = i % gardens -- 0 the courtyard, k the k-th lobe
+	local nth = i // gardens + 1 -- this slot's place in its garden
+	local perLobe = cfg.GardenSlots or 4
+	-- once the lobes are full, the rest go to the courtyard
+	if garden > 0 and nth > perLobe then
+		local extra = i - gardens * perLobe
+		garden = 0
+		nth = perLobe + 1 + extra
 	end
-	-- past the last row: stack beyond it (never reached with the shipped config)
-	local last = rows[#rows]
-	return last.d + i * chord, 0, last.d + i * chord
+	if garden == 0 then
+		local spot = court[nth] or court[#court] or { angle = 0, d = 26 }
+		local a = math.rad(spot.angle)
+		return spot.d * math.cos(a), spot.d * math.sin(a), 1
+	end
+	local lobe = lobes[garden]
+	local la = math.rad(lobe.angle)
+	local cx, cy = lobe.d * math.cos(la), lobe.d * math.sin(la)
+	local around = la + math.rad(45 + (nth - 1) * 90)
+	local r = cfg.GardenRadius or 20
+	return cx + r * math.cos(around), cy + r * math.sin(around), 1 + garden
+end
+
+-- How much bigger decor is drawn at slot `n` (D49: decor in the lobe
+-- gardens is bigger; the home top and the castle courtyard keep size 1).
+function Island.slotScale(cfg: any, n: number): number
+	local _, _, garden = Island.slotOffset(cfg, n)
+	return if garden >= 2 then (cfg.DecorScale or 1) else 1
 end
 
 -- The lowest empty slot this level has, or nil when every slot is full.
@@ -258,8 +273,9 @@ function Island.floatingClouds(data: any, max: number): { { cloudType: string, v
 	return out
 end
 
--- Island Score = level x LevelPoints + decor points + BookPoints per Cloud Book entry + Hearts.
-function Island.score(data: any, cfg: Config, decor: Decor): number
+-- Island Score = level x LevelPoints + decor points + BookPoints per Cloud Book entry + Hearts,
+-- plus `extra` (D48: the castle styles a save has, from Kingdom.points).
+function Island.score(data: any, cfg: Config, decor: Decor, extra: number?): number
 	local entries = 0
 	if type(data.book) == "table" then
 		for _, n in data.book do
@@ -273,6 +289,7 @@ function Island.score(data: any, cfg: Config, decor: Decor): number
 		+ Island.decorPoints(island, decor)
 		+ entries * cfg.BookPoints
 		+ island.hearts
+		+ (extra or 0)
 end
 
 local function count(value: any, max: number): number

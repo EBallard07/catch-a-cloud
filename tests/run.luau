@@ -26,6 +26,7 @@ local specs = {
 	require("./SixWorlds.spec"),
 	require("./CloudSpots.spec"),
 	require("./Scenery.spec"),
+	require("./Kingdom.spec"),
 	require("./UiMath.spec"),
 	require("./CloudNames.spec"),
 	require("./SoundConfig.spec"),

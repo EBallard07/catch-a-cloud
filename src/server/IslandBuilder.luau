@@ -29,10 +29,6 @@ local IslandBuilder = {}
 local GRASS = Color3.fromRGB(118, 214, 120)
 local GRASS_LIGHT = Color3.fromRGB(150, 228, 140)
 local ROCK = Color3.fromRGB(176, 150, 128)
-local WATER = Color3.fromRGB(110, 200, 255)
-local STONE = Color3.fromRGB(245, 240, 232)
-local ROOF = Color3.fromRGB(255, 150, 200)
-local WOOD = Color3.fromRGB(196, 150, 104)
 
 local TOP_RADIUS = IslandConfig.TopRadius
 local RING_STEP = IslandConfig.RingStep
@@ -114,22 +110,23 @@ local function rgb(c: { number }): Color3
 end
 
 -- Builds one shape (DecorShapes) standing at `base`, its front facing `faceTo`.
-local function buildShape(pieces: { DecorShapes.Piece }, base: CFrame, parent: Instance)
+local function buildShape(pieces: { DecorShapes.Piece }, base: CFrame, parent: Instance, scale: number?)
+	local k = scale or 1
 	for _, piece in pieces do
-		local size = Vector3.new(piece.size[1], piece.size[2], piece.size[3])
-		local cf = base * CFrame.new(piece.at[1], piece.at[2], piece.at[3])
+		local size = Vector3.new(piece.size[1], piece.size[2], piece.size[3]) * k
+		local cf = base * CFrame.new(piece.at[1] * k, piece.at[2] * k, piece.at[3] * k)
 		local shape = Enum.PartType.Block
 		if piece.shape == "Ball" then
 			shape = Enum.PartType.Ball
 		elseif piece.shape == "Cylinder" then
 			-- a Roblox cylinder lies along X; stand it up
 			shape = Enum.PartType.Cylinder
-			size = Vector3.new(piece.size[2], piece.size[1], piece.size[3])
+			size = Vector3.new(piece.size[2], piece.size[1], piece.size[3]) * k
 			cf *= CFrame.Angles(0, 0, math.rad(90))
 		elseif piece.shape == "Disc" then
 			-- a cylinder whose round face looks to the front
 			shape = Enum.PartType.Cylinder
-			size = Vector3.new(piece.size[3], piece.size[2], piece.size[1])
+			size = Vector3.new(piece.size[3], piece.size[2], piece.size[1]) * k
 			cf *= CFrame.Angles(0, math.rad(90), 0)
 		end
 		part({
@@ -167,6 +164,7 @@ function IslandBuilder.buildDecor(
 	for n = 1, Island.slots(IslandConfig :: any, island.level) do
 		local pos = IslandBuilder.slotPosition(centre, outward, n)
 		local base = CFrame.lookAt(pos, Vector3.new(look.X, pos.Y, look.Z))
+		local scale = Island.slotScale(IslandConfig :: any, n) -- D49: garden decor is bigger
 		local itemId = island.decor[tostring(n)]
 		local shape = itemId and DecorShapes.Items[itemId]
 		local slot = Instance.new("Model")
@@ -185,14 +183,17 @@ function IslandBuilder.buildDecor(
 						d.Anchored = true
 					end
 				end
+				if scale ~= 1 then
+					art:ScaleTo(scale)
+				end
 				art:PivotTo(base)
 				art.Name = "Art"
 				art.Parent = slot
 			else
-				buildShape(shape, base, slot)
+				buildShape(shape, base, slot, scale)
 			end
 		else
-			buildShape(DecorShapes.Slot, base, slot)
+			buildShape(DecorShapes.Slot, base, slot, scale)
 			for _, p in slot:GetChildren() do
 				if p:IsA("BasePart") then
 					p.CanCollide = false
@@ -382,6 +383,11 @@ local function buildScenery(model: Model, centre: Vector3, front: Vector3, seed:
 	local outward = outwardOf(front)
 	local land = Island.landSpots(IslandConfig :: any, centre.X, centre.Y, centre.Z, outward.X, outward.Z)
 	local keepOut = { { x = centre.X, z = centre.Z, r = cfg.keepCentre } }
+	-- D49: the lobe gardens stay clear for decor
+	local gardenClear = IslandConfig.GardenRadius + IslandConfig.MaxDecorReach * IslandConfig.DecorScale + 4
+	for i = 2, #land do
+		table.insert(keepOut, { x = land[i].x, z = land[i].z, r = gardenClear })
+	end
 	local pathFrom = cfg.keepCentre - 14
 	local lanes = IslandBuilder.homeLanes(centre, front, pathFrom, FULL_RADIUS - 1)
 	local used = 0
@@ -452,87 +458,7 @@ function IslandBuilder.build(
 			zoneSign(pos, levelForSlot(n), folder)
 		end
 	end
-	-- the pond, tier and palace keep the spots they had on level 10 land
-	local far = TOP_RADIUS + (IslandConfig.MaxLevel - 1) * RING_STEP
-	-- a point `d` studs out, `degrees` to the right of the outward line
-	local function at(d: number, degrees: number): Vector3
-		local a = math.rad(degrees)
-		return centre + (outward * math.cos(a) + right * math.sin(a)) * d
-	end
-	if level >= 5 then
-		-- a pond with a waterfall pouring off the far edge
-		local pondCfg = IslandConfig.Pond
-		local pond = at(pondCfg.d, pondCfg.angle) -- beside the decor rows, never on them
-		part({
-			Name = "Pond",
-			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(0.4, pondCfg.radius * 2, pondCfg.radius * 2),
-			CFrame = CFrame.new(pond.X, top + 0.15, pond.Z) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = WATER,
-			Material = Enum.Material.Glass,
-			Transparency = 0.2,
-			CanCollide = false,
-		}, folder)
-		local edge = at(FULL_RADIUS + 2, pondCfg.angle)
-		part({
-			Name = "Waterfall",
-			Size = Vector3.new(5, 26, 0.6),
-			CFrame = CFrame.lookAt(
-				Vector3.new(edge.X, top - 13, edge.Z),
-				Vector3.new(centre.X, top - 13, centre.Z)
-			),
-			Color = WATER,
-			Material = Enum.Material.Neon,
-			Transparency = 0.35,
-			CanCollide = false,
-			CastShadow = false,
-		}, folder)
-	end
-	if level >= 8 then
-		-- a second floating tier, higher up, reached by a little bridge
-		-- off to the side, outside the decor rows: its rock reaches down to the ground
-		local tier = at(far + 2, IslandConfig.TierAngle)
-		local tierTop = top + 10
-		blob(tier, 22, tierTop, GRASS_LIGHT, folder)
-		local foot = at(far - 6, IslandConfig.TierAngle + 10)
-		local span = (Vector3.new(tier.X, tierTop, tier.Z) - Vector3.new(foot.X, top, foot.Z))
-		local mid = Vector3.new(foot.X, top, foot.Z) + span / 2
-		part({
-			Name = "Bridge",
-			Size = Vector3.new(5, 0.6, span.Magnitude),
-			CFrame = CFrame.lookAt(mid, mid + span),
-			Color = WOOD,
-		}, folder)
-		if level >= 10 then
-			-- the Sky Palace on the upper tier
-			local base = Vector3.new(tier.X, tierTop, tier.Z)
-			part({
-				Name = "Palace",
-				Size = Vector3.new(10, 8, 10),
-				CFrame = CFrame.new(base + Vector3.new(0, 4, 0)),
-				Color = STONE,
-			}, folder)
-			for _, offset in
-				{ Vector3.new(6, 0, 6), Vector3.new(-6, 0, 6), Vector3.new(6, 0, -6), Vector3.new(-6, 0, -6) }
-			do
-				part({
-					Name = "Tower",
-					Shape = Enum.PartType.Cylinder,
-					Size = Vector3.new(14, 4, 4),
-					CFrame = CFrame.new(base + offset + Vector3.new(0, 7, 0))
-						* CFrame.Angles(0, 0, math.rad(90)),
-					Color = STONE,
-				}, folder)
-				part({
-					Name = "Roof",
-					Shape = Enum.PartType.Ball,
-					Size = Vector3.one * 4.6,
-					CFrame = CFrame.new(base + offset + Vector3.new(0, 14.5, 0)),
-					Color = ROOF,
-				}, folder)
-			end
-		end
-	end
+	-- D51: the pond, tier and palace are castle pieces now (KingdomBuilder)
 	local n = #folder:GetChildren()
 	folder.Parent = model
 	buildScenery(model, centre, front, seed)

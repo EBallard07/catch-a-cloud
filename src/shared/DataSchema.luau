@@ -47,10 +47,14 @@ local PlazaConfig = if script
 local WorldConfig = if script
 	then require(script.Parent.Config.WorldConfig)
 	else require("./Config/WorldConfig")
+local Kingdom = if script then require(script.Parent.Kingdom) else require("./Kingdom")
+local KingdomConfig = if script
+	then require(script.Parent.Config.KingdomConfig)
+	else require("./Config/KingdomConfig")
 
 local DataSchema = {}
 
-DataSchema.VERSION = 1
+DataSchema.VERSION = 2 -- D50 (2026-12-14): version 2 adds the Cloud Kingdom record
 DataSchema.PLOT_COUNT = 6
 DataSchema.STARTING_PLOTS = 3
 DataSchema.CLOUD_TYPES = {
@@ -127,6 +131,7 @@ export type Data = {
 	plaza: PlazaPlay.State, -- D42: the Plaza obby, Easter eggs and today's play fluff
 	companions: Companions.State, -- D43: companion pets owned, the one following you, event counters
 	buildings: { pondSince: number, palaceDay: number }, -- D37: Fluff Pond clock (0 = not started), last Palace chest UTC day
+	kingdom: Kingdom.State, -- D50: castle styles per piece, Sunbeam styles bought, castle colours
 	book: { [string]: number }, -- D23 Cloud Book: "Sunny:Golden" -> times caught
 	quests: { { id: string, progress: number } }, -- D24 Sky Quests on screen now
 	questsDone: number,
@@ -186,6 +191,7 @@ function DataSchema.template(): Data
 		},
 		purchases = {},
 		buildings = { pondSince = 0, palaceDay = 0 },
+		kingdom = Kingdom.template(),
 		plaza = PlazaPlay.template(),
 		companions = Companions.template(),
 		book = {},
@@ -460,6 +466,8 @@ local function repair(data: any)
 	end
 	-- D42: the plaza table keeps known eggs and sane numbers
 	data.plaza = PlazaPlay.clean(data.plaza, PlazaConfig)
+	-- D50: known pieces and styles, Sunbeam styles only as bought, colours in range
+	data.kingdom = Kingdom.clean(data.kingdom, KingdomConfig)
 	-- D43: known companions only, and the one following you must be owned
 	data.companions = Companions.clean(data.companions, CompanionConfig)
 	-- D31: pens hold only open slots and clouds the player owns, one pen each
@@ -556,6 +564,14 @@ function DataSchema.validate(data: any): (boolean, string?)
 		or (data.companions.equipped ~= nil and type(data.companions.equipped) ~= "string")
 	then
 		return false, "bad_companions"
+	end
+	if
+		type(data.kingdom) ~= "table"
+		or type(data.kingdom.styles) ~= "table"
+		or type(data.kingdom.owned) ~= "table"
+		or type(data.kingdom.colours) ~= "table"
+	then
+		return false, "bad_kingdom"
 	end
 	if type(data.book) ~= "table" then
 		return false, "bad_book"
@@ -716,8 +732,17 @@ function DataSchema.weatherOf(cloudType: any): string?
 end
 
 -- Upgrades from version n to n + 1 live at index n. Each must return the new
--- table with `version` set to n + 1. None exist yet: version 1 is the first.
-DataSchema.MIGRATIONS = {} :: { [number]: Migration }
+-- table with `version` set to n + 1.
+DataSchema.MIGRATIONS = {
+	-- D50 (Emile approved 2026-12-14): the Cloud Kingdom record. Every castle
+	-- piece starts in the default style with the style's own colours; nothing
+	-- else changes, so decor keeps its slot numbers.
+	[1] = function(data: any): any
+		data.kingdom = Kingdom.template()
+		data.version = 2
+		return data
+	end,
+} :: { [number]: Migration }
 
 -- Loads stored data with explicit migrations and target version (for tests).
 function DataSchema.loadWith(raw: any, migrations: { [number]: Migration }, target: number): (any, string?)
@@ -838,6 +863,11 @@ function DataSchema.transferConfig(): Transfer.Config
 	return transferCfg
 end
 
+-- D48: Island Score points from the castle styles a save has.
+function DataSchema.kingdomPoints(data: any): number
+	return Kingdom.points(KingdomConfig, data, CloudTypes :: any)
+end
+
 -- The trimmed copy sent to the client for display. Never read back.
 -- `away` is the set of uids out on loan (server only, see Loaned.luau): they
 -- are left out of cloudStacks, so the picker and trade screen don't offer them.
@@ -900,7 +930,13 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		tips = deepCopy(data.tips),
 		intro = deepCopy(data.intro),
 		island = deepCopy(data.island),
-		islandScore = Island.score(data, IslandConfig :: any, DecorConfig :: any),
+		islandScore = Island.score(
+			data,
+			IslandConfig :: any,
+			DecorConfig :: any,
+			DataSchema.kingdomPoints(data)
+		),
+		kingdom = Kingdom.view(KingdomConfig, data, CloudTypes :: any), -- D47
 		catchTotal = Island.totalCatches(data),
 		owned = deepCopy(data.shop.owned), -- D28c collectables (receipts stay on the server)
 		equipped = deepCopy(data.shop.equipped),

@@ -991,7 +991,7 @@ local function release(player: Player)
 	-- and its own colours (D7 island theme)
 	IslandPaint.apply(home.model, nil)
 	-- a freed island goes back to its plain size (D27 S5 grown land and decor)
-	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds", "Pens" } do
+	for _, name in { "IslandGrowth", "IslandDecor", "IslandClouds", "Pens", "Kingdom" } do
 		local extra = home.model:FindFirstChild(name)
 		if extra then
 			extra:Destroy()
