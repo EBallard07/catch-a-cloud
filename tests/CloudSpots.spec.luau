@@ -116,4 +116,45 @@ tests["CloudSpots: lifetime stays in its range"] = function()
 	assert(CloudSpots.lifetime({ 70, 150 }, 2) == 150, "roll above 1 not clamped")
 end
 
+tests["CloudSpots: a world's cloud count follows its land, between base and max"] = function()
+	local small = { { x = 0, y = 0, z = 0, r = 30 } }
+	assert(CloudSpots.target(small, 5, 9000, 18) == 5, "a small world keeps its base")
+	local big = { { x = 0, y = 0, z = 0, r = 400 } }
+	assert(CloudSpots.target(big, 5, 9000, 18) == 18, "a huge world is capped")
+	local mid = { { x = 0, y = 0, z = 0, r = 150 } } -- about 70,700 square studs
+	assert(CloudSpots.target(mid, 5, 9000, 18) == 8, "mid " .. CloudSpots.target(mid, 5, 9000, 18))
+	assert(CloudSpots.target(small, 25, 9000, 18) == 25, "a base above the cap still wins")
+end
+
+tests["CloudSpots: split keeps the total and the type ratios"] = function()
+	local out = CloudSpots.split({ Sunny = 3, Rainy = 2, Windy = 2 }, 14)
+	assert(out.Sunny + out.Rainy + out.Windy == 14, "total")
+	assert(out.Sunny == 6 and out.Rainy == 4 and out.Windy == 4, "ratio")
+	local tiny = CloudSpots.split({ A = 10, B = 1 }, 2)
+	assert(tiny.A == 1 and tiny.B == 1, "every type gets one")
+	local same1 = CloudSpots.split({ A = 1, B = 1, C = 1 }, 4)
+	local same2 = CloudSpots.split({ C = 1, A = 1, B = 1 }, 4)
+	assert(same1.A == same2.A and same1.B == same2.B and same1.C == same2.C, "not deterministic")
+	assert(next(CloudSpots.split({}, 5)) == nil, "no types, no clouds")
+end
+
+tests["CloudSpots: spread opens a band inward and keeps its outer reach"] = function()
+	local b = CloudSpots.spread({ 0.95, 1.2 }, 0.1)
+	assert(b[1] == 0.1 and b[2] == 1.2)
+	local c = CloudSpots.spread({ 0.05, 0.5 }, 0.1)
+	assert(c[1] == 0.05 and c[2] == 0.5, "a band already closer in stays")
+end
+
+tests["CloudSpots: spread clouds reach the middle of a big island"] = function()
+	local rand = source(11)
+	local inner = 0
+	for _ = 1, 400 do
+		local x, z = CloudSpots.pick({ ISLANDS[1] }, CloudSpots.spread({ 0.75, 1.0 }, 0.1), rand, {}, {}, 0)
+		if math.sqrt(x * x + z * z) < 50 then
+			inner += 1
+		end
+	end
+	assert(inner > 40, "only " .. inner .. " of 400 in the inner half")
+end
+
 return tests

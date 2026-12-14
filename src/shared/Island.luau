@@ -323,4 +323,26 @@ function Island.clean(raw: any, cfg: Config, decor: Decor, room: number?): State
 	return island
 end
 
+-- The land of a home island as circles (D38): the round core, then each lobe.
+-- `ox`, `oz` is the island's outward line (away from its spawn); lobe angles
+-- turn from it toward the right (-oz, ox). Used for roaming clouds and scenery.
+function Island.landSpots(
+	cfg: { FullRadius: number, Lobes: { { angle: number, d: number, radius: number } } },
+	x: number,
+	y: number,
+	z: number,
+	ox: number,
+	oz: number
+): { { x: number, y: number, z: number, r: number } }
+	local spots = { { x = x, y = y, z = z, r = cfg.FullRadius } }
+	local rx, rz = -oz, ox
+	for _, lobe in cfg.Lobes do
+		local a = math.rad(lobe.angle)
+		local dx = ox * math.cos(a) + rx * math.sin(a)
+		local dz = oz * math.cos(a) + rz * math.sin(a)
+		table.insert(spots, { x = x + dx * lobe.d, y = y, z = z + dz * lobe.d, r = lobe.radius })
+	end
+	return spots
+end
+
 return Island

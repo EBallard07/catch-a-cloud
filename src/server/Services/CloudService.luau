@@ -18,6 +18,8 @@ local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
+local Island = require(Shared:WaitForChild("Island"))
+local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
@@ -39,12 +41,14 @@ export type CloudRecord = {
 	isStorm: boolean?, -- a Storm King cloud (D28e): poofs for good, never moves elsewhere
 	hidden: boolean?, -- a hidden home's starter cloud (D36): out of the world, can't be caught
 	onlyFor: number?, -- D37 Nursery: only this player may catch it; poofs for good
+	homeIndex: number?, -- roams over this home island (2026-12-14); gone while the home is hidden
 }
 
 local clouds: { [string]: CloudRecord } = {}
 local folder: Folder
 local hiddenFolder: Folder -- D36: starter clouds of hidden home islands
 local homeStarters: { [number]: CloudRecord } = {} -- by home index
+local homesById: { [number]: WorldService.Home } = {} -- by home index
 local nextId = 0 -- ids are never reused, so a moved cloud is a new record (D27)
 local rng = Random.new()
 local roam = CatchConfig.Roaming
@@ -109,23 +113,39 @@ end
 
 -- A random home point for a new roaming cloud of `cloudType` in `world` (D27),
 -- clear of other clouds and of spawns and portals.
-local function randomHome(cloudType: string, world: string, leaving: Vector3?): Vector3?
-	local spots = WorldService.spotsOf(world)
+-- A home island's land as cloud spots: its core and each lobe (D38).
+local function homeSpots(home: WorldService.Home): { CloudSpots.Spot }
+	local out = -Vector3.new(home.front.X, 0, home.front.Z).Unit
+	local c = home.center
+	return Island.landSpots(IslandConfig :: any, c.X, c.Y, c.Z, out.X, out.Z)
+end
+
+-- `homeIndex`: the cloud roams over that home island instead of its world's
+-- islands (2026-12-14), anywhere on its land but the spawn pad.
+local function randomHome(cloudType: string, world: string, leaving: Vector3?, homeIndex: number?): Vector3?
+	local home = homeIndex and homesById[homeIndex]
+	local spots = if home then homeSpots(home) else WorldService.spotsOf(world)
 	if #spots == 0 then
 		return nil
 	end
 	local taken = {}
 	for _, other in clouds do
-		if other.world == world then
+		if other.world == world and other.homeIndex == homeIndex then
 			table.insert(taken, { x = other.home.X, z = other.home.Z })
 		end
 	end
-	local avoid = WorldService.arrivalZones(world, roam.avoidRadius)
+	local avoid = if home
+		then { { x = home.spawn.X, z = home.spawn.Z, r = roam.avoidRadius } }
+		else WorldService.arrivalZones(world, roam.avoidRadius)
 	-- a moved cloud must land somewhere noticeably new
 	if leaving then
 		table.insert(avoid, { x = leaving.X, z = leaving.Z, r = roam.moveAtLeast })
 	end
-	local x, z, y = CloudSpots.pick(spots, CloudTypes[cloudType].spawnBand, function()
+	-- Emile, 2026-12-14: "clouds should randomly spawn throughout each island"
+	local band = if home
+		then roam.homeBand
+		else CloudSpots.spread(CloudTypes[cloudType].spawnBand, roam.bandFloor)
+	local x, z, y = CloudSpots.pick(spots, band, function()
 		return rng:NextNumber()
 	end, taken, avoid, roam.minGap)
 	return Vector3.new(x, y + rng:NextNumber(9, 16), z)
@@ -150,9 +170,19 @@ local function moveLater(record: CloudRecord, delay: number)
 			return -- StormService brings storm clouds back itself; Nursery clouds are one-offs
 		end
 		task.wait(rng:NextNumber(roam.respawnDelay[1], roam.respawnDelay[2]))
-		local home = randomHome(record.cloudType, record.world, record.home)
+		local homeIndex = record.homeIndex
+		if homeIndex then
+			local island = homesById[homeIndex]
+			if not (island and WorldService.isShown(island)) then
+				return -- its island was hidden meanwhile; showing it again brings a full set
+			end
+		end
+		local home = randomHome(record.cloudType, record.world, record.home, homeIndex)
 		if home then
-			spawnCloud(record.cloudType, home, false, record.world)
+			local new = spawnCloud(record.cloudType, home, false, record.world)
+			if new then
+				new.homeIndex = homeIndex
+			end
 		end
 	end)
 end
@@ -363,12 +393,50 @@ end
 -- distance band (easy types close, hard types further out), but every cloud
 -- gets a random island, angle and distance, so no two servers look alike and
 -- spots can't be learned. The count per type is unchanged.
-local function spawnRoaming(world: string)
+-- 2026-12-14 (Emile: "there are barely any clouds spawning"): a world holds
+-- clouds in proportion to its land (Roaming.areaPerCloud, capped by
+-- maxPerWorld), split between its types by their spawnCount.
+local function roamingCounts(world: string, spots: { CloudSpots.Spot }, cap: number): { [string]: number }
+	local weights = {}
+	local base = 0
 	for _, id in Worlds.cloudTypesIn(CloudTypes :: any, world) do
-		for _ = 1, CloudTypes[id].spawnCount do
+		weights[id] = CloudTypes[id].spawnCount
+		base += CloudTypes[id].spawnCount
+	end
+	return CloudSpots.split(weights, CloudSpots.target(spots, base, roam.areaPerCloud, cap))
+end
+
+local function spawnRoaming(world: string)
+	for id, count in roamingCounts(world, WorldService.spotsOf(world), roam.maxPerWorld) do
+		for _ = 1, count do
 			local home = randomHome(id, world)
 			if home then
 				spawnCloud(id, home, false, world)
+			end
+		end
+	end
+end
+
+-- Roaming clouds over a home island while it is shown (2026-12-14): Meadow
+-- types, anywhere on its land, open to everyone there like any other
+-- roaming cloud. They leave with the island and come back with it.
+local function setHomeClouds(home: WorldService.Home, shown: boolean)
+	for id, record in clouds do
+		if record.homeIndex == home.index then
+			clouds[id] = nil
+			record.model:Destroy()
+		end
+	end
+	if not shown then
+		return
+	end
+	local hub = WorldConfig.Hub
+	for id, count in roamingCounts(hub, homeSpots(home), roam.maxPerHome) do
+		for _ = 1, count do
+			local at = randomHome(id, hub, nil, home.index)
+			local record = at and spawnCloud(id, at, false, hub)
+			if record then
+				record.homeIndex = home.index
 			end
 		end
 	end
@@ -382,6 +450,7 @@ function CloudService.start()
 	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true, hub)
 	-- and one in front of each home island's spawn pad, facing the shared island
 	for _, home in WorldService.getHomes() do
+		homesById[home.index] = home
 		local record = spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true, hub)
 		if record then
 			homeStarters[home.index] = record
@@ -393,7 +462,13 @@ function CloudService.start()
 		if record then
 			setStarterShown(record, shown)
 		end
+		setHomeClouds(home, shown)
 	end)
+	for _, home in WorldService.getHomes() do
+		if WorldService.isShown(home) then
+			setHomeClouds(home, true)
+		end
+	end
 
 	-- the hub's roaming clouds, then each placed Sky World's own (D25)
 	for _, world in WorldConfig.Order do

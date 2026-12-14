@@ -18,6 +18,11 @@ local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
+local SceneryConfig = require(Shared.Config:WaitForChild("SceneryConfig"))
+local Scenery = require(Shared:WaitForChild("Scenery"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
+local SceneryBuilder = require(script.Parent:WaitForChild("SceneryBuilder"))
 
 local IslandBuilder = {}
 
@@ -336,6 +341,58 @@ local function zoneSign(pos: Vector3, level: number, parent: Instance)
 	corner.Parent = text
 end
 
+-- The walks from a home's centre out to each of its portal gates (D40), as
+-- Scenery lanes: scenery keeps off them and lamp posts line them.
+function IslandBuilder.homeLanes(centre: Vector3, front: Vector3, from: number, to: number): { Scenery.Lane }
+	local flat = Vector3.new(front.X, 0, front.Z).Unit
+	local right = Vector3.new(-flat.Z, 0, flat.X)
+	local lanes: { Scenery.Lane } = {}
+	for _, slot in (WorldConfig :: any).HomePortals.slots do
+		local f, r = Worlds.portalOffset(slot.angle, 1)
+		local dir = (flat * f + right * r).Unit
+		table.insert(lanes, {
+			x = centre.X,
+			z = centre.Z,
+			dx = dir.X,
+			dz = dir.Z,
+			from = from,
+			to = to,
+			half = SceneryConfig.Home.laneHalfWidth,
+		})
+	end
+	return lanes
+end
+
+-- Scenery over a home's open land (Emile, 2026-12-14: "The islands shouldn't
+-- be bare and empty"): themed clusters of trees, flowers, rocks and cloud
+-- tufts on the core's outer ring and every lobe, and a lamp-lit path to each
+-- gate. The same for every level and seeded by the home's index, so it is
+-- built once and kept when the land is rebuilt. In <home>/IslandScenery.
+local function buildScenery(model: Model, centre: Vector3, front: Vector3, seed: number)
+	if model:FindFirstChild("IslandScenery") then
+		return
+	end
+	local cfg = SceneryConfig.Home
+	local folder = Instance.new("Folder")
+	folder.Name = "IslandScenery"
+	local outward = outwardOf(front)
+	local land = Island.landSpots(IslandConfig :: any, centre.X, centre.Y, centre.Z, outward.X, outward.Z)
+	local keepOut = { { x = centre.X, z = centre.Z, r = cfg.keepCentre } }
+	local pathFrom = cfg.keepCentre - 14
+	local lanes = IslandBuilder.homeLanes(centre, front, pathFrom, FULL_RADIUS - 1)
+	local used = 0
+	if cfg.lanePath then
+		used += SceneryBuilder.paths(lanes, cfg.pathWidth, centre.Y, folder)
+	end
+	local posts = Scenery.lanePosts(lanes, cfg.lampEvery, land, SceneryConfig.Edge, keepOut)
+	used += SceneryBuilder.props(posts, centre.Y, folder, cfg.maxParts - used)
+	local rand = SceneryBuilder.source(seed * 104729 + 7)
+	local props =
+		Scenery.scatter(SceneryBuilder.params(land, keepOut, lanes, cfg.clusters, cfg.props, posts), rand)
+	SceneryBuilder.props(props, centre.Y, folder, cfg.maxParts - used)
+	folder.Parent = model
+end
+
 function IslandBuilder.build(
 	model: Model,
 	centre: Vector3,
@@ -473,6 +530,7 @@ function IslandBuilder.build(
 	end
 	local n = #folder:GetChildren()
 	folder.Parent = model
+	buildScenery(model, centre, front, seed)
 	return n
 end
 
