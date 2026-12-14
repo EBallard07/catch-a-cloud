@@ -53,13 +53,21 @@ local PlazaConfig = {
 	Eggs = {
 		{
 			id = "SleepyCloud",
+			-- tucked under the core's rim, found by peeking over the edge
+			-- (playtest 2026-12-14: at dist 52 it sat inside the rock)
 			angle = 12,
-			dist = 52,
-			y = -14,
+			dist = 247,
+			y = -7.5,
+			range = 14,
 			hint = "Something small sleeps under the plaza.",
 		},
 		{
 			id = "GoldenPigeon",
+			-- on the beacon's orb, the tallest spot in the middle, found from
+			-- its foot, looking up (playtest 2026-12-14: it floated in open air, out of
+			-- reach). The angle spot is only a fallback if the beacon is gone.
+			anchor = "BeaconOrb",
+			range = 24,
 			angle = 95,
 			dist = 30,
 			y = 34,
@@ -103,7 +111,7 @@ local PlazaConfig = {
 		{ id = "StarSeed", anchor = "ObbyDeck", hint = "The obby's top deck holds a secret." },
 		{ id = "Feather", zone = "Puddle", out = -44, y = 0.6, hint = "A soft feather by the puddle arena." },
 	},
-	EggRange = 10, -- studs from an egg a find is accepted
+	EggRange = 10, -- studs from an egg a find is accepted (an egg's own `range` wins)
 	EggsItem = "ExplorerHat", -- all ten found: a free look
 	EggsTitle = "Sky Explorer", -- and a title on your name tag
 	RainbowDancers = 4, -- players on the stage at once

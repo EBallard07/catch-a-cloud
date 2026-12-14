@@ -423,7 +423,8 @@ local function stall(part: Instance)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ShopPrompt"
 	prompt.ActionText = "Shop"
-	prompt.ObjectText = cfg.KindNames[kind]
+	-- the Boosts stall has no KindNames entry (its tab is not an item kind)
+	prompt.ObjectText = cfg.KindNames[kind] or (if kind == BOOST then "Boosts" else kind)
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
