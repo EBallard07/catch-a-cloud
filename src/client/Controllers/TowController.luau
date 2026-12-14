@@ -9,6 +9,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rarity = require(Shared:WaitForChild("Rarity"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
@@ -31,9 +33,10 @@ local SKY = Color3.fromRGB(140, 210, 255)
 local MINT = Color3.fromRGB(120, 220, 170)
 local REVEAL_DELAY = 1.6 -- let the catch card show first
 
-local function nameOf(cloudType: any, variant: any, tier: any): (string, Color3)
+local function nameOf(cloudType: any, variant: any, tier: any, size: any): (string, Color3)
 	local def = (CloudTypes :: any)[cloudType]
-	local base = if def then def.displayName else "Cloud"
+	-- D52: "Giant Sunny Cloud"; Little clouds keep their plain name
+	local base = Sizes.label(SizeConfig :: any, size, if def then def.displayName else "Cloud")
 	local id = Rarity.of(RarityConfig :: any, tier)
 	local tierDef = (RarityConfig :: any).Tiers[id]
 	local parts = {}
@@ -99,15 +102,16 @@ local function setGuide(on: boolean)
 	beam.Enabled = true
 end
 
-local function onFeed(kind: any, a: any, b: any, c: any, d: any)
+local function onFeed(kind: any, a: any, b: any, c: any, d: any, e: any, f: any)
 	if kind == "start" then
 		towing = if type(d) == "number" then d else towing + 1
-		local name, colour = nameOf(a, b, c)
+		local name, colour = nameOf(a, b, c, f)
 		local count = towing
+		local max = if type(e) == "number" then e else TowConfig.Max -- D53 Tow Rope
 		task.delay(REVEAL_DELAY, function()
 			if HudConfig.TowToastEveryCloud or count <= 1 then
 				HudController.showFeedback(
-					string.format("Take your %s home! (%d/%d)", name, count, TowConfig.Max),
+					string.format("Take your %s home! (%d/%d)", name, count, max),
 					colour,
 					3
 				)
@@ -115,7 +119,7 @@ local function onFeed(kind: any, a: any, b: any, c: any, d: any)
 			setGuide(towing > 0)
 		end)
 	elseif kind == "waiting" then
-		local name = nameOf(a, b, c)
+		local name = nameOf(a, b, c, f)
 		task.delay(REVEAL_DELAY, function()
 			HudController.showFeedback(
 				string.format("Your rope is full. The %s waits in your collection.", name),

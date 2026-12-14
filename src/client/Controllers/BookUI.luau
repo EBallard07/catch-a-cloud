@@ -15,6 +15,8 @@ local Worlds = require(Shared:WaitForChild("Worlds"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
@@ -42,6 +44,7 @@ for _, worldId in WorldConfig.Order do
 end
 
 local book: { [string]: number } = {}
+local names: { [string]: TextLabel } = {} -- D52: each row's name label, by cloud type
 local view: any = nil
 local page = WorldConfig.Hub
 local panel: Frame
@@ -103,6 +106,13 @@ local function draw()
 			end
 		end
 	end
+	-- D52: "Giant Sunny Cloud" once a Giant one has been caught
+	local best = if view and type(view.bookSizes) == "table" then view.bookSizes else {}
+	for cloudType, name in names do
+		local typeDef = CloudTypes[cloudType]
+		name.Text =
+			Sizes.label(SizeConfig :: any, best[cloudType], typeDef and typeDef.displayName or cloudType)
+	end
 	local def = WorldConfig.Worlds[page]
 	title.Text = string.format("%s  ·  %d/%d", def.displayName, caught, #entries)
 	local open = view == nil or Worlds.isOpen(WorldConfig :: any, view, page)
@@ -135,6 +145,7 @@ local function buildGrid()
 		end
 	end
 	table.clear(cells)
+	table.clear(names)
 	local types = PAGE_TYPES[page]
 	grid.Size = UDim2.new(1, 0, 0, (#types + 1) * 50)
 	local order = 0
@@ -151,6 +162,7 @@ local function buildGrid()
 		local def = CloudTypes[cloudType]
 		local name = label(grid, def and def.displayName or cloudType, INK)
 		name.LayoutOrder = nextOrder()
+		names[cloudType] = name
 		for _, variant in VariantConfig.Order do
 			local cell = label(grid, "?", MUTED)
 			cell.BackgroundTransparency = 0

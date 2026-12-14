@@ -17,8 +17,10 @@ export type Config = {
 }
 
 -- Adds `uid` to the tow list if there is room. Returns whether it was added.
-function Tow.add(cfg: Config, list: { string }, uid: any): boolean
-	if type(uid) ~= "string" or #list >= cfg.Max or table.find(list, uid) then
+-- `max` (D53 Tow Rope) replaces cfg.Max when given.
+function Tow.add(cfg: Config, list: { string }, uid: any, max: number?): boolean
+	local room = if type(max) == "number" then max else cfg.Max
+	if type(uid) ~= "string" or #list >= room or table.find(list, uid) then
 		return false
 	end
 	table.insert(list, uid)

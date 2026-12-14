@@ -27,6 +27,10 @@ local RarityConfig = if script
 	then require(script.Parent.Config.RarityConfig)
 	else require("./Config/RarityConfig")
 local PenConfig = if script then require(script.Parent.Config.PenConfig) else require("./Config/PenConfig")
+local SizeConfig = if script then require(script.Parent.Config.SizeConfig) else require("./Config/SizeConfig")
+local UpgradeConfig = if script
+	then require(script.Parent.Config.UpgradeConfig)
+	else require("./Config/UpgradeConfig")
 local RobuxConfig = if script
 	then require(script.Parent.Config.RobuxConfig)
 	else require("./Config/RobuxConfig")
@@ -56,6 +60,7 @@ local DataSchema = {}
 
 DataSchema.VERSION = 2 -- D50 (2026-12-14): version 2 adds the Cloud Kingdom record
 DataSchema.PLOT_COUNT = 6
+DataSchema.NEW_UPGRADES = { "steady", "tow", "polish", "sense" } -- D53: filled in at 0 on older saves
 DataSchema.STARTING_PLOTS = 3
 DataSchema.CLOUD_TYPES = {
 	"Sunny",
@@ -116,7 +121,14 @@ for _, id in DataSchema.VARIANTS do
 end
 
 export type Plot = { unlocked: boolean, seed: string?, growth: number, cloudUid: string? }
-export type CloudEntry = { type: string, caughtAt: number, variant: string?, tier: string?, lucky: boolean? } -- tier: D31, nil = Common; lucky: caught with paid luck (D7)
+export type CloudEntry = {
+	type: string,
+	caughtAt: number,
+	variant: string?,
+	tier: string?,
+	lucky: boolean?,
+	size: string?,
+} -- tier: D31, nil = Common; lucky: caught with paid luck (D7)
 export type Data = {
 	version: number,
 	currency: number,
@@ -124,7 +136,7 @@ export type Data = {
 	clouds: { [string]: CloudEntry },
 	nextCloudUid: number,
 	plots: { Plot },
-	upgrades: { net: number, plots: number, growth: number },
+	upgrades: { net: number, plots: number, growth: number, [string]: number }, -- D53 adds steady, tow, polish, sense
 	lastSeen: number,
 	stats: { catches: { [string]: number }, harvests: number },
 	purchases: { [string]: number }, -- reserved for Phase 6 receipt records
@@ -137,6 +149,7 @@ export type Data = {
 	questsDone: number,
 	worlds: { [string]: boolean }, -- D25 Sky Worlds opened (D40: by goals; the hub is never stored)
 	bookPages: { [string]: boolean }, -- D25 Cloud Book pages already finished (their bonus is paid)
+	bookSizes: { [string]: string }, -- D52 Cloud Book: the biggest size caught of each cloud type
 	pet: string?, -- D25 the cloud kind following the player, "CottonCandy:Golden"; cosmetic only
 	critters: { [string]: boolean }, -- D25 critters found (each paid once)
 	settings: { sound: number, noSnatch: boolean? }, -- D27 S3: sound 0 all on, 1 effects only, 2 off; D31 S5: true = "Let others snatch" off
@@ -169,7 +182,7 @@ function DataSchema.template(): Data
 		clouds = {},
 		nextCloudUid = 1,
 		plots = plots,
-		upgrades = { net = 0, plots = 0, growth = 0 },
+		upgrades = { net = 0, plots = 0, growth = 0, steady = 0, tow = 0, polish = 0, sense = 0 },
 		lastSeen = 0,
 		stats = {
 			catches = {
@@ -199,6 +212,7 @@ function DataSchema.template(): Data
 		questsDone = 0,
 		worlds = {},
 		bookPages = {},
+		bookSizes = {},
 		critters = {},
 		settings = { sound = 0 },
 		tips = {},
@@ -262,9 +276,19 @@ end
 local penCtx: any = nil
 function DataSchema.penCtx(): Pens.Ctx
 	if not penCtx then
-		penCtx = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig }
+		penCtx = { cfg = PenConfig, cloudTypes = CloudTypes, rarity = RarityConfig, sizes = SizeConfig }
 	end
 	return penCtx
+end
+
+-- D53 Pen Polish: the pen income multiplier a save's polish level gives.
+function DataSchema.polishOf(data: any): number
+	local tiers = UpgradeConfig.polish.tiers
+	local level = type(data.upgrades) == "table" and data.upgrades.polish
+	if type(level) ~= "number" or level < 1 then
+		return 1
+	end
+	return tiers[math.min(math.floor(level), #tiers)].effect
 end
 
 local function reconcile(target: { [any]: any }, template: { [any]: any })
@@ -307,6 +331,20 @@ local function repair(data: any)
 	if type(data.upgrades) == "table" then
 		for key, level in data.upgrades do
 			data.upgrades[key] = cleanCount(level)
+		end
+		-- D53: saves from before the new upgrade tracks start them at level 0
+		for _, key in DataSchema.NEW_UPGRADES do
+			if data.upgrades[key] == nil then
+				data.upgrades[key] = 0
+			end
+		end
+	end
+	-- D52: a biggest-size record that names an unknown cloud or size is dropped
+	if type(data.bookSizes) == "table" then
+		for key, size in data.bookSizes do
+			if not CLOUD_TYPE_SET[key] or type(size) ~= "string" or not (SizeConfig :: any).Sizes[size] then
+				data.bookSizes[key] = nil
+			end
 		end
 	end
 	if type(data.book) == "table" then
@@ -514,6 +552,13 @@ function DataSchema.validate(data: any): (boolean, string?)
 		if cloud.lucky ~= nil and cloud.lucky ~= true then
 			return false, "bad_cloud_entry"
 		end
+		-- D52: nil is Little; a saved size must be a real one bigger than Little
+		if
+			cloud.size ~= nil
+			and (not (SizeConfig :: any).Sizes[cloud.size] or cloud.size == SizeConfig.PlainSize)
+		then
+			return false, "bad_cloud_entry"
+		end
 	end
 	if type(data.plots) ~= "table" or #data.plots ~= DataSchema.PLOT_COUNT then
 		return false, "bad_plots"
@@ -610,6 +655,9 @@ function DataSchema.validate(data: any): (boolean, string?)
 		if type(key) ~= "string" or #key > 32 or found ~= true then
 			return false, "bad_critters"
 		end
+	end
+	if type(data.bookSizes) ~= "table" then
+		return false, "bad_book_sizes"
 	end
 	if type(data.bookPages) ~= "table" then
 		return false, "bad_book_pages"
@@ -820,7 +868,8 @@ function DataSchema.addCloud(
 	cap: number,
 	variant: string?,
 	tier: string?,
-	lucky: boolean?
+	lucky: boolean?,
+	size: string?
 ): string?
 	if not CLOUD_TYPE_SET[cloudType] or DataSchema.cloudCount(data) >= cap then
 		return nil
@@ -834,6 +883,13 @@ function DataSchema.addCloud(
 	if tier == (RarityConfig :: any).Order[1] then
 		tier = nil -- Common is the default; saves stay small
 	end
+	-- D52: an unknown size is refused like an unknown tier; Little is saved as nil
+	if size ~= nil and not (SizeConfig :: any).Sizes[size] then
+		return nil
+	end
+	if size == SizeConfig.PlainSize then
+		size = nil
+	end
 	local uid = tostring(data.nextCloudUid)
 	data.nextCloudUid += 1
 	data.clouds[uid] = {
@@ -842,6 +898,7 @@ function DataSchema.addCloud(
 		variant = variant,
 		tier = tier,
 		lucky = if lucky == true then true else nil,
+		size = size,
 	}
 	return uid
 end
@@ -858,6 +915,8 @@ function DataSchema.transferConfig(): Transfer.Config
 			cloudTypes = CLOUD_TYPE_SET,
 			variants = VARIANT_SET,
 			tiers = (RarityConfig :: any).Tiers,
+			sizes = (SizeConfig :: any).Sizes,
+			plainSize = SizeConfig.PlainSize,
 		}
 	end
 	return transferCfg
@@ -888,11 +947,17 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 	end
 	-- D31: each pen's cloud, rate and what it held when, so the client can count up
 	local pens = {}
+	local penCtx = DataSchema.penCtx()
+	local polish = DataSchema.polishOf(data)
+	if polish ~= 1 then
+		penCtx = table.clone(penCtx :: any)
+		penCtx.polish = polish -- D53 Pen Polish
+	end
 	for slot, pen in data.pens do
 		local cloud = data.clouds[pen.uid]
 		pens[slot] = {
 			stack = Transfer.stackKey(cloud),
-			rate = Pens.penRate(DataSchema.penCtx(), cloud, slot, data.island.level),
+			rate = Pens.penRate(penCtx, cloud, slot, data.island.level),
 			pending = pen.pending,
 			since = pen.since,
 		}
@@ -919,6 +984,7 @@ function DataSchema.view(data: Data, away: { [string]: boolean }?): { [string]: 
 		plaza = { obby = data.plaza.obby, eggs = table.clone(data.plaza.eggs) }, -- D42
 		companions = companionView(data), -- D43
 		bookPages = deepCopy(data.bookPages),
+		bookSizes = deepCopy(data.bookSizes), -- D52
 		cloudKinds = kinds, -- D25 pet choices: "CottonCandy:Golden" -> how many owned
 		cloudStacks = stacks, -- D31 trade and pen choices: "CottonCandy:Golden:Epic" -> how many free (not in a pen)
 		pens = pens, -- D31 slot -> { stack, rate, pending, since }

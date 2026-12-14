@@ -89,42 +89,55 @@ local function draw()
 		return
 	end
 	for _, child in rows:GetChildren() do
-		if child:IsA("Frame") then
+		if child:IsA("Frame") then -- the rows; the list layout stays
 			child:Destroy()
 		end
 	end
 	for i, upgrade in UPGRADES do
 		local level = view.upgrades[upgrade.id] or 0
 		local tier = upgrade.tiers[level + 1]
+		-- D53: five upgrades now, so each is one compact row (name and effect
+		-- on the left, the buy button on the right) in a scrolling list
 		local row = Instance.new("Frame")
 		row.LayoutOrder = i
-		row.Size = UDim2.fromScale(1, 0)
-		row.AutomaticSize = Enum.AutomaticSize.Y
+		row.Size = UDim2.new(1, -8, 0, 52)
 		row.BackgroundTransparency = 1
 		row.Parent = rows
-		local list = Instance.new("UIListLayout")
-		list.Padding = UDim.new(0, 4)
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.Parent = row
 
-		local name = text(row, string.format("%s  ·  %d/%d", upgrade.displayName, level, #upgrade.tiers), 26)
-		name.LayoutOrder = 1
-		local button = Instance.new("TextButton")
-		button.Size = UDim2.new(1, 0, 0, 46)
-		button.Font = Enum.Font.FredokaOne
-		button.TextSize = 18
-		button.TextColor3 = INK
-		round(button, 12)
+		local words = Instance.new("Frame")
+		words.BackgroundTransparency = 1
+		words.Size = UDim2.new(0.56, 0, 1, 0)
+		words.Parent = row
+		local name =
+			text(words, string.format("%s  ·  %d/%d", upgrade.displayName, level, #upgrade.tiers), 26)
+		name.Position = UDim2.fromOffset(0, 0)
 		if tier then
 			local detail = text(
-				row,
-				string.format(upgrade.describe, tostring(tier.effect)),
+				words,
+				string.format(upgrade.describe, tier.shown or tostring(tier.effect)),
 				20,
 				Color3.fromRGB(110, 112, 130)
 			)
-			detail.LayoutOrder = 2
+			detail.Position = UDim2.fromOffset(0, 28)
+		end
+
+		local button = Instance.new("TextButton")
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.fromScale(1, 0.5)
+		button.Size = UDim2.new(0.42, 0, 0, 46)
+		button.Font = Enum.Font.FredokaOne
+		button.TextScaled = true
+		button.TextColor3 = INK
+		round(button, 12)
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 6)
+		padding.PaddingRight = UDim.new(0, 6)
+		padding.PaddingTop = UDim.new(0, 4)
+		padding.PaddingBottom = UDim.new(0, 4)
+		padding.Parent = button
+		if tier then
 			local affordable = view.currency >= tier.sunbeams and view.fluff >= tier.fluff
-			button.Text = string.format("Buy  ·  %d Sunbeams + %d Fluff", tier.sunbeams, tier.fluff)
+			button.Text = string.format("%d Sunbeams\n+ %d Fluff", tier.sunbeams, tier.fluff)
 			button.BackgroundColor3 = if affordable then SUN else GREY
 			button.AutoButtonColor = affordable
 			if affordable then
@@ -137,7 +150,6 @@ local function draw()
 			button.BackgroundColor3 = GREY
 			button.AutoButtonColor = false
 		end
-		button.LayoutOrder = 3
 		button.Parent = row
 	end
 end
@@ -179,14 +191,20 @@ local function build()
 	UiKit.skinPanel(panel, UiKit.Colors.Mint, title, UiKit.Icons.Upgrades)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 
-	rows = Instance.new("Frame")
-	rows.LayoutOrder = 2
-	rows.Size = UDim2.fromScale(1, 0)
-	rows.AutomaticSize = Enum.AutomaticSize.Y
-	rows.BackgroundTransparency = 1
-	rows.Parent = panel
+	-- D53: a scrolling list, so five upgrades fit a 381-pixel-tall phone (D34)
+	local scroller = Instance.new("ScrollingFrame")
+	scroller.LayoutOrder = 2
+	scroller.Size = UDim2.new(1, 0, 0, 220)
+	scroller.BackgroundTransparency = 1
+	scroller.BorderSizePixel = 0
+	scroller.ScrollBarThickness = 6
+	scroller.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroller.CanvasSize = UDim2.new()
+	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroller.Parent = panel
+	rows = scroller :: any
 	local rowList = Instance.new("UIListLayout")
-	rowList.Padding = UDim.new(0, 12)
+	rowList.Padding = UDim.new(0, 8)
 	rowList.SortOrder = Enum.SortOrder.LayoutOrder
 	rowList.Parent = rows
 

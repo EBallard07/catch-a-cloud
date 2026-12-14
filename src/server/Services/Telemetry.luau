@@ -80,6 +80,9 @@ function Telemetry.catchResult(player: Player, style: string, success: boolean, 
 		if type(extra.tier) == "string" then
 			logCustom(player, "CatchTier_" .. extra.tier) -- D31 rarity odds, checked against config
 		end
+		if type(extra.size) == "string" then
+			logCustom(player, "CatchSize_" .. extra.size) -- D52 how often each size is caught
+		end
 		local joined = joinTime[player]
 		if joined then
 			local seconds = os.clock() - joined

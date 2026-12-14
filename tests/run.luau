@@ -53,6 +53,7 @@ local specs = {
 	require("./Loaned.spec"),
 	require("./Boosts.spec"),
 	require("./LuckyClouds.spec"),
+	require("./Sizes.spec"),
 }
 
 local passed, failed = 0, 0

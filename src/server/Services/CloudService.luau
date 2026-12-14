@@ -15,6 +15,8 @@ local CloudSpots = require(Shared:WaitForChild("CloudSpots"))
 local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
@@ -42,6 +44,7 @@ export type CloudRecord = {
 	hidden: boolean?, -- a hidden home's starter cloud (D36): out of the world, can't be caught
 	onlyFor: number?, -- D37 Nursery: only this player may catch it; poofs for good
 	homeIndex: number?, -- roams over this home island (2026-12-14); gone while the home is hidden
+	size: string, -- D52: Little to King, set when it appears; starters, storm and Nursery clouds are Little
 }
 
 local clouds: { [string]: CloudRecord } = {}
@@ -58,9 +61,12 @@ local function spawnCloud(
 	home: Vector3,
 	isStarter: boolean,
 	world: string,
-	modelPath: string?
+	modelPath: string?,
+	size: string?
 ): CloudRecord?
 	local def = CloudTypes[cloudType]
+	local sizeId = Sizes.of(SizeConfig :: any, size)
+	local sizeDef = Sizes.def(SizeConfig :: any, sizeId)
 	-- each cloud type is a Studio-built model (D12); storm clouds may use their own (D29)
 	local model = Assets.clone(modelPath or "Clouds/" .. cloudType)
 	if not model then
@@ -76,6 +82,8 @@ local function spawnCloud(
 
 	if isStarter then
 		model:ScaleTo(0.8)
+	elseif sizeDef.scale ~= 1 then
+		model:ScaleTo(model:GetScale() * sizeDef.scale) -- D52: bigger clouds look bigger
 	end
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- arrives whole on clients
 	model.Name = "Cloud_" .. id
@@ -88,6 +96,7 @@ local function spawnCloud(
 	model:SetAttribute("DriftSpeed", def.driftSpeed)
 	model:SetAttribute("IsStarter", isStarter)
 	model:SetAttribute("World", world)
+	model:SetAttribute("Size", sizeId) -- D52: clients draw the size label and glow from this
 	local x, y, z = CloudPath.position(params, home.X, home.Y, home.Z, 0)
 	model:PivotTo(CFrame.new(x, y, z))
 	model.Parent = folder
@@ -106,6 +115,7 @@ local function spawnCloud(
 			then math.huge
 			else spawnTime + CloudSpots.lifetime(roam.lifetime, rng:NextNumber()),
 		moving = false,
+		size = sizeId,
 	}
 	clouds[id] = record
 	return record
@@ -122,7 +132,13 @@ end
 
 -- `homeIndex`: the cloud roams over that home island instead of its world's
 -- islands (2026-12-14), anywhere on its land but the spawn pad.
-local function randomHome(cloudType: string, world: string, leaving: Vector3?, homeIndex: number?): Vector3?
+local function randomHome(
+	cloudType: string,
+	world: string,
+	leaving: Vector3?,
+	homeIndex: number?,
+	size: string?
+): Vector3?
 	local home = homeIndex and homesById[homeIndex]
 	local spots = if home then homeSpots(home) else WorldService.spotsOf(world)
 	if #spots == 0 then
@@ -142,13 +158,49 @@ local function randomHome(cloudType: string, world: string, leaving: Vector3?, h
 		table.insert(avoid, { x = leaving.X, z = leaving.Z, r = roam.moveAtLeast })
 	end
 	-- Emile, 2026-12-14: "clouds should randomly spawn throughout each island"
+	-- D52: a roaming cloud's size sets its band (bigger clouds further out)
+	local sizeBand = size and Sizes.def(SizeConfig :: any, size).band
 	local band = if home
 		then roam.homeBand
+		elseif sizeBand then sizeBand
 		else CloudSpots.spread(CloudTypes[cloudType].spawnBand, roam.bandFloor)
 	local x, z, y = CloudSpots.pick(spots, band, function()
 		return rng:NextNumber()
 	end, taken, avoid, roam.minGap)
 	return Vector3.new(x, y + rng:NextNumber(9, 16), z)
+end
+
+-- D52: a size for a new roaming cloud in `world` (or over home `homeIndex`).
+-- Sizes at their maxPerArea there (one King at a time) are skipped.
+local function rollSize(world: string, homeIndex: number?): string
+	local counts: { [string]: number } = {}
+	for _, other in clouds do
+		if
+			other.world == world
+			and other.homeIndex == homeIndex
+			and not other.isStorm
+			and not other.onlyFor
+		then
+			counts[other.size] = (counts[other.size] or 0) + 1
+		end
+	end
+	return Sizes.roll(SizeConfig :: any, rng:NextNumber(), counts)
+end
+
+-- A new roaming cloud of `cloudType`: rolls its size, then a spot for that size.
+local function spawnRoamer(
+	cloudType: string,
+	world: string,
+	leaving: Vector3?,
+	homeIndex: number?
+): CloudRecord?
+	local size = rollSize(world, homeIndex)
+	local at = randomHome(cloudType, world, leaving, homeIndex, if homeIndex then nil else size)
+	local record = at and spawnCloud(cloudType, at, false, world, nil, size)
+	if record then
+		record.homeIndex = homeIndex
+	end
+	return record
 end
 
 -- Poofs a roaming cloud after `delay` seconds and brings a new one of the same
@@ -177,13 +229,8 @@ local function moveLater(record: CloudRecord, delay: number)
 				return -- its island was hidden meanwhile; showing it again brings a full set
 			end
 		end
-		local home = randomHome(record.cloudType, record.world, record.home, homeIndex)
-		if home then
-			local new = spawnCloud(record.cloudType, home, false, record.world)
-			if new then
-				new.homeIndex = homeIndex
-			end
-		end
+		-- D52: the new cloud gets a fresh size
+		spawnRoamer(record.cloudType, record.world, record.home, homeIndex)
 	end)
 end
 
@@ -409,10 +456,7 @@ end
 local function spawnRoaming(world: string)
 	for id, count in roamingCounts(world, WorldService.spotsOf(world), roam.maxPerWorld) do
 		for _ = 1, count do
-			local home = randomHome(id, world)
-			if home then
-				spawnCloud(id, home, false, world)
-			end
+			spawnRoamer(id, world)
 		end
 	end
 end
@@ -433,11 +477,7 @@ local function setHomeClouds(home: WorldService.Home, shown: boolean)
 	local hub = WorldConfig.Hub
 	for id, count in roamingCounts(hub, homeSpots(home), roam.maxPerHome) do
 		for _ = 1, count do
-			local at = randomHome(id, hub, nil, home.index)
-			local record = at and spawnCloud(id, at, false, hub)
-			if record then
-				record.homeIndex = home.index
-			end
+			spawnRoamer(id, hub, nil, home.index)
 		end
 	end
 end
@@ -478,10 +518,7 @@ function CloudService.start()
 	for cloudType, count in (WorldConfig :: any).Plaza.fieldClouds or {} do
 		if CloudTypes[cloudType] then
 			for _ = 1, count do
-				local home = randomHome(cloudType, hub, nil)
-				if home then
-					spawnCloud(cloudType, home, false, hub)
-				end
+				spawnRoamer(cloudType, hub)
 			end
 		end
 	end

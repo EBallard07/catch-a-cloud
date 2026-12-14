@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local UpgradeConfig = require(Shared.Config:WaitForChild("UpgradeConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local PenService = require(script.Parent:WaitForChild("PenService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 
 local UpgradeService = {}
@@ -40,6 +41,10 @@ local function onBuyUpgrade(player: Player, upgradeId: any): { ok: boolean, reas
 		return { ok = false, reason = reason }
 	end
 
+	-- D53: Pen Polish changes pen income from now on, never backwards
+	if upgradeId == "polish" then
+		PenService.settlePolish(player)
+	end
 	local data = DataService.read(player)
 	if data then
 		local level = data.upgrades[upgradeId]

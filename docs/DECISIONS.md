@@ -105,6 +105,9 @@ products or destructive edits. Each still needs its own named yes.
 | L6 | Sunbeam prices | Approved (2026-12-14) | A: one tuning day with a first-hour Lune sim; Emile approves the resulting price table | Launch plan |
 | L7 | Sky Boutique (D44 B) | Approved (2026-12-14) | A: deferred until after launch | — |
 | L8 | Store page and rating | Approved (2026-12-14) | A: Claude drafts description, thumbnails and suggested questionnaire answers; Emile answers the questionnaire and uploads | Launch plan |
+| D52 | Cloud ladder on every island | Approved (2026-12-14), building | A: five visible sizes (Little, Fluffy, Big, Giant, King) rolled when a roaming cloud appears; bigger is rarer, further out, harder to catch and earns more (1x to 6x); the D31 rarity roll stays; one saved `size` per cloud (nil = Little) and a Cloud Book biggest-size record | This PR |
+| D53 | More upgrades | Approved (2026-12-14), building | A: four Sunbeam tracks of five levels next to the net: Steady Hands, Tow Rope (3 to 8), Pen Polish (up to x1.5), Cloud Sense; never sold for Robux; placeholder prices | This PR |
+| D54 | Real Roblox wearables | Approved (2026-12-14), building the stall | C: a catalog stall of existing Marketplace items at launch (opens the D44 B Sky Boutique early, changing L7 for this part); our own Catch the Cloud items after launch. The stall's item list, every upload, fee, membership and price need their own yes | This PR (stall) |
 
 ### Conflicts and open items for Emile
 
@@ -167,6 +170,17 @@ Emile: "I want this game to be published within 7 day's because I want to start 
 **Approved scope:** the day-by-day plan in the brief; L1, L3 to L8 as recommended (option A); L2 option B: switch on three passes at launch (2x Sunbeams, VIP, Supporter Pack) at the low end of the D7 ranges (249, 399 and 299 Robux), with a Studio purchase test before launch. Lucky Catch, Fast Pens, Extra Pen, Server Luck, looks, skins, themes, private servers and the Sun Crown stay built and off. This replaces D6 B+'s "switch every product on at public launch".
 
 **Not covered (each needs its own yes on the day):** creating each pass on Roblox, saving the place to Roblox, publishing the private tester place, the 1,000 Robux fee, uploading the icon and thumbnails, and making the game public.
+
+### Cloud tiers, upgrades and real wearables (D52 to D54, 2026-12-14)
+
+Emile (08:12 UTC): "There are still so few clouds to be caught throughout the islands. Each island should have a cloud hierarchy with the better clouds giving sunbeams faster but being harder to catch. There should be more upgrades for the players than just upgrading the net. ... There are very few items and the items that are there are not actual Roblox items. I want the wearable items to be Roblox items that are equip-able and are in the Roblox inventory." Brief: Claude Doc "Catch the Cloud: cloud tiers, upgrades and real wearables War Room", https://claude.ai/artifact/QoGR5xk8gnk9Rp9S62ASLK. Asked "Approve cloud sizes, four new upgrades and the Roblox catalog stall?", Emile chose "Approve as recommended" (08:17 UTC).
+
+**Approved scope:**
+- D52 A: every roaming cloud on every island (Sky Worlds, the hub and home islands) gets a size when it appears: Little 45%, Fluffy 28%, Big 16%, Giant 8%, King 3% (at most one King per island at a time). Bigger clouds roam further out, wobble more with a smaller target in Track, and earn 1x, 1.5x, 2.5x, 4x or 6x in pens, on top of rarity and variant. Starter, storm and Nursery clouds stay Little. Older clouds count as Little. One optional saved field per cloud (`size`) and a Cloud Book record of the biggest size caught per type (`bookSizes`); no schema version change. Sizes travel through trades, gifts, loans and fusing.
+- D53 A: Steady Hands (up to 30% less wobble), Tow Rope (tow 4 to 8 clouds), Pen Polish (pens x1.1 to x1.5, settled so it never pays backwards), Cloud Sense (rings on Big, Giant and King clouds within 150 to 650 studs). Five levels each, Sunbeams plus fluff, never for Robux; nothing changes snatching, pen locks or take back.
+- D54 C: a Sky Boutique stall at launch selling existing Roblox Marketplace items through Roblox's own purchase prompt, opened only by the player, with try-on and live prices; items go to the player's Roblox inventory; the game earns the 40% in-game share. The 25 in-game wearables stay as free Sunbeam looks. Our own Catch the Cloud Marketplace items come after launch.
+
+**Not covered (each needs its own yes):** the stall's item list (Claude proposes, Emile approves before it goes in), buying Plus or Premium, every upload, upload fee, publishing advance or price, putting any item on sale, and the economy price table (L6). **Changes:** L7 deferred the Sky Boutique; D54 opens its catalog stall at launch. Numbers are placeholders for the L6 tuning day.
 
 ### Deferred or not started
 
@@ -366,6 +380,7 @@ Recorded 2026-12-14 from Emile's playtest ("there are barely any clouds spawning
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | D52 to D54: Emile approved cloud sizes, four new upgrades and a Marketplace catalog stall at launch ("Approve as recommended"); own Marketplace items after launch. |
 | 2026-12-14 | Launch war room L1 to L8: Emile approved the 7-day plan with L2 changed to option B (three passes at launch); the rest as recommended. |
 | 2026-12-09 | Emile answered the overnight report: merges of fixes and docs count as approval, new decisions still need his words; Robux war room (D6 to D8) deferred until after the playtest gate; D29 layout kept until two-player tests; one private tester-only place approved (D14, partial); no strict type check in CI. |
 | 2026-12-09 | Emile chose "Merges count as approval": everything built in PRs #2 to #10 is approved as built, except Robux products (D6 to D8) and actions that need their own yes. Statuses updated in the glance table and register. |

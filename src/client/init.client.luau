@@ -8,6 +8,7 @@ local order = {
 	"HudController",
 	"SoundController",
 	"CloudVisualController",
+	"CloudSizeController", -- D52 size tags, D53 Cloud Sense
 	"EffectsController",
 	"MinigameUI",
 	"RevealUI",

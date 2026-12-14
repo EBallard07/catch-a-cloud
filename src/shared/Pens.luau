@@ -6,6 +6,7 @@
 -- first and only then changes the data, so a refused action changes nothing.
 
 local Rarity = if script then require(script.Parent.Rarity) else require("./Rarity")
+local Sizes = if script then require(script.Parent.Sizes) else require("./Sizes")
 
 local Pens = {}
 
@@ -25,6 +26,8 @@ export type Ctx = {
 	cfg: Config,
 	cloudTypes: { [string]: any }, -- CloudTypes: each has `world`
 	rarity: Rarity.Config,
+	sizes: Sizes.Config?, -- D52 cloud sizes (nil = every cloud counts as Little)
+	polish: number?, -- D53 Pen Polish for this player (nil = 1)
 	boost: number?, -- D7: Fast Pens and 2x Sunbeams for this player (nil = 1)
 	extra: number?, -- D7: pens the Extra Pen pass opens for this player (nil = 0)
 }
@@ -113,7 +116,13 @@ function Pens.rate(ctx: Ctx, entry: any, level: number?): number
 		variant *= vb.mult
 	end
 	local boost = if type(ctx.boost) == "number" and ctx.boost > 0 then ctx.boost else 1
-	return base * variant * Rarity.incomeMultiplier(ctx.rarity, entry.tier) * boost
+	local polish = if type(ctx.polish) == "number" and ctx.polish > 0 then ctx.polish else 1
+	return base
+		* variant
+		* Rarity.incomeMultiplier(ctx.rarity, entry.tier)
+		* Sizes.incomeMultiplier(ctx.sizes, entry.size)
+		* boost
+		* polish
 end
 
 -- What a cloud earns in pen `key`: its rate, plus the ranch bonus when it sits

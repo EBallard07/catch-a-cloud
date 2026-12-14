@@ -13,6 +13,8 @@ local Economy = require(Shared:WaitForChild("Economy"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local DataConfig = require(Shared.Config:WaitForChild("DataConfig"))
 local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
+local Sizes = require(Shared:WaitForChild("Sizes"))
+local SizeConfig = require(Shared.Config:WaitForChild("SizeConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local Variants = require(Shared:WaitForChild("Variants"))
 local Rarity = require(Shared:WaitForChild("Rarity"))
@@ -59,7 +61,7 @@ end
 -- Rewards one successful catch. `granted` is false if the save is not available.
 function EconomyService.rewardCatch(
 	player: Player,
-	cloud: { id: string, cloudType: string, isStarter: boolean },
+	cloud: { id: string, cloudType: string, isStarter: boolean, size: string? },
 	variant: string?,
 	tier: string?,
 	lucky: boolean?
@@ -111,7 +113,8 @@ function EconomyService.rewardCatch(
 				DataConfig.CollectionCap,
 				variant,
 				tier,
-				lucky
+				lucky,
+				cloud.size -- D52
 			)
 			reward.addedToCollection = uid ~= nil
 			reward.uid = uid
@@ -123,6 +126,11 @@ function EconomyService.rewardCatch(
 			Variants.bookReward(VariantConfig :: any, data.book, key, PAGES[page] or {}, data.bookPages[page])
 		bonus = BoostService.sunbeams(player, bonus) -- D7: 2x Sunbeams pass
 		data.book[key] = (data.book[key] or 0) + 1
+		-- D52: the book remembers the biggest size caught of each type
+		local sizes = SizeConfig :: any
+		if Sizes.rank(sizes, cloud.size) > Sizes.rank(sizes, data.bookSizes[cloud.cloudType]) then
+			data.bookSizes[cloud.cloudType] = Sizes.of(sizes, cloud.size)
+		end
 		if complete then
 			data.bookPages[page] = true -- pays once, even if the bonus didn't fit the balance
 		end

@@ -67,6 +67,7 @@ local function onFuse(player: Player, stack: any): Result
 		type = entry.type,
 		variant = entry.variant,
 		tier = entry.tier,
+		size = entry.size, -- D52
 		gaveBack = gaveBack or nil,
 	}
 end
