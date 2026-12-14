@@ -85,6 +85,7 @@ local function spawnCloud(
 		model:ScaleTo(0.8)
 	elseif sizeDef.scale ~= 1 then
 		model:ScaleTo(model:GetScale() * sizeDef.scale) -- D52: bigger clouds look bigger
+		home += Vector3.new(0, (sizeDef.scale - 1) * (SizeConfig :: any).LiftPerScale, 0)
 	end
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- arrives whole on clients
 	model.Name = "Cloud_" .. id
