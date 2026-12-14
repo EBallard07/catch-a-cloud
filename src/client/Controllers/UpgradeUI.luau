@@ -106,7 +106,7 @@ local function draw()
 
 		local words = Instance.new("Frame")
 		words.BackgroundTransparency = 1
-		words.Size = UDim2.new(0.56, 0, 1, 0)
+		words.Size = UDim2.fromScale(0.56, 1)
 		words.Parent = row
 		local name =
 			text(words, string.format("%s  ·  %d/%d", upgrade.displayName, level, #upgrade.tiers), 26)
