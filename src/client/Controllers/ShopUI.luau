@@ -29,7 +29,7 @@ local C = UiKit.Colors
 local cfg = CollectableConfig :: any
 local player = Players.LocalPlayer
 local STALL_KIND =
-	{ Coils = "Coil", Movement = "Movement", Pets = "Pet", Cosmetics = "Cosmetic", Boosts = "Boost" }
+	{ Coils = "Movement", Movement = "Movement", Pets = "Pet", Cosmetics = "Cosmetic", Boosts = "Boost" }
 local BOOST = "Boost" -- D7: the Robux passes and Server Luck (BoostShop)
 local REASONS = {
 	sunbeams = "Not enough Sunbeams yet. Catch more clouds!",
@@ -49,7 +49,7 @@ local view: any = {}
 local rows: { Row } = {}
 local pages: { [string]: Frame } = {}
 local tabs: { [string]: TextButton } = {}
-local current = "Coil"
+local current = "Movement"
 
 local function commas(n: number): string
 	local s = tostring(math.floor(n))
@@ -61,13 +61,15 @@ local function effectText(item: any): string
 	if item.kind == "Pet" then
 		return "A pet cloud for your collection"
 	elseif e and e.jump then
-		return string.format("Jump %d%% higher", math.floor(e.jump * 100 + 0.5))
+		return string.format("Jump slot: jump %d%% higher", math.floor(e.jump * 100 + 0.5))
 	elseif e and e.walkSpeed then
-		return string.format("Walk faster (%d)", e.walkSpeed)
+		return string.format("Speed slot: walk faster (%d)", e.walkSpeed)
 	elseif e and e.glideFall then
-		return "Tap jump in the air to glide"
+		return "Glide slot: tap jump in the air to glide"
 	elseif item.theme then
 		return "Your home island in new colours"
+	elseif item.slot and cfg.SlotNames[item.slot] then
+		return cfg.SlotNames[item.slot] .. " slot: looks only"
 	end
 	return "Looks only"
 end
@@ -82,6 +84,9 @@ local function priceText(item: any): string
 	end
 	if item.stormOnly then
 		return "Storm prize"
+	end
+	if item.prize then
+		return item.prize
 	end
 	if item.supporterOnly then
 		return "Supporter"
@@ -128,7 +133,12 @@ local function draw()
 				row.wear.Text = if on then "Take off" else "Wear"
 			end
 			row.buy.Visible = not have
-				or (item.robuxProduct == nil and not item.stormOnly and not item.supporterOnly)
+				or (
+					item.robuxProduct == nil
+					and not item.stormOnly
+					and not item.supporterOnly
+					and not item.prize
+				)
 		end
 	end
 	for kind, tab in tabs do
@@ -142,6 +152,10 @@ end
 local function buy(item: any)
 	if item.stormOnly then
 		HudController.showFeedback("Win it by driving off the Storm King at the plaza!", C.Lilac)
+		return
+	end
+	if item.prize then
+		HudController.showFeedback("Earn it at the Grand Sky Plaza: the obby and the Easter eggs!", C.Lilac)
 		return
 	end
 	if item.supporterOnly then
@@ -333,9 +347,9 @@ local function build()
 	tabRow.Size = UDim2.new(1, 0, 0, 44)
 	tabRow.Parent = panel
 	local grid = Instance.new("UIGridLayout")
-	-- four item tabs plus Boosts (D7)
-	grid.CellSize = UDim2.fromScale(0.19, 1)
-	grid.CellPadding = UDim2.fromScale(0.0125, 0)
+	-- three item tabs plus Boosts (D7; D45 folded Coils into Movement)
+	grid.CellSize = UDim2.fromScale(0.24, 1)
+	grid.CellPadding = UDim2.fromScale(0.0133, 0)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = tabRow
 	for i, kind in cfg.Kinds do
@@ -405,7 +419,7 @@ local function stall(part: Instance)
 	if not part:IsA("BasePart") or part:FindFirstChild("ShopPrompt") then
 		return
 	end
-	local kind = STALL_KIND[part:GetAttribute("Shop") or ""] or "Coil"
+	local kind = STALL_KIND[part:GetAttribute("Shop") or ""] or "Movement"
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ShopPrompt"
 	prompt.ActionText = "Shop"

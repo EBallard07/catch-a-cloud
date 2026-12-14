@@ -12,6 +12,7 @@
 local Snatch = {}
 
 export type Config = {
+	TeleportKeepSeconds: number?,
 	TowSeconds: number,
 	VisitSeconds: number,
 	ImmuneSeconds: number,
@@ -181,6 +182,18 @@ function Snatch.loanOf(st: State, userId: number): (Loan?, string?)
 		return loan, "borrower"
 	end
 	return nil, nil
+end
+
+-- D41: true when `borrower` is towing a cloud borrowed less than
+-- TeleportKeepSeconds ago, so a teleport leaves it behind (it goes back to its
+-- owner) instead of carrying it off in one tap.
+function Snatch.leftBehind(cfg: Config, st: State, borrower: number, now: number): boolean
+	local owner = st.byBorrower[borrower]
+	local loan = owner and st.loans[owner]
+	if not loan or loan.phase ~= "tow" then
+		return false
+	end
+	return now - loan.started < (cfg.TeleportKeepSeconds or 0)
 end
 
 -- The borrower reached home: the cloud goes in their visitor pen and earns.

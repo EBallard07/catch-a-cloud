@@ -10,7 +10,7 @@ local Worlds = {}
 export type Config = {
 	Hub: string,
 	Order: { string },
-	Worlds: { [string]: { id: string, price: number, order: number } },
+	Worlds: { [string]: { id: string, price: number?, order: number, goals: { any }? } },
 }
 
 -- Is `worldId` a world in the config?
@@ -23,7 +23,8 @@ function Worlds.isOpen(cfg: Config, data: any, worldId: any): boolean
 	if not Worlds.exists(cfg, worldId) then
 		return false
 	end
-	if worldId == cfg.Hub or cfg.Worlds[worldId].price <= 0 then
+	local def = cfg.Worlds[worldId]
+	if worldId == cfg.Hub or (def.goals == nil and (def.price or 0) <= 0) then
 		return true
 	end
 	return type(data.worlds) == "table" and data.worlds[worldId] == true
@@ -40,22 +41,70 @@ function Worlds.openList(cfg: Config, data: any): { string }
 	return list
 end
 
--- Opens `worldId` for Sunbeams. Changes `data` only when it returns true;
--- otherwise returns false and why: "unknown", "already_open" or "short".
-function Worlds.unlock(cfg: Config, data: any, worldId: any): (boolean, string?, number?)
+-- D40: how far a save is on each of a world's goals. `cloudTypes` maps a cloud
+-- type to its def (for `world`). Returns a list of { kind, n, have, world? }
+-- in config order; empty for a world with no goals.
+function Worlds.progress(cfg: Config, data: any, worldId: any, cloudTypes: { [string]: any }): { any }
+	local out = {}
+	local def = Worlds.exists(cfg, worldId) and cfg.Worlds[worldId]
+	if not def or not def.goals then
+		return out
+	end
+	local stats = type(data.stats) == "table" and type(data.stats.catches) == "table" and data.stats.catches
+		or {}
+	local function count(t: any): number
+		local n = 0
+		for _, v in (type(t) == "table" and t or {}) do
+			if v then
+				n += 1
+			end
+		end
+		return n
+	end
+	for _, goal in def.goals do
+		local have = 0
+		if goal.kind == "catches" or goal.kind == "worldCatches" then
+			for cloudType, c in stats do
+				local ct = cloudTypes[cloudType]
+				if type(c) == "number" and (goal.kind == "catches" or (ct and ct.world == goal.world)) then
+					have += c
+				end
+			end
+		elseif goal.kind == "level" then
+			have = type(data.island) == "table" and tonumber(data.island.level) or 1
+		elseif goal.kind == "book" then
+			have = count(data.book)
+		elseif goal.kind == "critters" then
+			have = count(data.critters)
+		elseif goal.kind == "obby" then
+			have = if type(data.plaza) == "table" and data.plaza.obby == true then 1 else 0
+		end
+		table.insert(out, { kind = goal.kind, n = goal.n, have = math.min(have, goal.n), world = goal.world })
+	end
+	return out
+end
+
+-- D40: opens a Sky World once every goal is done. Nothing is paid. Returns
+-- ok, reason ("unknown", "already_open", "goals").
+function Worlds.unlock(
+	cfg: Config,
+	data: any,
+	worldId: any,
+	cloudTypes: { [string]: any }
+): (boolean, string?)
 	if not Worlds.exists(cfg, worldId) then
-		return false, "unknown", nil
+		return false, "unknown"
 	end
 	if Worlds.isOpen(cfg, data, worldId) then
-		return false, "already_open", nil
+		return false, "already_open"
 	end
-	local price = cfg.Worlds[worldId].price
-	if type(data.currency) ~= "number" or data.currency < price then
-		return false, "short", price
+	for _, g in Worlds.progress(cfg, data, worldId, cloudTypes) do
+		if g.have < g.n then
+			return false, "goals"
+		end
 	end
-	data.currency -= price
 	data.worlds[worldId] = true
-	return true, nil, price
+	return true, nil
 end
 
 -- Keeps only known, paid world ids set to true; anything else is dropped
@@ -278,28 +327,119 @@ function Worlds.zoneCentre(zone: { angle: number, dist: number }): (number, numb
 end
 
 -- D36 slice 3: what is wrong with a plaza layout, as readable lines (empty =
--- fine). A zone must lie on the grown ring, outside the old plaza, and the
--- arcs zones fill (their `span` in degrees, else their radius) must not meet.
+-- fine). A zone must lie on the grown ring, outside the old plaza, and two
+-- zones whose arcs (their `span` in degrees, else their radius) meet must not
+-- meet across the ring either (D42 added an outer ring of zones). D42 gates
+-- on the edge must stand clear of every zone.
+-- The plaza lobe called `id`, or nil.
+function Worlds.lobe(plaza: any, id: any): any
+	for _, lobe in plaza.lobes or {} do
+		if lobe.id == id then
+			return lobe
+		end
+	end
+	return nil
+end
+
+-- Where a Sky World gate stands on the plaza: angle and distance from the
+-- centre (the tip of its lobe, gateInset studs in). Nil if it has no lobe.
+function Worlds.gateSpot(plaza: any, id: string): (number?, number?)
+	local lobe = Worlds.lobe(plaza, (plaza.gates or {})[id])
+	if not lobe then
+		return nil, nil
+	end
+	return lobe.angle, lobe.dist + lobe.r - (plaza.gateInset or 16)
+end
+
+-- How far a zone reaches from its centre (an arc zone reaches along its arc).
+local function zoneReach(zone: any): number
+	if zone.span then
+		return math.max(zone.r, zone.dist * math.rad(zone.span / 2))
+	end
+	return zone.r
+end
+
+-- The furthest any plaza ground reaches from the centre.
+function Worlds.plazaReach(plaza: any): number
+	local reach = plaza.radius
+	for _, lobe in plaza.lobes or {} do
+		reach = math.max(reach, lobe.dist + lobe.r)
+	end
+	return reach
+end
+
 function Worlds.plazaProblems(plaza: any): { string }
 	local problems = {}
 	local arcs = {}
+	for _, lobe in plaza.lobes or {} do
+		if lobe.dist - lobe.r > plaza.radius - 10 then
+			table.insert(problems, lobe.id .. " doesn't join the core")
+		end
+	end
+	local lobes = plaza.lobes or {}
+	for i, a in lobes do
+		for j = i + 1, #lobes do
+			local b = lobes[j]
+			local ax, az = Worlds.zoneCentre(a)
+			local bx, bz = Worlds.zoneCentre(b)
+			if math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2) < a.r + b.r + 20 then
+				table.insert(problems, a.id .. " runs into " .. b.id)
+			end
+		end
+	end
 	for _, zone in plaza.zones do
 		if zone.dist - zone.r < plaza.inner then
 			table.insert(problems, zone.id .. " reaches into the old plaza")
 		end
-		if zone.dist + zone.r > plaza.radius then
+		if zone.lobe then
+			local lobe = Worlds.lobe(plaza, zone.lobe)
+			if not lobe then
+				table.insert(problems, zone.id .. " names no lobe " .. tostring(zone.lobe))
+			else
+				local zx, zz = Worlds.zoneCentre(zone)
+				local lx, lz = Worlds.zoneCentre(lobe)
+				if math.sqrt((zx - lx) ^ 2 + (zz - lz) ^ 2) + zoneReach(zone) > lobe.r then
+					table.insert(problems, zone.id .. " hangs off " .. lobe.id)
+				end
+			end
+		elseif zone.dist + zone.r > plaza.radius then
 			table.insert(problems, zone.id .. " hangs off the plaza")
 		end
-		local half = if zone.span then zone.span / 2 else math.deg(math.asin(zone.r / zone.dist))
-		table.insert(arcs, { id = zone.id, from = zone.angle - half, to = zone.angle + half })
+		local half = if zone.span then zone.span / 2 else math.deg(math.asin(math.min(1, zone.r / zone.dist)))
+		table.insert(arcs, { zone = zone, from = zone.angle - half, to = zone.angle + half })
 	end
-	table.sort(arcs, function(a, b)
-		return a.from < b.from
-	end)
-	for i, arc in arcs do
-		local nextArc = arcs[i + 1] or { id = arcs[1].id, from = arcs[1].from + 360 }
-		if #arcs > 1 and arc.to > nextArc.from then
-			table.insert(problems, arc.id .. " overlaps " .. nextArc.id)
+	local function arcsMeet(a: any, b: any): boolean
+		for _, shift in { -360, 0, 360 } do
+			if a.from < b.to + shift and b.from + shift < a.to then
+				return true
+			end
+		end
+		return false
+	end
+	for i, a in arcs do
+		for j = i + 1, #arcs do
+			local b = arcs[j]
+			local across = math.abs(a.zone.dist - b.zone.dist) <= a.zone.r + b.zone.r
+			if across and arcsMeet(a, b) then
+				table.insert(problems, a.zone.id .. " overlaps " .. b.zone.id)
+			end
+		end
+	end
+	for id in plaza.gates or {} do
+		local angle, dist = Worlds.gateSpot(plaza, id)
+		if not (angle and dist) then
+			table.insert(problems, id .. " gate has no lobe")
+			continue
+		end
+		local gx, gz = Worlds.zoneCentre({ angle = angle, dist = dist })
+		for _, zone in plaza.zones do
+			local zx, zz = Worlds.zoneCentre(zone)
+			if math.sqrt((gx - zx) ^ 2 + (gz - zz) ^ 2) < zoneReach(zone) + 10 then
+				table.insert(problems, id .. " gate stands in " .. zone.id)
+			end
+		end
+		if (plaza.gateInset or 16) < 8 then
+			table.insert(problems, id .. " gate hangs off its lobe")
 		end
 	end
 	return problems

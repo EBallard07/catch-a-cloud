@@ -96,6 +96,18 @@ local function onVisitPlaza(player: Player): Result
 	return { ok = ok, reason = reason }
 end
 
+-- D41: the Teleport home button (My Island panel, Visit panel's Go home).
+local function onGoHome(player: Player): Result
+	if not limiter:allow(player, os.clock()) then
+		return { ok = false, reason = "cooldown" }
+	end
+	local ok, reason = WorldService.goHome(player)
+	if ok then
+		Telemetry.event(player, "TeleportHome")
+	end
+	return { ok = ok, reason = reason }
+end
+
 local function onWater(player: Player, ownerId: any, plotIndex: any): Result
 	if not limiter:allow(player, os.clock()) then
 		return { ok = false, reason = "cooldown" }
@@ -186,6 +198,8 @@ end
 function SocialService.start()
 	local visit = Remotes.get("VisitIsland") :: RemoteFunction
 	visit.OnServerInvoke = onVisit
+	local goHome = Remotes.get("GoHome") :: RemoteFunction
+	goHome.OnServerInvoke = onGoHome
 	local plaza = Remotes.get("VisitPlaza") :: RemoteFunction
 	plaza.OnServerInvoke = onVisitPlaza
 	local water = Remotes.get("CheerPen") :: RemoteFunction

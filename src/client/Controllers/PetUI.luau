@@ -155,14 +155,12 @@ local function otherPanels(gui: Instance): { GuiObject }
 	return others
 end
 
+local openPanel: () -> () = function() end
+
 local function build()
 	local gui = HudController.getGui()
 
-	local open = Instance.new("TextButton")
-	open.Name = "PetButton"
-	open.Text = "Pet"
-	HudController.addMenuButton(open, UiKit.Icons.Pet, UiKit.Colors.Peach, 3) -- D27 S2b dock
-
+	-- D44: no dock button any more; the Inventory's Pets tab opens this window
 	panel = Instance.new("Frame")
 	panel.Name = "PetPanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -242,16 +240,13 @@ local function build()
 	close.Parent = panel
 	UiKit.skinButton(close, UiKit.Colors.Pink)
 
-	open.Activated:Connect(function()
-		local show = not panel.Visible
-		if show then
-			for _, other in otherPanels(gui) do
-				other.Visible = false
-			end
+	openPanel = function()
+		for _, other in otherPanels(gui) do
+			other.Visible = false
 		end
-		panel.Visible = show
+		panel.Visible = true
 		draw()
-	end)
+	end
 	close.Activated:Connect(function()
 		panel.Visible = false
 	end)
@@ -268,6 +263,11 @@ local function build()
 		watch(child)
 	end
 	gui.ChildAdded:Connect(watch)
+end
+
+-- Opens the cloud pet picker (from the Inventory's Pets tab, D44).
+function PetUI.open()
+	openPanel()
 end
 
 function PetUI.start()

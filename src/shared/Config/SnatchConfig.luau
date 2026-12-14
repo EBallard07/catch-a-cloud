@@ -11,6 +11,9 @@ local SnatchConfig = {
 	TakeBackHold = 0.5, -- the owner taking a borrowed cloud back while it is towed
 	Range = 16, -- studs from the cloud (or its pad) a snatch or take back is accepted
 
+	-- D41 (Emile approved 2026-12-11): a teleport can't carry off a cloud
+	-- borrowed this recently; it stays behind and floats back to its owner
+	TeleportKeepSeconds = 10,
 	TowSeconds = 60, -- a borrower who doesn't reach home by then loses the cloud back
 	VisitSeconds = 180, -- how long it earns in the borrower's visitor pen
 	ImmuneSeconds = 600, -- a cloud that just came home can't be borrowed again

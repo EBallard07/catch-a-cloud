@@ -21,9 +21,16 @@ export type Effects = {
 	trail: string?,
 	aura: string?,
 	hat: string?,
+	face: string?,
+	back: string?,
+	neck: string?,
 }
 
 local MAX_RECEIPTS = 50
+-- Slots drawn on the character (D44 adds face, back and neck).
+local LOOK_SLOTS = { "trail", "aura", "hat", "face", "back", "neck" }
+
+Collectables.LookSlots = LOOK_SLOTS
 
 function Collectables.template(): Shop
 	return { owned = {}, equipped = {}, receipts = {} }
@@ -42,7 +49,7 @@ function Collectables.canBuy(
 	if type(item) ~= "table" or cfg.Items[item.id] ~= item then
 		return false, "unknown"
 	end
-	if item.stormOnly or item.supporterOnly then
+	if item.stormOnly or item.supporterOnly or item.prize then
 		return false, "not_sold"
 	end
 	if not item.sunbeams then
@@ -161,7 +168,7 @@ function Collectables.effects(data: any, cfg: any): Effects
 				out.glideFall = e.glideFall
 			end
 		end
-		if slot == "trail" or slot == "aura" or slot == "hat" then
+		if table.find(LOOK_SLOTS, slot) then
 			(out :: any)[slot] = id
 		end
 	end
@@ -202,10 +209,11 @@ function Collectables.clean(raw: any, cfg: any, room: number?): Shop
 		end
 	end
 	if type(raw.equipped) == "table" then
-		for slot, id in raw.equipped do
+		for _, id in raw.equipped do
 			local item = if type(id) == "string" then cfg.Items[id] else nil
-			if item and item.slot == slot and out.owned[id] then
-				out.equipped[slot] = id
+			-- D45: an item worn in an old slot ("movement") moves to its own slot
+			if item and item.slot and out.owned[id] then
+				out.equipped[item.slot] = id
 			end
 		end
 	end
@@ -232,6 +240,29 @@ function Collectables.ofKind(cfg: any, kind: string): { any }
 	end
 	table.sort(list, function(a, b)
 		return a.order < b.order
+	end)
+	return list
+end
+
+-- D44: the owned items worn in `slots` (an Inventory tab), sorted by slot
+-- then shop order. `owned` is the save's shop.owned (id -> count).
+function Collectables.ownedIn(cfg: any, owned: { [string]: number }?, slots: { string }): { any }
+	local list = {}
+	for id, n in owned or {} do
+		local item = cfg.Items[id]
+		if item and item.slot and table.find(slots, item.slot) and type(n) == "number" and n >= 1 then
+			table.insert(list, item)
+		end
+	end
+	table.sort(list, function(a, b)
+		local sa, sb = table.find(slots, a.slot) or 0, table.find(slots, b.slot) or 0
+		if sa ~= sb then
+			return sa < sb
+		end
+		if a.order ~= b.order then
+			return a.order < b.order
+		end
+		return a.id < b.id
 	end)
 	return list
 end

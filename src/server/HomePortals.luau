@@ -25,7 +25,6 @@ local WOOD = Color3.fromRGB(205, 160, 112)
 -- the arch colour of the two portals that are not Sky Worlds
 local ARCH = {
 	Plaza = Color3.fromRGB(255, 236, 160),
-	MyIsland = Color3.fromRGB(150, 230, 200),
 }
 
 local function part(props: { [string]: any }, parent: Instance): Part

@@ -30,7 +30,7 @@ local function has(list: { string }, value: any): boolean
 	return table.find(list, value) ~= nil
 end
 
-tests["Six worlds: every world has a unique slot and a rising price"] = function()
+tests["Six worlds: every world has a unique slot, in order"] = function()
 	local seen = {}
 	local last = -1
 	for i, id in cfg.Order do
@@ -38,8 +38,8 @@ tests["Six worlds: every world has a unique slot and a rising price"] = function
 		assert(def and def.id == id, id .. " has a matching entry")
 		assert(def.order == i, id .. " order matches its place in Order")
 		assert(type(def.displayName) == "string" and #def.displayName > 0, id .. " has a name")
-		assert(def.price > last, id .. " costs more than the world before it")
-		last = def.price
+		assert(def.order > last, id .. " comes after the world before it")
+		last = def.order
 		if id == cfg.Hub then
 			assert(def.price == 0 and def.slot == nil, "the hub is free and sits at the centre")
 		else

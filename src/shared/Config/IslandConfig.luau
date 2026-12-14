@@ -100,6 +100,21 @@ local IslandConfig = {
 	BlobsPerLevel = 8,
 	MaxGrowthParts = 350, -- the streaming budget for one island's growth (Codex review)
 	TopRadius = 18, -- the home island's own top (a 36-stud cylinder)
+	-- D38 (Emile approved 2026-12-11): every home is a full island from level 1;
+	-- levels open zones on it. Emile, 2026-12-11 23:36 UTC: "make the island
+	-- even bigger. it does not have to be a circle." So a 300-stud core with
+	-- four big lobes between the portal gates, about 490 studs tip to tip.
+	FullRadius = 150, -- the round core; decor rows and buildings stay on it
+	RimBlobs = 22, -- soft bumps round the core's edge
+	-- lobes: degrees from the island's outward line (the side away from its
+	-- spawn), centre distance and radius. Each sits between two gates.
+	Lobes = {
+		{ angle = 90, d = 170, radius = 75 },
+		{ angle = -90, d = 160, radius = 65 },
+		{ angle = 150, d = 165, radius = 60 },
+		{ angle = -150, d = 172, radius = 70 },
+	},
+	LobeRimBlobs = 5, -- bumps round each lobe's outer edge
 	RingStep = 4.5, -- studs each level pushes the land outward
 
 	-- decor slots (Island.slotOffset): two on the home top, the rest in rows on

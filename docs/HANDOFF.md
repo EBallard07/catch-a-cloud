@@ -1,6 +1,6 @@
 # Catch the Cloud: Handoff
 
-Last updated: 2026-12-09 (sections 3, 5 to 8 refreshed). Owner: Emile (GitHub `EBallard07`).
+Last updated: 2026-12-11 (overhaul D38 to D45 row added to section 3; sections 5 to 8 last refreshed 2026-12-09). Owner: Emile (GitHub `EBallard07`).
 Repo: https://github.com/EBallard07/catch-a-cloud (public; the old name `catch-the-cloud` redirects), branch `main`.
 War Room Brief: https://claude.ai/artifact/LZYQf9mPGiiWfWiLzu3MZc
 Decision log: `docs/DECISIONS.md` (the source of truth for what is approved).
@@ -48,6 +48,7 @@ Sections 3, 5 to 8 were refreshed on 2026-12-09. Everything below section 4 that
 | Social | Towing, soft stealing with a pen lock and an opt out, gifts, plaza trades, island visits, the hub storm boss (D27, D28, D31) |
 | Shop | Sunbeam Sky Shop. The one Robux cosmetic (Sun Crown) is in config with product id 0, so it is off. Robux products, prices and shop placement (D6 to D8) are not approved |
 | Phone | Panels fit a 750x381 landscape phone (D34). Not yet tested on a real phone |
+| Overhaul (D38 to D45) | Built in PR #32: 220-stud home, Cloud Ranches on each Sky World, goal-unlocked gates, Go home button, 500-stud Plaza (Catch Field, obby, three minigames, ten Easter eggs), Inventory with 20 wearables, 8 companion pets (2 limited). Needs a Studio check and Codex art. Sky Boutique, paid pets, badges and event dates still need Emile |
 | Not done | Phase 1 playtest gate with real testers, real two-player tests of trades, gifts and snatching, publishing (D14) |
 
 ## 4. Setup

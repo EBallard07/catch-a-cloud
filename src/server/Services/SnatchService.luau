@@ -21,6 +21,7 @@ local EconomyConfig = require(Shared.Config:WaitForChild("EconomyConfig"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local PenService = require(script.Parent:WaitForChild("PenService"))
 local TowService = require(script.Parent:WaitForChild("TowService"))
+local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local Loaned = require(script.Parent.Parent:WaitForChild("Loaned"))
 
@@ -314,6 +315,15 @@ function SnatchService.start()
 		end
 	end)
 	TowService.onBorrowedHome(onBorrowedHome)
+	-- D41: a teleport right after a snatch leaves the cloud behind
+	WorldService.onTrip(function(player)
+		if Snatch.leftBehind(cfg, st, player.UserId, now()) then
+			local ownerId = st.byBorrower[player.UserId]
+			if ownerId then
+				finish(ownerId, "left_behind")
+			end
+		end
+	end)
 
 	DataService.onLoaded(function(player)
 		publish(player)

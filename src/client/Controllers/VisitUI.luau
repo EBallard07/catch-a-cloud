@@ -43,6 +43,7 @@ local REASON_TEXT = {
 	empty = "That pen is empty.",
 	borrowed = "That cloud is out on loan. Cheer it when it's home!",
 	self = "That's your own island!",
+	no_home = "Your island is still getting ready, one moment...",
 	not_ready = "Loading your save, one moment...",
 }
 
@@ -262,7 +263,7 @@ local function build()
 	home.Parent = trips
 	UiKit.skinButton(home, C.Sun, UiKit.Icons.Island)
 	home.Activated:Connect(function()
-		if ask("VisitIsland", player.UserId) then
+		if ask("GoHome") then
 			panel.Visible = false
 		end
 	end)
