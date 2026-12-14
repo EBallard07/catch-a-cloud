@@ -163,7 +163,7 @@ local DecorConfig = {
 		},
 	} :: { [string]: Item },
 	MaxOwned = 99, -- of one item
-	MaxModelWidth = 7, -- studs across, for Codex's Templates/Decor models (slots are 9 apart)
+	MaxModelWidth = 16, -- studs across at scale 1, for Codex's Templates/Decor models (2 x IslandConfig.MaxDecorReach, D49)
 }
 
 return DecorConfig

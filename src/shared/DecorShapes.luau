@@ -3,8 +3,8 @@
 -- written as plain numbers so the rules stay testable under Lune. IslandBuilder
 -- turns a shape into parts at a decor slot. Units are studs from the slot's
 -- ground point; +Y is up and -Z is the item's front (it faces the home centre).
--- Every item stays within about 7 studs across so neighbouring slots never
--- overlap, and within IslandConfig.MaxDecorParts parts.
+-- Every item stays within IslandConfig.MaxDecorReach of its slot (16 studs
+-- across) so neighbouring slots never overlap, and within IslandConfig.MaxDecorParts parts.
 --
 -- shape: "Block" | "Ball" | "Cylinder" (standing up: size = diameter, height,
 -- diameter) | "Disc" (facing front: size = diameter, diameter, thickness).
