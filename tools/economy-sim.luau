@@ -16,6 +16,8 @@ local WorldConfig = require("../src/shared/Config/WorldConfig")
 local ActivityConfig = require("../src/shared/Config/ActivityConfig")
 
 local per = tonumber(process.args[1]) or 20
+local size = tonumber(process.args[2]) or 1 -- D52 expected size multiplier per catch
+local free = process.args[3] == "free" -- levels cost no Sunbeams: shows what each gap earns
 local cfg: any = RarityConfig
 
 local function expected(luck: number): (number, number)
@@ -90,7 +92,7 @@ while t < 4 * 3600 and level < IslandConfig.MaxLevel or (t < 4 * 3600 and open <
 	catches += 1
 	worldCatches[world] = (worldCatches[world] or 0) + 1
 	fluff += def.fluff * fl
-	table.insert(pens, PenConfig.BaseRate[world] * inc)
+	table.insert(pens, PenConfig.BaseRate[world] * inc * size)
 	quest += 1
 	if quest >= 6 then
 		quest = 0
@@ -98,11 +100,12 @@ while t < 4 * 3600 and level < IslandConfig.MaxLevel or (t < 4 * 3600 and open <
 	end
 	-- buy the next level when ready
 	local nxt = IslandConfig.Levels[level + 1]
-	if nxt and sun >= nxt.sunbeams and fluff >= nxt.fluff and catches >= nxt.catches then
-		sun -= nxt.sunbeams
+	local price = if free then 0 else nxt and nxt.sunbeams or 0
+	if nxt and sun >= price and fluff >= nxt.fluff and catches >= nxt.catches then
+		log(string.format("island level %d (%d Sunbeams), income %.0f/s", level + 1, nxt.sunbeams, penRate()))
+		sun -= price
 		fluff -= nxt.fluff
 		level += 1
-		log(string.format("island level %d (%d Sunbeams), income %.0f/s", level, nxt.sunbeams, penRate()))
 	end
 	local tier = UpgradeConfig.net.tiers[net + 1]
 	local next2 = IslandConfig.Levels[level + 1]
