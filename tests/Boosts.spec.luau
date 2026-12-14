@@ -8,6 +8,22 @@ local tests = {}
 local OPEN = { randomRestricted = false, paidTradingAllowed = true }
 
 -- A copy of the config with every pass and product switched on (ids > 0).
+-- A copy of the config with every pass and product switched off (ids 0).
+local function offConfig(): any
+	local cfg = table.clone(RobuxConfig :: any)
+	cfg.Passes = {}
+	for id, pass in (RobuxConfig :: any).Passes do
+		cfg.Passes[id] = table.clone(pass)
+		cfg.Passes[id].id = 0
+	end
+	cfg.Products = {}
+	for id, product in (RobuxConfig :: any).Products do
+		cfg.Products[id] = table.clone(product)
+		cfg.Products[id].id = 0
+	end
+	return cfg
+end
+
 local function onConfig(): any
 	local cfg = table.clone(RobuxConfig :: any)
 	cfg.Passes = {}
@@ -23,9 +39,16 @@ local function onConfig(): any
 	return cfg
 end
 
-tests["Boosts: every Robux product ships switched off"] = function()
+-- Launch plan L2 (2026-12-14): only these three passes are on at launch.
+local LAUNCH_PASSES = { DoubleSunbeams = true, VIP = true, SupporterPack = true }
+
+tests["Boosts: only the three launch passes are on, every product is off"] = function()
 	for id, pass in (RobuxConfig :: any).Passes do
-		assert(pass.id == 0, id .. " pass is switched on in config")
+		if LAUNCH_PASSES[id] then
+			assert(pass.id > 0, id .. " launch pass has no id")
+		else
+			assert(pass.id == 0, id .. " pass is switched on in config")
+		end
 	end
 	for id, product in (RobuxConfig :: any).Products do
 		assert(product.id == 0, id .. " product is switched on in config")
@@ -33,7 +56,7 @@ tests["Boosts: every Robux product ships switched off"] = function()
 end
 
 tests["Boosts: with everything off, owning a pass changes nothing"] = function()
-	local cfg = RobuxConfig :: any
+	local cfg = offConfig()
 	local owned = { LuckyCatch = true, DoubleSunbeams = true, FastPens = true, ExtraPen = true }
 	assert(Boosts.paidLuck(cfg, owned, 1e9, 0, OPEN) == 1, "luck from an off pass")
 	assert(Boosts.sunbeamMultiplier(cfg, owned) == 1, "Sunbeams from an off pass")
@@ -146,7 +169,7 @@ tests["Boosts: pen boost is Fast Pens times 2x Sunbeams, and Sunbeams round down
 	assert(Boosts.sunbeams(cfg, { DoubleSunbeams = true }, 75) == 150, "2x quest reward")
 	assert(Boosts.sunbeams(cfg, {}, 75) == 75, "no pass, same reward")
 	assert(Boosts.sunbeams(cfg, { DoubleSunbeams = true }, -5) == 0, "never negative")
-	assert(Boosts.sunbeams(RobuxConfig :: any, { DoubleSunbeams = true }, 75) == 75, "off pass doubled")
+	assert(Boosts.sunbeams(offConfig(), { DoubleSunbeams = true }, 75) == 75, "off pass doubled")
 end
 
 tests["Boosts: a pen boost raises the pen rate and its hold together"] = function()
@@ -176,10 +199,7 @@ tests["Boosts: the VIP chest comes once a day, scales with pens, and never when 
 	local big = Boosts.vipChest(cfg, { VIP = true }, nil, 100, 50)
 	assert(big == vip.chestPenMinutes * 60 * 50, "chest didn't follow pen income: " .. tostring(big))
 	assert(Boosts.vipChest(cfg, {}, nil, 100, 0) == nil, "a chest without VIP")
-	assert(
-		Boosts.vipChest(RobuxConfig :: any, { VIP = true }, nil, 100, 0) == nil,
-		"a chest while VIP is off"
-	)
+	assert(Boosts.vipChest(offConfig(), { VIP = true }, nil, 100, 0) == nil, "a chest while VIP is off")
 end
 
 tests["Boosts: tags show only for owned, switched-on passes"] = function()
@@ -191,7 +211,7 @@ tests["Boosts: tags show only for owned, switched-on passes"] = function()
 		both and string.find(both, "VIP", 1, true) and string.find(both, "Supporter", 1, true),
 		"both tags"
 	)
-	assert(Boosts.tagFor(RobuxConfig :: any, { VIP = true }) == nil, "a tag while VIP is off")
+	assert(Boosts.tagFor(offConfig(), { VIP = true }) == nil, "a tag while VIP is off")
 end
 
 return tests
