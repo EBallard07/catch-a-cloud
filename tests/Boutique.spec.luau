@@ -5,10 +5,11 @@ local BoutiqueConfig = require("../src/shared/Config/BoutiqueConfig")
 
 local tests = {}
 
-tests["Boutique: ships off with an empty list until Emile approves items"] = function()
+tests["Boutique: the shelf is the 15 items Emile approved on 2026-12-14"] = function()
 	local cfg = BoutiqueConfig :: any
-	assert(cfg.Enabled == false, "boutique must ship disabled")
-	assert(#cfg.Items == 0, "no items until the owner says yes")
+	assert(cfg.Enabled == true, "open after Emile's yes")
+	assert(#cfg.Items == 15, "exactly the approved list")
+	assert(#Boutique.clean(cfg.Items, cfg.MaxItems) == 15, "every approved id is valid and unique")
 	assert(cfg.MaxTryOns >= 1 and cfg.InfoCacheSeconds > 0, "tunables present")
 end
 

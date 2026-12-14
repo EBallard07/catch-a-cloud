@@ -180,7 +180,9 @@ Emile (08:12 UTC): "There are still so few clouds to be caught throughout the is
 - D53 A: Steady Hands (up to 30% less wobble), Tow Rope (tow 4 to 8 clouds), Pen Polish (pens x1.1 to x1.5, settled so it never pays backwards), Cloud Sense (rings on Big, Giant and King clouds within 150 to 650 studs). Five levels each, Sunbeams plus fluff, never for Robux; nothing changes snatching, pen locks or take back.
 - D54 C: a Sky Boutique stall at launch selling existing Roblox Marketplace items through Roblox's own purchase prompt, opened only by the player, with try-on and live prices; items go to the player's Roblox inventory; the game earns the 40% in-game share. The 25 in-game wearables stay as free Sunbeam looks. Our own Catch the Cloud Marketplace items come after launch.
 
-**Not covered (each needs its own yes):** the stall's item list (Claude proposes, Emile approves before it goes in), buying Plus or Premium, every upload, upload fee, publishing advance or price, putting any item on sale, and the economy price table (L6). **Changes:** L7 deferred the Sky Boutique; D54 opens its catalog stall at launch. Numbers are placeholders for the L6 tuning day.
+**Item list:** asked "Approve these 15 Marketplace items for the Sky Boutique?" (list and links in the brief's "Proposed Sky Boutique items" section), Emile chose "Approve all 15" (08:33 UTC). They are in `BoutiqueConfig` and the stall is on. A change to the list needs his yes again.
+
+**Not covered (each needs its own yes):** buying Plus or Premium, every upload, upload fee, publishing advance or price, putting any item on sale, and the economy price table (L6). **Changes:** L7 deferred the Sky Boutique; D54 opens its catalog stall at launch. Numbers are placeholders for the L6 tuning day.
 
 ### Deferred or not started
 
