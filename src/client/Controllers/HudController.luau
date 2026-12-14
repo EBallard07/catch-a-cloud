@@ -77,7 +77,14 @@ function HudController.setWallet(currency: number, fluff: number)
 	UiKit.countTo(fluffValue, fluff, comma)
 end
 
--- A toast that slides down from the top, its outline tinted by `color`.
+-- 2026-12-14 playtest, Emile: "There are too many text pop-ups that come in
+-- the middle of the screen". Toasts now slide in from the left, just under
+-- the Sunbeam and fluff counters, smaller than before, instead of across the
+-- top middle of the screen.
+local TOAST_SHOWN = UDim2.fromOffset(34, 66)
+local TOAST_HIDDEN = UDim2.new(0, -420, 0, 66)
+
+-- A toast that slides in under the counters, its outline tinted by `color`.
 function HudController.showFeedback(text: string, color: Color3?, seconds: number?)
 	toastToken += 1
 	local token = toastToken
@@ -87,15 +94,15 @@ function HudController.showFeedback(text: string, color: Color3?, seconds: numbe
 		stroke.Color = color or C.Sun
 	end
 	toast.Visible = true
-	toast.Position = UDim2.new(0.5, 0, 0, -70)
+	toast.Position = TOAST_HIDDEN
 	TweenService:Create(toast, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0.5, 0, 0, 68),
+		Position = TOAST_SHOWN,
 	}):Play()
 	task.delay(seconds or 2, function()
 		if toastToken ~= token then
 			return
 		end
-		local out = TweenService:Create(toast, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 0, -70) })
+		local out = TweenService:Create(toast, TweenInfo.new(0.2), { Position = TOAST_HIDDEN })
 		out:Play()
 		out.Completed:Wait()
 		if toastToken == token then
@@ -221,9 +228,9 @@ end
 local function buildToast()
 	toast = Instance.new("Frame")
 	toast.Name = "Toast"
-	toast.AnchorPoint = Vector2.new(0.5, 0)
-	toast.Position = UDim2.new(0.5, 0, 0, -70)
-	toast.Size = UDim2.new(0.62, 0, 0, 54)
+	toast.AnchorPoint = Vector2.new(0, 0)
+	toast.Position = TOAST_HIDDEN
+	toast.Size = UDim2.new(0.45, 0, 0, 42)
 	toast.BackgroundColor3 = C.Ink
 	toast.BackgroundTransparency = 0.15
 	toast.Visible = false
@@ -232,14 +239,15 @@ local function buildToast()
 	UiKit.corner(toast, UDim.new(0.5, 0))
 	UiKit.stroke(toast, C.Sun, 4)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(620, 54)
+	limit.MaxSize = Vector2.new(380, 42)
 	limit.Parent = toast
 	toastText = Instance.new("TextLabel")
 	toastText.Name = "Text"
 	toastText.BackgroundTransparency = 1
-	toastText.Position = UDim2.fromOffset(18, 6)
-	toastText.Size = UDim2.new(1, -36, 1, -12)
+	toastText.Position = UDim2.fromOffset(14, 6)
+	toastText.Size = UDim2.new(1, -28, 1, -12)
 	toastText.TextScaled = true
+	toastText.TextXAlignment = Enum.TextXAlignment.Left
 	toastText.ZIndex = 21
 	toastText.Parent = toast
 	UiKit.styleText(toastText)
@@ -433,38 +441,75 @@ end
 
 -- One window at a time: when a "...Panel" on the HUD opens, any other open
 -- one closes. Every window's toggle reads its own Visible, so closing it from
--- here keeps its button in step. Windows added later are watched too.
+-- here keeps its button in step. Windows added later are watched too, and
+-- windows on other ScreenGuis (the pen picker) join through registerPanel.
+local extraPanels: { [GuiObject]: boolean } = {}
+local watchPanel: (GuiObject) -> () = function() end
+
+local function isHudPanel(inst: Instance): boolean
+	return inst:IsA("GuiObject") and inst.Parent == gui and string.sub(inst.Name, -5) == "Panel"
+end
+
+local function allPanels(): { GuiObject }
+	local out = {}
+	for _, child in gui:GetChildren() do
+		if isHudPanel(child) then
+			table.insert(out, child :: GuiObject)
+		end
+	end
+	for panel in extraPanels do
+		if panel.Parent then
+			table.insert(out, panel)
+		else
+			extraPanels[panel] = nil
+		end
+	end
+	return out
+end
+
 local function watchPanels()
 	local watched: { [Instance]: boolean } = {}
-	local function isPanel(inst: Instance): boolean
-		return inst:IsA("GuiObject") and string.sub(inst.Name, -5) == "Panel"
-	end
-	local function watch(inst: Instance)
-		if watched[inst] or not isPanel(inst) then
+	watchPanel = function(panel: GuiObject)
+		if watched[panel] then
 			return
 		end
-		watched[inst] = true
-		local panel = inst :: GuiObject
+		watched[panel] = true
 		panel:GetPropertyChangedSignal("Visible"):Connect(function()
 			if not panel.Visible then
 				return
 			end
-			for _, other in gui:GetChildren() do
+			for _, other in allPanels() do
 				if
 					other ~= panel
-					and isPanel(other)
 					and not (HudConfig.KeepOpen :: { [string]: boolean })[other.Name]
-					and (other :: GuiObject).Visible
+					and other.Visible
 				then
-					(other :: GuiObject).Visible = false
+					other.Visible = false
 				end
 			end
 		end)
 	end
-	for _, child in gui:GetChildren() do
-		watch(child)
+	local function onChild(inst: Instance)
+		if isHudPanel(inst) then
+			watchPanel(inst :: GuiObject)
+		end
 	end
-	gui.ChildAdded:Connect(watch)
+	for _, child in gui:GetChildren() do
+		onChild(child)
+	end
+	gui.ChildAdded:Connect(onChild)
+	for panel in extraPanels do
+		watchPanel(panel)
+	end
+end
+
+-- A window that lives outside the HUD (its own ScreenGui) or isn't named
+-- "...Panel" still takes part in one-window-at-a-time.
+function HudController.registerPanel(panel: GuiObject)
+	extraPanels[panel] = true
+	if HudConfig.OnePanelAtATime then
+		watchPanel(panel)
+	end
 end
 
 function HudController.init()

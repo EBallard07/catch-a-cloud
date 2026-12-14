@@ -1,6 +1,9 @@
 -- Gate tests for D27 S2 (PLAN.md section 22): random cloud spots.
 local CloudSpots = require("../src/shared/CloudSpots")
 local Rng = require("../src/shared/Rng")
+local CatchConfig = require("../src/shared/Config/CatchConfig")
+local Island = require("../src/shared/Island")
+local IslandConfig = require("../src/shared/Config/IslandConfig")
 
 local tests = {}
 
@@ -155,6 +158,24 @@ tests["CloudSpots: spread clouds reach the middle of a big island"] = function()
 		end
 	end
 	assert(inner > 40, "only " .. inner .. " of 400 in the inner half")
+end
+
+-- 2026-12-14 playtest ("still so few clouds"): a full home island fills to
+-- its cap, and a mid-sized Sky World (main island plus small isles, about
+-- 50,000 square studs) holds about 20.
+tests["CloudSpots: playtest counts fill homes and Sky Worlds"] = function()
+	local roam = CatchConfig.Roaming
+	local home = Island.landSpots(IslandConfig :: any, 0, 0, 0, 0, 1)
+	local n = CloudSpots.target(home, 5, roam.areaPerCloud, roam.maxPerHome)
+	assert(n == roam.maxPerHome and n >= 24, "home holds " .. n)
+	local world = {
+		{ x = 0, y = 0, z = 0, r = 110 },
+		{ x = 200, y = 0, z = 0, r = 45 },
+		{ x = -200, y = 0, z = 0, r = 45 },
+	}
+	local w = CloudSpots.target(world, 5, roam.areaPerCloud, roam.maxPerWorld)
+	assert(w >= 18 and w <= roam.maxPerWorld, "Sky World holds " .. w)
+	assert(roam.animateRange >= 2 * 38, "far-cloud cutoff is inside catch view")
 end
 
 return tests
