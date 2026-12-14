@@ -85,7 +85,8 @@ local function apply(player: Player, w: Worn): boolean
 		local info = infoFor(id)
 		if info then
 			table.insert(accessories, {
-				Order = #accessories + 1,
+				-- Roblox only takes an Order on layered clothing; a rigid hat with one is dropped
+				Order = if info.layered then #accessories + 1 else nil,
 				AssetId = id,
 				AccessoryType = (Enum.AccessoryType :: any)[info.typeName],
 				IsLayered = info.layered,
@@ -93,8 +94,8 @@ local function apply(player: Player, w: Worn): boolean
 			})
 		end
 	end
-	desc:SetAccessories(accessories, true)
 	local ok = pcall(function()
+		desc:SetAccessories(accessories, true)
 		humanoid:ApplyDescription(desc)
 	end)
 	return ok

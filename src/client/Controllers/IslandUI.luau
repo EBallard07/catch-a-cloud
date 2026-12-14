@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Island = require(Shared:WaitForChild("Island"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local UiMath = require(Shared:WaitForChild("UiMath"))
 
 local ViewStore = require(script.Parent:WaitForChild("ViewStore"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
@@ -143,8 +144,13 @@ local function drawGrow()
 		local enough = have[i] >= need[i]
 		ready = ready and enough
 		row.Text = if enough
-			then string.format("✅ %s %s", commas(need[i]), names[i])
-			else string.format("%s / %s %s", commas(have[i]), commas(need[i]), names[i])
+			then string.format("✅ %s %s", UiMath.shortPrice(need[i]), names[i])
+			else string.format(
+				"%s / %s %s",
+				UiMath.shortPrice(have[i]),
+				UiMath.shortPrice(need[i]),
+				names[i]
+			)
 	end
 	growButton.Visible = true
 	growButton.Text = string.format("Grow to level %d!", level + 1)

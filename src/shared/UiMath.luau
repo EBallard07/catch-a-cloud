@@ -74,4 +74,21 @@ function UiMath.fitBetween(h: number, screenH: number, top: number, bottom: numb
 	return top + space / 2, scale
 end
 
+-- A price short enough for a phone button: 12,000 / 150K / 2.5M (launch plan
+-- L6 prices reach the millions; TextScaled made "2000000 Sunbeams" tiny).
+function UiMath.shortPrice(n: number): string
+	n = math.floor(n)
+	local function trim(v: number, unit: string): string
+		local s = string.format("%.1f", v):gsub("%.0$", "")
+		return s .. unit
+	end
+	if n >= 1e6 then
+		return trim(n / 1e6, "M")
+	elseif n >= 1e5 then
+		return trim(n / 1e3, "K")
+	end
+	local s = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (s:gsub("^,", ""))
+end
+
 return UiMath

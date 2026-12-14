@@ -55,4 +55,13 @@ tests["UiMath: the world card sits between the toast and the hint"] = function()
 	assert(s2 == 1 and y2 > 250, "a tall screen keeps full size, below the toast")
 end
 
+tests["UiMath: prices stay short on phone buttons"] = function()
+	assert(UiMath.shortPrice(600) == "600", "small as is")
+	assert(UiMath.shortPrice(25000) == "25,000", "commas under 100K")
+	assert(UiMath.shortPrice(150000) == "150K", "thousands")
+	assert(UiMath.shortPrice(2000000) == "2M", "millions")
+	assert(UiMath.shortPrice(1200000) == "1.2M", "one decimal")
+	assert(UiMath.shortPrice(2500000) == "2.5M", "level 9")
+end
+
 return tests
