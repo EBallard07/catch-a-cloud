@@ -259,7 +259,7 @@ BUILD.Gatehouse = function(m, _look, _ctx)
 end
 
 -- Level 3: walls round the courtyard, open at every gate walk, with a turret at each end.
-BUILD.Walls = function(m, _look, ctx)
+BUILD.Walls = function(_m, _look, ctx)
 	local r = cfg.WallRadius
 	local gapAngle = math.deg(math.asin(cfg.WallGap / r))
 	-- `ctx.toWorld(angle, d)` gives a local frame at that spot (see build)
