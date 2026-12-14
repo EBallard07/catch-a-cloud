@@ -96,9 +96,8 @@ tests["Island: D38 the full island stays inside the streaming part budget"] = fu
 	-- the core and its rim, then each lobe and its rim: land and rock each
 	local land = 2 + IslandConfig.RimBlobs * 2 + #IslandConfig.Lobes * (1 + IslandConfig.LobeRimBlobs) * 2
 	local locked = Island.slots(IslandConfig, IslandConfig.MaxLevel) - Island.slots(IslandConfig, 1)
-	local fog = locked * 3 + #IslandConfig.SlotRows -- three puffs a slot, a sign a row (level 1, the most)
-	local extras = 2 + 2 + 1 + 1 + 8 -- pond, tier, bridge, palace, towers and roofs
-	local total = land + fog + extras
+	local fog = locked * 3 + 1 + #IslandConfig.Lobes -- three puffs a slot, a sign a garden (level 1, the most)
+	local total = land + fog
 	assert(total <= IslandConfig.MaxGrowthParts, "growth parts " .. total)
 end
 
@@ -139,26 +138,51 @@ local function slotXY(n: number): (number, number, number)
 	return Island.slotOffset(IslandConfig, n)
 end
 
-tests["Island slots: D38 every slot sits on the full island, clear of the edge"] = function()
+tests["Island slots: D49 every garden slot sits on the land, its decor clear of the edge"] = function()
 	assert(IslandConfig.FullRadius * 2 >= 220, "the home is smaller than a Sky World top")
+	local land = Island.landSpots(IslandConfig, 0, 0, 0, 1, 0)
 	for n = 3, Island.slots(IslandConfig, IslandConfig.MaxLevel) do
+		local reach = IslandConfig.MaxDecorReach * Island.slotScale(IslandConfig, n)
 		local out, across = slotXY(n)
-		local reach = math.sqrt(out * out + across * across)
-		assert(reach + 6 <= IslandConfig.FullRadius, ("slot %d is %.1f out"):format(n, reach))
+		local inside = false
+		for _, c in land do
+			if math.sqrt((out - c.x) ^ 2 + (across - c.z) ^ 2) + reach <= c.r then
+				inside = true
+			end
+		end
+		assert(inside, ("slot %d at %.0f, %.0f hangs off the land"):format(n, out, across))
 	end
+end
+
+tests["Island slots: D49 decor spreads over all five gardens, from level 2"] = function()
+	local seen = {}
+	for n = 3, Island.slots(IslandConfig, IslandConfig.MaxLevel) do
+		local _, _, garden = slotXY(n)
+		seen[garden] = (seen[garden] or 0) + 1
+	end
+	for g = 1, 1 + #IslandConfig.Lobes do
+		assert((seen[g] or 0) >= 4, "garden " .. g .. " has " .. tostring(seen[g]) .. " slots")
+	end
+	local _, _, g3 = slotXY(3)
+	local _, _, g4 = slotXY(4)
+	assert(Island.slots(IslandConfig, 2) >= 4 and g3 ~= g4, "level 2 decor sits in one garden")
 end
 
 tests["Island slots: far enough apart that decor never overlaps"] = function()
 	local maxSlots = Island.slots(IslandConfig, IslandConfig.MaxLevel)
-	local closest = math.huge
 	for a = 1, maxSlots do
 		for b = a + 1, maxSlots do
 			local ax, ay = slotXY(a)
 			local bx, by = slotXY(b)
-			closest = math.min(closest, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2))
+			local need = IslandConfig.MaxDecorReach
+				* (Island.slotScale(IslandConfig, a) + Island.slotScale(IslandConfig, b))
+			if a <= 2 and b <= 2 then
+				need = 9 -- the two home top slots keep the small items
+			end
+			local gap = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+			assert(gap >= need, ("slots %d and %d only %.1f apart"):format(a, b, gap))
 		end
 	end
-	assert(closest >= 9, "slots only " .. closest .. " apart")
 end
 
 tests["Island slots: the home top slots miss the plots, spawn pad and sign"] = function()
@@ -184,14 +208,33 @@ tests["Island slots: the home top slots miss the plots, spawn pad and sign"] = f
 	end
 end
 
-tests["Island features: the pond and the floating tier stay clear of decor slots"] = function()
-	local pond = IslandConfig.Pond
-	local px, py = pond.d * math.cos(math.rad(pond.angle)), pond.d * math.sin(math.rad(pond.angle))
+tests["Island features: D51 garden decor stays clear of the castle and its walls"] = function()
+	local KingdomConfig = require("../src/shared/Config/KingdomConfig")
+	-- rough footprint radius of each free-standing castle piece
+	local size = {
+		Keep = 16,
+		Gatehouse = 12,
+		Lookout = 6,
+		Stable = 11,
+		Moat = 8,
+		Drawbridge = 9,
+		Terrace = 10,
+		Workshop = 9,
+	}
 	for n = 3, Island.slots(IslandConfig, IslandConfig.MaxLevel) do
+		local reach = IslandConfig.MaxDecorReach * Island.slotScale(IslandConfig, n)
 		local out, across = slotXY(n)
-		assert(math.sqrt((out - px) ^ 2 + (across - py) ^ 2) >= pond.radius + 3, "pond on slot " .. n)
-		local angle = math.deg(math.atan2(across, out))
-		assert(math.abs(angle - IslandConfig.TierAngle) >= 15, "tier over slot " .. n)
+		local d = math.sqrt(out * out + across * across)
+		assert(math.abs(d - KingdomConfig.WallRadius) >= reach + 2, "slot " .. n .. " on the castle walls")
+		for _, p in KingdomConfig.Pieces do
+			local r = size[p.id]
+			if r then
+				local a = math.rad(p.angle)
+				local px, py = p.d * math.cos(a), p.d * math.sin(a)
+				local gap = math.sqrt((out - px) ^ 2 + (across - py) ^ 2)
+				assert(gap >= r + reach, ("slot %d sits on the %s (%.1f)"):format(n, p.id, gap))
+			end
+		end
 	end
 end
 
@@ -200,7 +243,10 @@ tests["Decor: every item has a shape within the part budget and the slot spacing
 		local shape = DecorShapes.Items[id]
 		assert(shape, "no shape for " .. id)
 		assert(#shape <= IslandConfig.MaxDecorParts, id .. " has " .. #shape .. " parts")
-		assert(DecorShapes.reach(shape) <= 5, id .. " reaches " .. DecorShapes.reach(shape))
+		assert(
+			DecorShapes.reach(shape) <= IslandConfig.MaxDecorReach,
+			id .. " reaches " .. DecorShapes.reach(shape)
+		)
 		assert(type(item.icon) == "string" and #item.icon > 0, id .. " has no icon")
 		for _, piece in shape do
 			assert(DecorShapes.COLORS[piece.color], id .. " uses unknown colour " .. piece.color)
@@ -210,7 +256,7 @@ tests["Decor: every item has a shape within the part budget and the slot spacing
 		assert(DecorConfig.Items[id], "shape without an item: " .. id)
 	end
 	local worst = Island.slots(IslandConfig, IslandConfig.MaxLevel) * IslandConfig.MaxDecorParts
-	assert(worst <= 300, "decor could reach " .. worst .. " parts")
+	assert(worst <= 400, "decor could reach " .. worst .. " parts")
 end
 
 tests["Decor: the next empty spot fills from the lowest slot"] = function()

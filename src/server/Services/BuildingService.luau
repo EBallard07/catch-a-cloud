@@ -93,11 +93,12 @@ local function vaneTick(warned: { [number]: boolean })
 	end
 end
 
--- The Fluff Pond part on a player's grown island (IslandBuilder, level 5).
+-- The Fluff Pond part on a player's island: since D51 the water of the
+-- castle's Fountain Moat (KingdomBuilder, level 5).
 local function pondPart(player: Player): BasePart?
 	local home = WorldService.getHome(player) :: any
-	local growth = home and home.model:FindFirstChild("IslandGrowth")
-	local pond = growth and growth:FindFirstChild("Pond")
+	local kingdom = home and home.model:FindFirstChild("Kingdom")
+	local pond = kingdom and kingdom:FindFirstChild("Pond", true)
 	return if pond and pond:IsA("BasePart") then pond else nil
 end
 

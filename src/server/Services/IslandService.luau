@@ -12,11 +12,15 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Island = require(Shared:WaitForChild("Island"))
+local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
 local DecorConfig = require(Shared.Config:WaitForChild("DecorConfig"))
 local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
+local KingdomConfig = require(Shared.Config:WaitForChild("KingdomConfig"))
+local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
+local Kingdom = require(Shared:WaitForChild("Kingdom"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
@@ -24,6 +28,7 @@ local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local IslandBuilder = require(script.Parent.Parent:WaitForChild("IslandBuilder"))
 local IslandPaint = require(script.Parent.Parent:WaitForChild("IslandPaint"))
+local KingdomBuilder = require(script.Parent.Parent:WaitForChild("KingdomBuilder"))
 
 local IslandService = {}
 
@@ -50,11 +55,11 @@ function IslandService.refreshSign(player: Player)
 			title,
 			player.DisplayName,
 			data.island.level,
-			Island.score(data, cfg, decor)
+			Island.score(data, cfg, decor, DataSchema.kingdomPoints(data))
 		)
 	end
 	if data then
-		local score = Island.score(data, cfg, decor)
+		local score = Island.score(data, cfg, decor, DataSchema.kingdomPoints(data))
 		player:SetAttribute("IslandLevel", data.island.level)
 		player:SetAttribute("IslandScore", score)
 		-- the leaderboard's first column is the Island Score (D27 S5c)
@@ -106,6 +111,27 @@ function IslandService.paint(player: Player)
 	end
 end
 
+-- D46 to D51: rebuilds the Cloud Kingdom on the player's island, each piece
+-- in its chosen style and the castle colours.
+function IslandService.buildKingdom(player: Player)
+	local home = WorldService.getHome(player)
+	local data = DataService.read(player)
+	if not home or not data then
+		return
+	end
+	local kc = KingdomConfig :: any
+	local types = CloudTypes :: any
+	KingdomBuilder.build(home.model, home.center, home.front, data.island.level, function(pieceId: string)
+		local style = Kingdom.style(kc, Kingdom.styleOf(kc, data, pieceId, types))
+		return {
+			wall = Kingdom.colourOf(kc, data, pieceId, "wall", types),
+			roof = Kingdom.colourOf(kc, data, pieceId, "roof", types),
+			trim = Kingdom.colourOf(kc, data, pieceId, "trim", types),
+			roofShape = style.roofShape,
+		}
+	end)
+end
+
 function IslandService.build(player: Player)
 	local home = WorldService.getHome(player)
 	local data = DataService.read(player)
@@ -114,6 +140,7 @@ function IslandService.build(player: Player)
 	end
 	IslandBuilder.build(home.model, home.center, home.front, data.island.level, home.index)
 	IslandService.paint(player)
+	IslandService.buildKingdom(player)
 	IslandService.buildDecor(player)
 	IslandService.buildClouds(player, true)
 	IslandService.refreshSign(player)

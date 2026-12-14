@@ -99,4 +99,73 @@ function CloudSpots.lifetime(range: { number }, roll: number): number
 	return range[1] + (range[2] - range[1]) * math.clamp(roll, 0, 1)
 end
 
+-- Flat area covered by a world's islands (overlaps counted twice; good
+-- enough to size a cloud count).
+function CloudSpots.area(spots: { Spot }): number
+	local total = 0
+	for _, s in spots do
+		total += math.pi * s.r * s.r
+	end
+	return total
+end
+
+-- How many roaming clouds a world holds (Emile, 2026-12-14: "clouds should
+-- randomly spawn throughout each island"): one per `areaPerCloud` square
+-- studs of island, never fewer than `base` (the per-type counts) and never
+-- more than `max` (the mobile budget), unless `base` itself is higher.
+function CloudSpots.target(spots: { Spot }, base: number, areaPerCloud: number, max: number): number
+	local byArea = math.floor(CloudSpots.area(spots) / math.max(areaPerCloud, 1) + 0.5)
+	return math.max(base, math.min(byArea, max))
+end
+
+-- Splits `total` clouds between types in proportion to their `weights` (the
+-- configured spawnCount of each), largest remainder first, every type with a
+-- weight above 0 getting at least one. Ties break by id, so every server agrees.
+function CloudSpots.split(weights: { [string]: number }, total: number): { [string]: number }
+	local ids = {}
+	local sum = 0
+	for id, w in weights do
+		if w > 0 then
+			table.insert(ids, id)
+			sum += w
+		end
+	end
+	table.sort(ids)
+	local out: { [string]: number } = {}
+	if #ids == 0 then
+		return out
+	end
+	total = math.max(total, #ids)
+	local given = 0
+	local rest = {}
+	for _, id in ids do
+		local exact = total * weights[id] / sum
+		local n = math.max(1, math.floor(exact))
+		out[id] = n
+		given += n
+		table.insert(rest, { id = id, frac = exact - math.floor(exact) })
+	end
+	table.sort(rest, function(a, b)
+		if a.frac ~= b.frac then
+			return a.frac > b.frac
+		end
+		return a.id < b.id
+	end)
+	local i = 1
+	while given < total do
+		local id = rest[((i - 1) % #rest) + 1].id
+		out[id] += 1
+		given += 1
+		i += 1
+	end
+	return out
+end
+
+-- A type's distance band, opened inward to `floor` so its clouds spread over
+-- the whole island instead of a ring near the edge. Harder types keep their
+-- outer reach (past the edge, over the void).
+function CloudSpots.spread(band: { number }, floor: number): { number }
+	return { math.min(band[1], floor), band[2] }
+end
+
 return CloudSpots

@@ -33,6 +33,16 @@ local CatchConfig = {
 		minGap = 20, -- studs kept between clouds when there is room
 		avoidRadius = 30, -- studs kept clear around spawns and portals
 		moveAtLeast = 45, -- studs a moved cloud lands from where it was, when there is room
+		-- 2026-12-14, Emile: "there are barely any clouds spawning ... clouds
+		-- should randomly spawn throughout each island". Each world holds one
+		-- cloud per areaPerCloud square studs of land (never fewer than its
+		-- types' spawnCounts), up to maxPerWorld; each home island holds
+		-- Meadow clouds the same way while its owner is here, up to maxPerHome.
+		areaPerCloud = 4500,
+		maxPerWorld = 18,
+		maxPerHome = 16,
+		bandFloor = 0.1, -- every type's band reaches in to this share of the radius
+		homeBand = { 0.15, 0.95 }, -- a home cloud's band over its core and each lobe
 	},
 
 	StarterCloudOffset = { x = 0, y = 7, z = -16 }, -- easy cloud in front of spawn

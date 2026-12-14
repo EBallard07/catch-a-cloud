@@ -3,6 +3,14 @@ local DataSchema = require("../src/shared/DataSchema")
 local tests = {}
 local CAP = 2 * 60 * 60
 
+-- a save as version 1 stored it (before D50's Cloud Kingdom record)
+local function v1(): any
+	local raw: any = DataSchema.template()
+	raw.version = 1
+	raw.kingdom = nil
+	return raw
+end
+
 tests["DataSchema: template is valid"] = function()
 	local ok, err = DataSchema.validate(DataSchema.template())
 	assert(ok, "template invalid: " .. tostring(err))
@@ -56,14 +64,14 @@ tests["DataSchema: runs migrations in order on a copy"] = function()
 			return d
 		end,
 	}
-	local raw = DataSchema.template()
+	local raw = v1()
 	local data = assert(DataSchema.loadWith(raw, migrations, 3))
 	assert(data.version == 3 and data.addedIn3 == true, "migrations did not chain")
 	assert(raw.version == 1 and raw.addedIn2 == nil, "stored table was changed by migration")
 end
 
 tests["DataSchema: a failing migration returns an error and leaves the save alone"] = function()
-	local raw = DataSchema.template()
+	local raw = v1()
 	local migrations = {
 		[1] = function(d)
 			d.currency = 12345 -- half-done change before failing
@@ -76,7 +84,7 @@ tests["DataSchema: a failing migration returns an error and leaves the save alon
 end
 
 tests["DataSchema: a migration that forgets to bump the version fails"] = function()
-	local data, err = DataSchema.loadWith(DataSchema.template(), {
+	local data, err = DataSchema.loadWith(v1(), {
 		[1] = function(d)
 			return d
 		end,
@@ -85,8 +93,38 @@ tests["DataSchema: a migration that forgets to bump the version fails"] = functi
 end
 
 tests["DataSchema: a missing migration step fails"] = function()
-	local data, err = DataSchema.loadWith(DataSchema.template(), {}, 2)
+	local data, err = DataSchema.loadWith(v1(), {}, 2)
 	assert(data == nil and err == "missing_migration_1", "expected missing_migration_1")
+end
+
+tests["DataSchema: a version 1 save gains the Cloud Kingdom record (D50)"] = function()
+	local raw = v1()
+	raw.currency = 77
+	raw.island.decor["1"] = "Lamp"
+	raw.island.items.Lamp = 1
+	local data = assert(DataSchema.load(raw))
+	assert(data.version == DataSchema.VERSION and DataSchema.VERSION == 2, "not upgraded")
+	assert(type(data.kingdom) == "table" and next(data.kingdom.styles) == nil, "no default kingdom")
+	assert(data.kingdom.colours.wall == 0 and data.kingdom.colours.roof == 0, "colours not default")
+	assert(data.currency == 77 and data.island.decor["1"] == "Lamp", "other data changed")
+	assert(raw.version == 1 and raw.kingdom == nil, "stored table was changed")
+end
+
+tests["DataSchema: a broken kingdom record is cleaned, not rejected"] = function()
+	local raw: any = DataSchema.template()
+	raw.kingdom = {
+		styles = { Keep = "Nope", Walls = "Candy", Bogus = "Candy" },
+		owned = { Candy = true, SunnyGold = true },
+		colours = { wall = 99, roof = 3 },
+	}
+	local data = assert(DataSchema.load(raw))
+	assert(data.kingdom.styles.Keep == nil and data.kingdom.styles.Bogus == nil, "unknown kept")
+	assert(data.kingdom.styles.Walls == "Candy", "known style dropped")
+	assert(
+		data.kingdom.owned.SunnyGold == true and data.kingdom.owned.Candy == nil,
+		"only Sunbeam styles can be bought"
+	)
+	assert(data.kingdom.colours.wall == 0 and data.kingdom.colours.roof == 3, "colours not clamped")
 end
 
 tests["DataSchema: fills in fields added to the template later"] = function()

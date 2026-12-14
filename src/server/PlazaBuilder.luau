@@ -18,6 +18,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Worlds = require(Shared:WaitForChild("Worlds"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local PlazaConfig = require(Shared.Config:WaitForChild("PlazaConfig"))
+local SceneryConfig = require(Shared.Config:WaitForChild("SceneryConfig"))
+local Scenery = require(Shared:WaitForChild("Scenery"))
+local SceneryBuilder = require(script.Parent:WaitForChild("SceneryBuilder"))
 
 local PlazaBuilder = {}
 
@@ -625,6 +628,48 @@ local function spreadGates(world: Instance, c: Vector3)
 	end
 end
 
+-- Scenery round the Plaza's districts (Emile, 2026-12-14: "The islands
+-- shouldn't be bare and empty"): themed clusters on the open grass of the
+-- core's outer ring and each lobe, clear of every zone, Easter egg and the
+-- walk out to each lobe. Into <PlazaZones>/Scenery.
+local function buildScenery(c: Vector3, top: number, folder: Instance)
+	local plaza = cfg.Plaza
+	local sc = SceneryConfig.Plaza
+	local land: { Scenery.Circle } = { { x = c.X, z = c.Z, r = plaza.radius } }
+	local lanes: { Scenery.Lane } = {}
+	for _, lobe in plaza.lobes or {} do
+		local x, z = Worlds.zoneCentre(lobe)
+		table.insert(land, { x = c.X + x, z = c.Z + z, r = lobe.r })
+		local a = math.rad(lobe.angle)
+		table.insert(lanes, {
+			x = c.X,
+			z = c.Z,
+			dx = math.cos(a),
+			dz = math.sin(a),
+			from = 0,
+			to = lobe.dist + lobe.r,
+			half = sc.laneHalfWidth,
+		})
+	end
+	local keepOut: { Scenery.Circle } = { { x = c.X, z = c.Z, r = sc.coreClear } }
+	for _, zone in plaza.zones do
+		local x, z = Worlds.zoneCentre(zone)
+		table.insert(keepOut, { x = c.X + x, z = c.Z + z, r = zone.r + (zone.span or 0) / 2 + sc.zoneMargin })
+	end
+	local eggs = folder:FindFirstChild("Eggs")
+	for _, egg in if eggs then eggs:GetChildren() else {} do
+		if egg:IsA("BasePart") then
+			table.insert(keepOut, { x = egg.Position.X, z = egg.Position.Z, r = 8 })
+		end
+	end
+	local scenery = Instance.new("Folder")
+	scenery.Name = "Scenery"
+	local params = SceneryBuilder.params(land, keepOut, lanes, sc.clusters, sc.props, nil)
+	local props = Scenery.scatter(params, SceneryBuilder.source(4242))
+	SceneryBuilder.props(props, top, scenery, sc.maxParts)
+	scenery.Parent = folder
+end
+
 local BUILDERS = {
 	stage = buildStage,
 	showcase = buildShowcase,
@@ -690,6 +735,7 @@ function PlazaBuilder.build(world: Instance, centre: Vector3, top: number, oldRa
 		end
 	end
 	buildEggs(centre, top, folder, world)
+	buildScenery(centre, top, folder)
 	spreadGates(world, centre)
 	folder.Parent = world
 	return folder

@@ -117,26 +117,26 @@ local IslandConfig = {
 	LobeRimBlobs = 5, -- bumps round each lobe's outer edge
 	RingStep = 4.5, -- studs each level pushes the land outward
 
-	-- decor slots (Island.slotOffset): two on the home top, the rest in rows on
-	-- the grown land. A row at `d` studs out opens once the land reaches it,
-	-- and each level's slot count above stays within the rows its land has
-	-- (tests check it). Slots in a row are SlotChord studs apart, and rows
-	-- alternate odd and even counts, so every slot is at least 9 studs from
-	-- the next and items (DecorShapes reach 5 at most) do not overlap.
-	SlotRows = {
-		{ d = 22, count = 3 },
-		{ d = 31, count = 4 },
-		{ d = 40, count = 5 },
-		{ d = 49, count = 6 },
-		{ d = 58, count = 6 },
+	-- decor slots (Island.slotOffset): two on the home top, the rest in five
+	-- gardens (D49, Emile approved 2026-12-14): the castle courtyard and one
+	-- garden on each lobe, so decor fills the whole island. Slots past the
+	-- top are dealt to the gardens in turn (courtyard, lobe 1 to 4, then
+	-- round again), so every level adds to more than one place. Positions:
+	-- `angle` degrees from the outward line (turning right), `d` studs out.
+	-- A lobe garden's slots stand `GardenRadius` studs round its lobe's
+	-- centre, at 45, 135, 225 and 315 degrees.
+	Courtyard = {
+		{ angle = 35, d = 28 },
+		{ angle = -35, d = 28 },
+		{ angle = 100, d = 30 },
+		{ angle = -100, d = 30 },
+		{ angle = 150, d = 28 },
 	},
-	SlotChord = 11,
-	MaxDecorParts = 12, -- parts in one decor item (DecorShapes), for the streaming budget
-
-	-- grown land features (IslandBuilder), placed outside the slot rows' fan
-	-- (at most 32 degrees either side) so they never sit on decor
-	Pond = { d = 31, angle = 45, radius = 4 }, -- level 5, with a waterfall off the edge
-	TierAngle = -50, -- level 8: the floating tier, beyond the far edge
+	GardenRadius = 20,
+	GardenSlots = 4, -- per lobe
+	DecorScale = 1.5, -- lobe garden decor is drawn this much bigger (the home top and courtyard stay 1)
+	MaxDecorParts = 16, -- parts in one decor item (DecorShapes), for the streaming budget
+	MaxDecorReach = 8, -- studs an item reaches from its slot at scale 1
 
 	FloatingClouds = 12, -- caught clouds that float round the island
 

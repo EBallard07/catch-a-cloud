@@ -31,6 +31,7 @@ local order = {
 	"SettingsService",
 	"IslandService",
 	"BuildingService", -- D37: island buildings with live effects
+	"KingdomService", -- D46 to D51: the Cloud Kingdom castle, styles and colours
 	"SocialService",
 	"DevService",
 	"CodeService",

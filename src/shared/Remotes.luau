@@ -61,8 +61,9 @@ local DEFINITIONS = {
 	TradeEvent = "RemoteEvent", -- server -> client: (kind, payload) gift offers, trade state, arrivals (D28d)
 	BubbleRide = "RemoteEvent", -- client -> server: (riding) "I boarded / left the Bubble Bay bubble" (D30)
 	SeenTip = "RemoteEvent", -- client -> server: (tipId) Nimbus said this tip, never say it again (D27 S4)
+	KingdomAct = "RemoteFunction", -- client -> server: ("style", pieceId, styleId) | ("all", styleId) | ("buy", styleId) | ("colour", "wall"|"roof"|"trim", index) -> { ok, reason? } the Cloud Kingdom (D47, D48)
 	CollectPond = "RemoteFunction", -- client -> server: () -> { ok, reason?, fluff? } tap your Fluff Pond (D37)
-	IslandFeed = "RemoteEvent", -- server -> one client: (kind, ...) island building news: ("bridge", paid) | ("pond", fluff) | ("palace", { sunbeams, fluff }) | ("nursery") | ("telescope", worldId, position, cloudType) | ("vane", seconds) (D37)
+	IslandFeed = "RemoteEvent", -- server -> one client: (kind, ...) island building news: ("bridge", paid) | ("pond", fluff) | ("palace", { sunbeams, fluff }) | ("nursery") | ("telescope", worldId, position, cloudType) | ("vane", seconds) (D37) | ("style", styleId) a castle style was earned by play (D48)
 	BoostFeed = "RemoteEvent", -- server -> one client: ({ paidLuck, serverLuckUntil?, serverLuckBy?, owned, luckOffered } | { chest = { sunbeams, fluff } }) paid luck now, for the odds shown (D7)
 }
 
