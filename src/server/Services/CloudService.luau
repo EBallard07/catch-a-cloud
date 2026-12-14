@@ -23,6 +23,7 @@ local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local EventControl = require(script.Parent.Parent:WaitForChild("EventControl"))
 
 local CloudService = {}
 
@@ -289,6 +290,53 @@ local function setVariant(record: CloudRecord, variant: string?, untilTime: numb
 	record.model:SetAttribute("VariantUntil", if variant then untilTime else nil)
 end
 
+-- Developer command (2026-12-14): turns the plain roaming cloud in `world`
+-- nearest to `near` into `variant` right now, for its usual time. Skips
+-- starters, storm clouds, Nursery clouds and clouds already moving. Returns
+-- the cloud's type, or nil when there is none to turn.
+function CloudService.forceVariant(variant: string, world: string, near: Vector3?): string?
+	local def = VariantConfig.Variants[variant]
+	if not def then
+		return nil
+	end
+	local best: CloudRecord? = nil
+	local bestDistance = math.huge
+	for _, record in clouds do
+		if
+			record.world == world
+			and not record.isStarter
+			and not record.isStorm
+			and not record.onlyFor
+			and not record.moving
+			and CloudService.variantOf(record) == nil
+		then
+			local d = if near then (record.model:GetPivot().Position - near).Magnitude else 0
+			if d < bestDistance then
+				best, bestDistance = record, d
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	best.model:SetAttribute("VariantSoon", nil)
+	setVariant(best, variant, Workspace:GetServerTimeNow() + def.lastsSeconds)
+	return best.model:GetAttribute("CloudType") :: string?
+end
+
+-- Developer command (2026-12-14): every `variant` cloud turns plain now.
+-- Returns how many changed.
+function CloudService.clearVariant(variant: string): number
+	local n = 0
+	for _, record in clouds do
+		if CloudService.variantOf(record) == variant then
+			setVariant(record, nil, 0)
+			n += 1
+		end
+	end
+	return n
+end
+
 -- D37: set by IslandService's Telescope hook (record, variant, leadSeconds)
 local announce: ((any, string, number) -> ())? = nil
 function CloudService.onVariantSoon(fn: (any, string, number) -> ())
@@ -331,7 +379,8 @@ local function runVariants()
 			local def = VariantConfig.Variants[id]
 			if t >= nextAt[id] then
 				nextAt[id] = t + Variants.nextWait(def.everySeconds, VariantConfig.Jitter, rng:NextNumber())
-				if Variants.countActive(candidates, id) < def.maxAtOnce then
+				-- a developer can pause each variant's schedule (2026-12-14)
+				if EventControl.isAuto(id) and Variants.countActive(candidates, id) < def.maxAtOnce then
 					local pick = Variants.pickCloud(candidates, rng:NextNumber())
 					local record = pick and clouds[pick]
 					if record and record.onlyFor then

@@ -35,6 +35,7 @@ local specs = {
 	require("./Island.spec"),
 	require("./Social.spec"),
 	require("./DevTools.spec"),
+	require("./GameEvents.spec"),
 	require("./Codes.spec"),
 	require("./Collectables.spec"),
 	require("./Transfer.spec"),
