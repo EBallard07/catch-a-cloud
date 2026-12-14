@@ -31,7 +31,8 @@ local UpgradeConfig: { [string]: Upgrade } = {
 	},
 	-- D53 (Emile approved 2026-12-14: "Approve as recommended"): four more
 	-- tracks next to the net. None changes snatching, pen locks or take back,
-	-- and none is sold for Robux. Prices are placeholders (L6 tuning day).
+	-- and none is sold for Robux. Sunbeam prices from the L6 table Emile
+	-- approved on 2026-12-14; fluff costs are placeholders.
 	steady = {
 		id = "steady",
 		displayName = "Steady Hands",
@@ -39,11 +40,11 @@ local UpgradeConfig: { [string]: Upgrade } = {
 		order = 2,
 		-- effect: share of the Track wobble taken away (Sizes.trackTuning caps it)
 		tiers = {
-			{ sunbeams = 300, fluff = 10, effect = 0.06, shown = "6%" },
-			{ sunbeams = 1500, fluff = 25, effect = 0.12, shown = "12%" },
-			{ sunbeams = 6000, fluff = 60, effect = 0.18, shown = "18%" },
-			{ sunbeams = 20000, fluff = 120, effect = 0.24, shown = "24%" },
-			{ sunbeams = 60000, fluff = 220, effect = 0.3, shown = "30%" },
+			{ sunbeams = 600, fluff = 10, effect = 0.06, shown = "6%" },
+			{ sunbeams = 8000, fluff = 25, effect = 0.12, shown = "12%" },
+			{ sunbeams = 60000, fluff = 60, effect = 0.18, shown = "18%" },
+			{ sunbeams = 300000, fluff = 120, effect = 0.24, shown = "24%" },
+			{ sunbeams = 1000000, fluff = 220, effect = 0.3, shown = "30%" },
 		},
 	},
 	tow = {
@@ -53,11 +54,11 @@ local UpgradeConfig: { [string]: Upgrade } = {
 		order = 3,
 		-- effect: extra clouds on the rope on top of TowConfig.Max
 		tiers = {
-			{ sunbeams = 400, fluff = 10, effect = 1, shown = "4" },
-			{ sunbeams = 2000, fluff = 30, effect = 2, shown = "5" },
-			{ sunbeams = 8000, fluff = 70, effect = 3, shown = "6" },
-			{ sunbeams = 25000, fluff = 140, effect = 4, shown = "7" },
-			{ sunbeams = 80000, fluff = 260, effect = 5, shown = "8" },
+			{ sunbeams = 800, fluff = 10, effect = 1, shown = "4" },
+			{ sunbeams = 10000, fluff = 30, effect = 2, shown = "5" },
+			{ sunbeams = 80000, fluff = 70, effect = 3, shown = "6" },
+			{ sunbeams = 400000, fluff = 140, effect = 4, shown = "7" },
+			{ sunbeams = 1200000, fluff = 260, effect = 5, shown = "8" },
 		},
 	},
 	polish = {
@@ -67,11 +68,11 @@ local UpgradeConfig: { [string]: Upgrade } = {
 		order = 4,
 		-- effect: multiplier on every pen's income (earned, never sold)
 		tiers = {
-			{ sunbeams = 1000, fluff = 20, effect = 1.1, shown = "1.1" },
-			{ sunbeams = 5000, fluff = 50, effect = 1.2, shown = "1.2" },
-			{ sunbeams = 20000, fluff = 100, effect = 1.3, shown = "1.3" },
-			{ sunbeams = 60000, fluff = 200, effect = 1.4, shown = "1.4" },
-			{ sunbeams = 180000, fluff = 380, effect = 1.5, shown = "1.5" },
+			{ sunbeams = 2000, fluff = 20, effect = 1.1, shown = "1.1" },
+			{ sunbeams = 25000, fluff = 50, effect = 1.2, shown = "1.2" },
+			{ sunbeams = 150000, fluff = 100, effect = 1.3, shown = "1.3" },
+			{ sunbeams = 600000, fluff = 200, effect = 1.4, shown = "1.4" },
+			{ sunbeams = 2000000, fluff = 380, effect = 1.5, shown = "1.5" },
 		},
 	},
 	sense = {
@@ -81,11 +82,11 @@ local UpgradeConfig: { [string]: Upgrade } = {
 		order = 5,
 		-- effect: studs within which Big, Giant and King clouds show a marker
 		tiers = {
-			{ sunbeams = 250, fluff = 8, effect = 150, shown = "150" },
-			{ sunbeams = 1200, fluff = 20, effect = 220, shown = "220" },
-			{ sunbeams = 5000, fluff = 50, effect = 320, shown = "320" },
-			{ sunbeams = 18000, fluff = 100, effect = 450, shown = "450" },
-			{ sunbeams = 50000, fluff = 200, effect = 650, shown = "650" },
+			{ sunbeams = 500, fluff = 8, effect = 150, shown = "150" },
+			{ sunbeams = 6000, fluff = 20, effect = 220, shown = "220" },
+			{ sunbeams = 50000, fluff = 50, effect = 320, shown = "320" },
+			{ sunbeams = 250000, fluff = 100, effect = 450, shown = "450" },
+			{ sunbeams = 800000, fluff = 200, effect = 650, shown = "650" },
 		},
 	},
 }
