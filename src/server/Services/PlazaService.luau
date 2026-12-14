@@ -25,6 +25,7 @@ local PlazaConfig = require(Shared.Config:WaitForChild("PlazaConfig"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
+local EventControl = require(script.Parent.Parent:WaitForChild("EventControl"))
 
 local PlazaService = {}
 
@@ -37,6 +38,8 @@ local runs: { [Player]: PlazaPlay.Run } = {}
 local orbParts: { [number]: BasePart } = {}
 local lastToss: { [Player]: number } = {}
 local dashBest: { name: string, score: number }? = nil
+local puddleRunning = false -- a round is on (calling players, or hopping)
+local puddleStop = false -- a developer ended the round (2026-12-14)
 
 type Result = { ok: boolean, reason: string?, fluff: number?, score: number?, hit: boolean?, best: any? }
 
@@ -268,6 +271,9 @@ local function puddleRound()
 	end
 	feed(nil, "puddleCall", p.joinSeconds)
 	task.wait(p.joinSeconds)
+	if puddleStop then
+		return
+	end
 	local inRound: { Player } = {}
 	for _, player in Players:GetPlayers() do
 		if onArena(player) then
@@ -291,7 +297,7 @@ local function puddleRound()
 	end
 	local rng = Random.new()
 	local started = os.clock()
-	while #inRound > p.winners and os.clock() - started < p.maxSeconds and #tiles > 0 do
+	while #inRound > p.winners and os.clock() - started < p.maxSeconds and #tiles > 0 and not puddleStop do
 		task.wait(p.popEvery)
 		local tile = table.remove(tiles, rng:NextInteger(1, #tiles))
 		tile.Transparency = 0.8
@@ -306,7 +312,8 @@ local function puddleRound()
 			end
 		end
 	end
-	for _, player in inRound do
+	-- a round a developer stopped pays nobody
+	for _, player in if puddleStop then {} else inRound do
 		local paid = payFluff(player, p.fluff, "PlazaPuddle")
 		feed(player, "puddleWin", paid)
 		Telemetry.event(player, "PuddleWin")
@@ -413,6 +420,38 @@ local function onAct(player: Player, action: any, arg: any): Result
 	return { ok = false, reason = "bad_action" }
 end
 
+-- One puddle round at a time, whoever starts it.
+local function runPuddle(): boolean
+	if puddleRunning then
+		return false
+	end
+	puddleRunning, puddleStop = true, false
+	local ok, err = pcall(puddleRound)
+	if not ok then
+		warn("[PlazaService] puddle round: " .. tostring(err))
+	end
+	puddleRunning, puddleStop = false, false
+	return true
+end
+
+-- Developer commands (2026-12-14): start a puddle round now, or end the one
+-- that is on. False when there is nothing to do.
+function PlazaService.startPuddle(): boolean
+	if puddleRunning then
+		return false
+	end
+	task.spawn(runPuddle)
+	return true
+end
+
+function PlazaService.stopPuddle(): boolean
+	if not puddleRunning or puddleStop then
+		return false
+	end
+	puddleStop = true
+	return true
+end
+
 function PlazaService.start()
 	(Remotes.get("PlazaAct") :: RemoteFunction).OnServerInvoke = onAct
 	local world = Workspace:WaitForChild("World", 30)
@@ -465,9 +504,9 @@ function PlazaService.start()
 	end)
 	while true do
 		task.wait(cfg.Puddle.every - cfg.Puddle.joinSeconds)
-		local ok, err = pcall(puddleRound)
-		if not ok then
-			warn("[PlazaService] puddle round: " .. tostring(err))
+		-- a developer can pause the schedule (2026-12-14)
+		if EventControl.isAuto("Puddle") then
+			runPuddle()
 		end
 	end
 end
