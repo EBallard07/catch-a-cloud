@@ -17,32 +17,34 @@ local SceneryConfig = {
 	},
 	-- studs kept round a prop of each kind, so props never crowd (bigger kinds need more)
 	Gap = {
-		Tree = 9,
-		BlossomTree = 9,
-		PineTree = 7,
-		Bush = 5,
-		Flowers = 4,
-		SunFlower = 3,
-		Mushroom = 3,
-		Rock = 5,
-		CloudTuft = 6,
-		LampPost = 3,
+		Tree = 18,
+		BlossomTree = 18,
+		PineTree = 14,
+		Bush = 10,
+		Flowers = 8,
+		SunFlower = 6,
+		Mushroom = 6,
+		Rock = 10,
+		CloudTuft = 12,
+		LampPost = 4,
 	},
-	Scale = { 0.85, 1.35 }, -- each prop's random size
-	ClusterRadius = 22, -- studs a cluster's props spread from its centre
+	-- each prop's random size: the homes are about 490 studs across, so
+	-- props stand about twice a player's height to read from across the island
+	Scale = { 1.5, 2.4 },
+	LampScale = 1.5,
+	ClusterRadius = 34, -- studs a cluster's props spread from its centre
 	Edge = 0.9, -- props stay inside this share of each land circle's radius
 	Tries = 30, -- spots tried per prop before giving up on it
 
 	Home = {
-		clusters = 16,
-		props = 80,
+		clusters = 20,
+		props = 110,
 		keepCentre = 78, -- studs from the centre kept clear (pens, decor rows, pond, tier)
 		laneHalfWidth = 9, -- studs kept clear each side of the walk to every gate
 		lanePath = true, -- a soft path along each walk
 		pathWidth = 7,
 		lampEvery = 26, -- studs between lamp posts along each path (both sides)
-		spawnClear = 30, -- studs kept clear round the spawn pad
-		maxParts = 380, -- the streaming budget for one home's scenery
+		maxParts = 450, -- the streaming budget for one home's scenery
 	},
 
 	Plaza = {

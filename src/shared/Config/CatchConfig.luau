@@ -38,9 +38,9 @@ local CatchConfig = {
 		-- cloud per areaPerCloud square studs of land (never fewer than its
 		-- types' spawnCounts), up to maxPerWorld; each home island holds
 		-- Meadow clouds the same way while its owner is here, up to maxPerHome.
-		areaPerCloud = 9000,
+		areaPerCloud = 4500,
 		maxPerWorld = 18,
-		maxPerHome = 14,
+		maxPerHome = 16,
 		bandFloor = 0.1, -- every type's band reaches in to this share of the radius
 		homeBand = { 0.15, 0.95 }, -- a home cloud's band over its core and each lobe
 	},

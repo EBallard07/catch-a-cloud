@@ -197,12 +197,14 @@ end
 
 -- Lamp posts down both sides of each lane, every `every` studs, `half` - 1.5
 -- studs from its middle line, skipping any spot off the land or in a keep-out.
+-- `scale`: the posts' size (1 if left out).
 function Scenery.lanePosts(
 	lanes: { Lane },
 	every: number,
 	land: { Circle },
 	edge: number,
-	keepOut: { Circle }
+	keepOut: { Circle },
+	scale: number?
 ): { Prop }
 	local posts: { Prop } = {}
 	for _, l in lanes do
@@ -213,7 +215,7 @@ function Scenery.lanePosts(
 				local x = l.x + l.dx * d + -l.dz * off * side
 				local z = l.z + l.dz * d + l.dx * off * side
 				if Scenery.onLand(land, edge, x, z) and not Scenery.inCircles(keepOut, x, z) then
-					table.insert(posts, { kind = "LampPost", x = x, z = z, yaw = 0, scale = 1 })
+					table.insert(posts, { kind = "LampPost", x = x, z = z, yaw = 0, scale = scale or 1 })
 				end
 			end
 			d += every

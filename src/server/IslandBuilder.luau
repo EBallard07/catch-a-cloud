@@ -64,11 +64,15 @@ local function blob(centre: Vector3, diameter: number, top: number, color: Color
 	}, parent)
 	-- D7 island themes repaint by role (IslandTheme); the lighter blobs take the edge colour
 	land:SetAttribute("ThemeRole", if color == GRASS then "surface" else "edge")
+	-- the rock's top stays inside the land slab: on the big D38 blobs the old
+	-- offset (top - height - 0.22 d) pushed a ball up to 50 studs through the
+	-- grass, as huge brown domes over the island
+	local rockSize = diameter * 0.8
 	local rock = part({
 		Name = "Rock",
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * diameter * 0.8,
-		CFrame = CFrame.new(centre.X, top - height - diameter * 0.22, centre.Z),
+		Size = Vector3.one * rockSize,
+		CFrame = CFrame.new(centre.X, top - height + 0.5 - rockSize / 2, centre.Z),
 		Color = ROCK,
 		CanCollide = false,
 		CastShadow = false,
@@ -384,7 +388,8 @@ local function buildScenery(model: Model, centre: Vector3, front: Vector3, seed:
 	if cfg.lanePath then
 		used += SceneryBuilder.paths(lanes, cfg.pathWidth, centre.Y, folder)
 	end
-	local posts = Scenery.lanePosts(lanes, cfg.lampEvery, land, SceneryConfig.Edge, keepOut)
+	local posts =
+		Scenery.lanePosts(lanes, cfg.lampEvery, land, SceneryConfig.Edge, keepOut, SceneryConfig.LampScale)
 	used += SceneryBuilder.props(posts, centre.Y, folder, cfg.maxParts - used)
 	local rand = SceneryBuilder.source(seed * 104729 + 7)
 	local props =
