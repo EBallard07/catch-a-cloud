@@ -331,17 +331,81 @@ end
 -- zones whose arcs (their `span` in degrees, else their radius) meet must not
 -- meet across the ring either (D42 added an outer ring of zones). D42 gates
 -- on the edge must stand clear of every zone.
+-- The plaza lobe called `id`, or nil.
+function Worlds.lobe(plaza: any, id: any): any
+	for _, lobe in plaza.lobes or {} do
+		if lobe.id == id then
+			return lobe
+		end
+	end
+	return nil
+end
+
+-- Where a Sky World gate stands on the plaza: angle and distance from the
+-- centre (the tip of its lobe, gateInset studs in). Nil if it has no lobe.
+function Worlds.gateSpot(plaza: any, id: string): (number?, number?)
+	local lobe = Worlds.lobe(plaza, (plaza.gates or {})[id])
+	if not lobe then
+		return nil, nil
+	end
+	return lobe.angle, lobe.dist + lobe.r - (plaza.gateInset or 16)
+end
+
+-- How far a zone reaches from its centre (an arc zone reaches along its arc).
+local function zoneReach(zone: any): number
+	if zone.span then
+		return math.max(zone.r, zone.dist * math.rad(zone.span / 2))
+	end
+	return zone.r
+end
+
+-- The furthest any plaza ground reaches from the centre.
+function Worlds.plazaReach(plaza: any): number
+	local reach = plaza.radius
+	for _, lobe in plaza.lobes or {} do
+		reach = math.max(reach, lobe.dist + lobe.r)
+	end
+	return reach
+end
+
 function Worlds.plazaProblems(plaza: any): { string }
 	local problems = {}
 	local arcs = {}
+	for _, lobe in plaza.lobes or {} do
+		if lobe.dist - lobe.r > plaza.radius - 10 then
+			table.insert(problems, lobe.id .. " doesn't join the core")
+		end
+	end
+	local lobes = plaza.lobes or {}
+	for i, a in lobes do
+		for j = i + 1, #lobes do
+			local b = lobes[j]
+			local ax, az = Worlds.zoneCentre(a)
+			local bx, bz = Worlds.zoneCentre(b)
+			if math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2) < a.r + b.r + 20 then
+				table.insert(problems, a.id .. " runs into " .. b.id)
+			end
+		end
+	end
 	for _, zone in plaza.zones do
 		if zone.dist - zone.r < plaza.inner then
 			table.insert(problems, zone.id .. " reaches into the old plaza")
 		end
-		if zone.dist + zone.r > plaza.radius then
+		if zone.lobe then
+			local lobe = Worlds.lobe(plaza, zone.lobe)
+			if not lobe then
+				table.insert(problems, zone.id .. " names no lobe " .. tostring(zone.lobe))
+			else
+				local zx, zz = Worlds.zoneCentre(zone)
+				local lx, lz = Worlds.zoneCentre(lobe)
+				if math.sqrt((zx - lx) ^ 2 + (zz - lz) ^ 2) + zoneReach(zone) > lobe.r then
+					table.insert(problems, zone.id .. " hangs off " .. lobe.id)
+				end
+			end
+		elseif zone.dist + zone.r > plaza.radius then
 			table.insert(problems, zone.id .. " hangs off the plaza")
 		end
-		local half = if zone.span then zone.span / 2 else math.deg(math.asin(zone.r / zone.dist))
+		local half = if zone.span then zone.span / 2 else math.deg(math.asin(math.min(1, zone.r / zone.dist)))
 		table.insert(arcs, { zone = zone, from = zone.angle - half, to = zone.angle + half })
 	end
 	local function arcsMeet(a: any, b: any): boolean
@@ -361,20 +425,21 @@ function Worlds.plazaProblems(plaza: any): { string }
 			end
 		end
 	end
-	for id, angle in plaza.gates or {} do
-		local gx, gz = Worlds.zoneCentre({ angle = angle, dist = plaza.gateRing })
+	for id in plaza.gates or {} do
+		local angle, dist = Worlds.gateSpot(plaza, id)
+		if not (angle and dist) then
+			table.insert(problems, id .. " gate has no lobe")
+			continue
+		end
+		local gx, gz = Worlds.zoneCentre({ angle = angle, dist = dist })
 		for _, zone in plaza.zones do
 			local zx, zz = Worlds.zoneCentre(zone)
-			local reach = zone.r + 10
-			if zone.span then
-				reach = math.max(reach, zone.dist * math.rad(zone.span / 2) + 10)
-			end
-			if math.sqrt((gx - zx) ^ 2 + (gz - zz) ^ 2) < reach then
+			if math.sqrt((gx - zx) ^ 2 + (gz - zz) ^ 2) < zoneReach(zone) + 10 then
 				table.insert(problems, id .. " gate stands in " .. zone.id)
 			end
 		end
-		if plaza.gateRing + 8 > plaza.radius then
-			table.insert(problems, id .. " gate hangs off the plaza")
+		if (plaza.gateInset or 16) < 8 then
+			table.insert(problems, id .. " gate hangs off its lobe")
 		end
 	end
 	return problems

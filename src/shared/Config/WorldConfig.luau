@@ -190,7 +190,7 @@ local WorldConfig = {
 	SlotStart = 18, -- degrees of slot 1
 	GroundY = 52, -- top surface of every island
 	Reach = 240, -- every part of a world lies within this many studs of its centre (flat)
-	HubReach = 260, -- the same for the hub: the D42 plaza (250) and its gates
+	HubReach = 470, -- the same for the hub: the flower plaza (lobe tips reach 460)
 	StreamingRadius = 600, -- Workspace.StreamingTargetRadius (default.project.json)
 	MaxWorldParts = 1200, -- parts under World/Worlds/<id>, portal and spawn included
 
@@ -235,7 +235,7 @@ local WorldConfig = {
 	-- button replaces every "My Island" gate and each Sky World's Home portal
 	HomeTeleportCooldown = 5, -- seconds between two Teleport home taps
 	HideWorldHomePortals = true,
-	PlazaFallReach = 280, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
+	PlazaFallReach = 480, -- a fall this close (flat) to the plaza centre lands on the plaza, not at home
 
 	-- D36 slice 3 (B1), grown again by D42 (Emile approved 2026-12-11): the
 	-- plaza is about 500 studs across. The old 140-stud plaza (beacon, trade
@@ -245,24 +245,41 @@ local WorldConfig = {
 	-- side); `dist` in studs. Stand-in shapes until Codex makes the plaza art.
 	-- Free and unsaved (the obby, eggs and play fluff are in PlazaConfig).
 	Plaza = {
-		radius = 250,
+		radius = 250, -- the round core
 		inner = 70, -- the old plaza: zones stay outside it
+		-- Emile, 2026-12-14: "the plaza should not be a boring circle and it
+		-- should be bigger than the 500 studs." He chose "Flower: core plus 5
+		-- big lobes". Each lobe is a district joined to the core, holding one
+		-- D42 zone and a Sky World gate at its tip. About 920 studs tip to tip.
+		lobes = {
+			{ id = "FieldLobe", angle = 330, dist = 330, r = 130 },
+			{ id = "ObbyLobe", angle = 200, dist = 320, r = 110 },
+			{ id = "DashLobe", angle = 120, dist = 320, r = 100 },
+			{ id = "TossLobe", angle = 45, dist = 305, r = 90 },
+			{ id = "PuddleLobe", angle = 262, dist = 310, r = 95 },
+		},
 		zones = {
 			{ id = "Stage", kind = "stage", angle = 60, dist = 92, r = 13 },
 			{ id = "Showcase", kind = "showcase", angle = 118, dist = 92, r = 11 },
 			{ id = "GiftPost", kind = "gift", angle = 160, dist = 92, r = 7 },
 			{ id = "Market", kind = "market", angle = 225, dist = 95, r = 14, span = 40 },
 			{ id = "Course", kind = "course", angle = 305, dist = 92, r = 13, span = 50 },
-			-- D42: the wide outer ring
-			{ id = "CatchField", kind = "field", angle = 330, dist = 175, r = 68 },
-			{ id = "Obby", kind = "obby", angle = 200, dist = 190, r = 50, span = 36 },
-			{ id = "Dash", kind = "dash", angle = 120, dist = 190, r = 40 },
-			{ id = "Toss", kind = "toss", angle = 45, dist = 190, r = 20 },
-			{ id = "Puddle", kind = "puddle", angle = 262, dist = 190, r = 28 },
+			-- D42 zones, each in its own lobe
+			{ id = "CatchField", kind = "field", lobe = "FieldLobe", angle = 330, dist = 310, r = 100 },
+			{ id = "Obby", kind = "obby", lobe = "ObbyLobe", angle = 200, dist = 300, r = 60, span = 30 },
+			{ id = "Dash", kind = "dash", lobe = "DashLobe", angle = 120, dist = 305, r = 60 },
+			{ id = "Toss", kind = "toss", lobe = "TossLobe", angle = 45, dist = 290, r = 30 },
+			{ id = "Puddle", kind = "puddle", lobe = "PuddleLobe", angle = 262, dist = 295, r = 36 },
 		},
-		-- the Sky World gates move out to the edge, spread round it (D42)
-		gateRing = 232,
-		gates = { CandySky = 20, StarryNight = 82, RainbowFalls = 158, SnowglobeHills = 236, BubbleBay = 288 },
+		-- each Sky World gate stands at the tip of a lobe, gateInset studs in
+		gates = {
+			CandySky = "TossLobe",
+			StarryNight = "DashLobe",
+			RainbowFalls = "ObbyLobe",
+			SnowglobeHills = "PuddleLobe",
+			BubbleBay = "FieldLobe",
+		},
+		gateInset = 16,
 		-- shop stalls along the Market arc, in order (ShopUI tag "ShopStall")
 		stalls = { "Movement", "Pets", "Cosmetics", "Boosts" },
 		-- the bounce course: pads climbing along its arc, then a high deck

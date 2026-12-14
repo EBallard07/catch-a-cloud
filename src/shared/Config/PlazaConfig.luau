@@ -46,8 +46,9 @@ local PlazaConfig = {
 	},
 
 	-- the ten hidden Easter eggs: where each sits from the plaza centre (angle
-	-- in degrees, distance and height in studs, or on top of a named plaza part
-	-- with `anchor`) and the Cloud Book hint.
+	-- in degrees, distance and height in studs; by a zone with `zone`, `out`
+	-- studs further out and `side` degrees round; or on top of a named plaza
+	-- part with `anchor`) and the Cloud Book hint.
 	-- "Rainbow" has no spot: four players on the Dance Stage at once find it.
 	Eggs = {
 		{
@@ -74,34 +75,33 @@ local PlazaConfig = {
 		{ id = "Rainbow", hint = "Dance on the stage with three friends." },
 		{
 			id = "Bottle",
-			angle = 335,
-			dist = 205,
-			y = 0.5,
+			anchor = "Pond",
 			hint = "A bottle drifts in the Catch Field pond.",
 		},
 		{
 			id = "TinyHat",
 			angle = 170,
-			dist = 236,
+			dist = 246,
 			y = 1,
 			hint = "A tiny hat sits right on the plaza's edge.",
 		},
 		{
 			id = "SunStone",
-			angle = 48,
-			dist = 214,
+			zone = "Toss",
+			out = 38,
 			y = 0.6,
 			hint = "A warm stone hides behind the Fluff Toss.",
 		},
 		{
 			id = "MoonCookie",
-			angle = 118,
-			dist = 222,
+			zone = "Dash",
+			out = 66,
+			side = 4,
 			y = 0.6,
 			hint = "Someone dropped a cookie off the Dash track.",
 		},
 		{ id = "StarSeed", anchor = "ObbyDeck", hint = "The obby's top deck holds a secret." },
-		{ id = "Feather", angle = 268, dist = 160, y = 0.6, hint = "A soft feather by the puddle arena." },
+		{ id = "Feather", zone = "Puddle", out = -44, y = 0.6, hint = "A soft feather by the puddle arena." },
 	},
 	EggRange = 10, -- studs from an egg a find is accepted
 	EggsItem = "ExplorerHat", -- all ten found: a free look

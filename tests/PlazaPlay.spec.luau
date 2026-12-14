@@ -86,7 +86,7 @@ end
 
 tests["D42: the plaza is massive and its zones include the new games"] = function()
 	local plaza = (WorldConfig :: any).Plaza
-	assert(plaza.radius * 2 >= 500, "the plaza is smaller than 500 studs across")
+	assert(Worlds.plazaReach(plaza) * 2 > 800, "the plaza is not much bigger than 500 studs across")
 	local kinds = {}
 	for _, zone in plaza.zones do
 		kinds[zone.kind] = true
@@ -113,6 +113,54 @@ tests["D42: Snowglobe Hills asks for the Plaza obby"] = function()
 			assert(x.have == 1, "obby clear not counted")
 		end
 	end
+end
+
+tests["Plaza flower: five lobes, a game in each, a gate at each tip"] = function()
+	local plaza = (WorldConfig :: any).Plaza
+	assert(#plaza.lobes == 5, "five lobes")
+	local used, gated = {}, {}
+	for _, zone in plaza.zones do
+		if zone.lobe then
+			assert(not used[zone.lobe], zone.lobe .. " holds two games")
+			used[zone.lobe] = true
+		end
+	end
+	for id, lobeId in plaza.gates do
+		assert((WorldConfig :: any).Worlds[id], id .. " is not a Sky World")
+		assert(not gated[lobeId], lobeId .. " has two gates")
+		gated[lobeId] = true
+		local angle, dist = Worlds.gateSpot(plaza, id)
+		local lobe = Worlds.lobe(plaza, lobeId)
+		assert(angle == lobe.angle and dist and dist > plaza.radius, id .. " gate is not out on its lobe")
+	end
+	for _, lobe in plaza.lobes do
+		assert(used[lobe.id] and gated[lobe.id], lobe.id .. " is empty")
+	end
+	-- every egg placed by angle stands on the core or a lobe
+	for _, egg in cfg.Eggs do
+		if egg.angle then
+			local ex, ez = Worlds.zoneCentre({ angle = egg.angle, dist = egg.dist })
+			local on = egg.dist <= plaza.radius
+			for _, lobe in plaza.lobes do
+				local lx, lz = Worlds.zoneCentre(lobe)
+				on = on or math.sqrt((ex - lx) ^ 2 + (ez - lz) ^ 2) <= lobe.r
+			end
+			assert(on, egg.id .. " egg floats in the sky")
+		end
+		if egg.zone then
+			local found = false
+			for _, zone in plaza.zones do
+				found = found or zone.id == egg.zone
+			end
+			assert(found, egg.id .. " names no zone")
+		end
+	end
+	local bad = table.clone(plaza)
+	bad.lobes = { { id = "Far", angle = 0, dist = 400, r = 50 } }
+	bad.zones = { { id = "X", kind = "toss", lobe = "Far", angle = 0, dist = 360, r = 30 } }
+	bad.gates = { CandySky = "Nowhere" }
+	local problems = Worlds.plazaProblems(bad)
+	assert(#problems == 3, "detached lobe, zone off it, gate without lobe: " .. table.concat(problems, "; "))
 end
 
 return tests

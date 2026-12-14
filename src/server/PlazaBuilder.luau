@@ -555,6 +555,13 @@ local function buildEggs(c: Vector3, top: number, folder: Instance)
 		local p: Vector3? = nil
 		if anchor and anchor:IsA("BasePart") then
 			p = anchor.Position + Vector3.new(2.5, anchor.Size.Y / 2, 2.5)
+		elseif egg.zone then
+			-- placed by its zone: `out` studs further from the centre, `side` degrees round
+			for _, zone in cfg.Plaza.zones do
+				if zone.id == egg.zone then
+					p = spot(c, zone.angle + (egg.side or 0), zone.dist + (egg.out or 0), top + (egg.y or 0))
+				end
+			end
 		elseif egg.angle then
 			p = spot(c, egg.angle, egg.dist, top + egg.y)
 		end
@@ -585,19 +592,20 @@ local function flatYaw(v: Vector3): number
 	return math.atan2(v.X, v.Z)
 end
 
--- D42: the Sky World gates move out to the plaza's edge, spread round it,
--- each facing the middle. Runtime only; the place keeps their old spots.
+-- D42: the Sky World gates move out to the tips of the plaza's lobes, each
+-- facing the middle. Runtime only; the place keeps their old spots.
 local function spreadGates(world: Instance, c: Vector3)
 	local plaza = cfg.Plaza
 	local portals = world:FindFirstChild("Portals")
 	if not (portals and plaza.gates) then
 		return
 	end
-	for id, angle in plaza.gates do
+	for id in plaza.gates do
 		local model = portals:FindFirstChild(id)
 		local gate = model and model:FindFirstChild("Gate")
-		if model and model:IsA("Model") and gate and gate:IsA("BasePart") then
-			local x, z = Worlds.zoneCentre({ angle = angle, dist = plaza.gateRing })
+		local angle, dist = Worlds.gateSpot(plaza, id)
+		if model and model:IsA("Model") and gate and gate:IsA("BasePart") and angle and dist then
+			local x, z = Worlds.zoneCentre({ angle = angle, dist = dist })
 			local pivot = model:GetPivot()
 			local at = Vector3.new(c.X + x, pivot.Y, c.Z + z)
 			local from = flatYaw(gate.CFrame.LookVector)
@@ -648,6 +656,15 @@ function PlazaBuilder.build(world: Instance, centre: Vector3, top: number, oldRa
 			disc("Lip", centre.X, centre.Z, top - 2.6, plaza.radius + 1.2, 2.2, LIP, ground)
 			disc("RockUpper", centre.X, centre.Z, top - 3.6, plaza.radius - 6, 8, ROCK, ground)
 			disc("RockLower", centre.X, centre.Z, top - 11.4, plaza.radius - 26, 10, ROCK, ground)
+			-- the flower's lobes, each a district joined to the core
+			for _, lobe in plaza.lobes or {} do
+				local x, z = Worlds.zoneCentre(lobe)
+				local lx, lz = centre.X + x, centre.Z + z
+				disc(lobe.id, lx, lz, top - 0.07, lobe.r, 3, GRASS, ground)
+				disc(lobe.id .. "Lip", lx, lz, top - 2.62, lobe.r + 1.2, 2.2, LIP, ground)
+				disc(lobe.id .. "RockUpper", lx, lz, top - 3.62, lobe.r - 6, 8, ROCK, ground)
+				disc(lobe.id .. "RockLower", lx, lz, top - 11.42, lobe.r - 26, 10, ROCK, ground)
+			end
 			ground.Parent = folder
 		end
 	end
