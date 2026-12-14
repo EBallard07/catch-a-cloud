@@ -97,6 +97,14 @@ products or destructive edits. Each still needs its own named yes.
 | D49 | Decorations | Approved (2026-12-14), building | A: keep every owned item; slots move into five gardens (courtyard plus one per lobe); about 10 new bigger decor items; slot count per level unchanged | PR #34 |
 | D50 | Saved player data | Approved (2026-12-14), building | A: a `kingdom` record (style per piece, owned styles, colours); schema version up by one; old saves start with default styles; nothing removed | PR #34 |
 | D51 | D37 buildings and the Sky Palace | Approved (2026-12-14), building | A: each building keeps its effect and becomes a castle piece; the level 10 Sky Palace becomes the crowning keep | PR #34 |
+| L1 | Launch audience (part of D14) | Approved (2026-12-14) | A: all ages. Emile does the age check and two-step verification on his account; the 1,000 Robux refundable fee (or Plus/Premium for 2 months) needs its own yes on publish day. New games start in Roblox's 16+ trial | Launch plan |
+| L2 | Robux at launch (changes D6 B+) | Approved (2026-12-14), option B | B: three passes on at launch (2x Sunbeams, VIP, Supporter Pack), at the low end of the D7 ranges. Everything else in D7 stays built and off. Creating each pass on Roblox at 249, 399 and 299 Robux needs its own yes | Launch plan |
+| L3 | Launch playtest gate (changes D21 gate for launch) | Approved (2026-12-14) | A: 4-player Studio runs (Mon, Fri) plus the real-phone test on Sat 19 Dec with Emile and 1 to 3 friends. The full D21 gate becomes a post-launch check | Launch plan |
+| L4 | Codex art cut-off | Approved (2026-12-14) | A: art freeze Thu 17 Dec end of day (PT); later art ships in an update | Launch plan |
+| L5 | Limited pet event dates (D43) | Approved (2026-12-14) | A: Snow Festival 20 Dec 2026 to 3 Jan 2027; Bubble Otter keeps 1 to 15 Apr 2027 | Launch plan |
+| L6 | Sunbeam prices | Approved (2026-12-14) | A: one tuning day with a first-hour Lune sim; Emile approves the resulting price table | Launch plan |
+| L7 | Sky Boutique (D44 B) | Approved (2026-12-14) | A: deferred until after launch | — |
+| L8 | Store page and rating | Approved (2026-12-14) | A: Claude drafts description, thumbnails and suggested questionnaire answers; Emile answers the questionnaire and uploads | Launch plan |
 
 ### Conflicts and open items for Emile
 
@@ -151,6 +159,14 @@ Emile: "start the Robux war room" (09:45 UTC). Brief: Claude Doc "Catch the Clou
 - D8 A: plaza stalls and the Shop button; a "New" dot, try-on preview, prices read live from Roblox, a plain receipt line. No pop-ups, countdowns, "only today" offers or game-opened Robux prompts.
 
 **Not covered (each needs its own yes):** creating any product, pass or private-server price on Roblox; setting final prices; turning managed pricing on or off; publishing. **Supersedes:** the 2026-12-09 deferral of this war room until after the playtest gate. **Note:** the project instruction "no paid random rewards, misleading odds" still holds; a luck boost is not a random reward and its odds are shown, so the approved plan fits it as written.
+
+### Launch war room (L1 to L8, 2026-12-14)
+
+Emile: "I want this game to be published within 7 day's because I want to start working on my main game." Brief: Claude Doc "Catch the Cloud: 7-day launch War Room", https://claude.ai/artifact/Vy4CkBXGohkKUaTtMfTkN2 (target: public on Sun 20 Dec 2026, Pacific time). Claude recommended option A for L1 to L8. Asked "Approve the 7-day launch plan with L1 to L8 as recommended?", Emile chose "Approve, but change some" (05:00 UTC), then wrote: "L2 needs to be changed to option B. I like the idea of having some gamepasses at launch" (06:29 UTC).
+
+**Approved scope:** the day-by-day plan in the brief; L1, L3 to L8 as recommended (option A); L2 option B: switch on three passes at launch (2x Sunbeams, VIP, Supporter Pack) at the low end of the D7 ranges (249, 399 and 299 Robux), with a Studio purchase test before launch. Lucky Catch, Fast Pens, Extra Pen, Server Luck, looks, skins, themes, private servers and the Sun Crown stay built and off. This replaces D6 B+'s "switch every product on at public launch".
+
+**Not covered (each needs its own yes on the day):** creating each pass on Roblox, saving the place to Roblox, publishing the private tester place, the 1,000 Robux fee, uploading the icon and thumbnails, and making the game public.
 
 ### Deferred or not started
 
@@ -350,6 +366,7 @@ Recorded 2026-12-14 from Emile's playtest ("there are barely any clouds spawning
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | Launch war room L1 to L8: Emile approved the 7-day plan with L2 changed to option B (three passes at launch); the rest as recommended. |
 | 2026-12-09 | Emile answered the overnight report: merges of fixes and docs count as approval, new decisions still need his words; Robux war room (D6 to D8) deferred until after the playtest gate; D29 layout kept until two-player tests; one private tester-only place approved (D14, partial); no strict type check in CI. |
 | 2026-12-09 | Emile chose "Merges count as approval": everything built in PRs #2 to #10 is approved as built, except Robux products (D6 to D8) and actions that need their own yes. Statuses updated in the glance table and register. |
 | 2026-12-09 | Decision log audit (PR from `claude/project-thread-xawf6q`). Added "Status at a glance" with every decision D1 to D34, how each status is read, the conflicts and open items, and register rows for D28 to D34. Corrected stale register statuses (D1, D3, D6, D8, D9, D10, D12, D15, D16, D17, D19, D20) to match later decisions. No decision was approved or changed by this audit. |
