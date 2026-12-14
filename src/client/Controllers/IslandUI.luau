@@ -1,11 +1,12 @@
 --!strict
--- My Island (D27 S5): the game's goal on one panel, in two tabs.
+-- My Island (D27 S5): the game's goal on one panel, in three tabs.
 --   Grow: the island level, the Island Score, what the next level needs
 --   (Sunbeams, fluff and catches, each ticked when there is enough) and a big
 --   Grow button. When the island grows: toast, fanfare, confetti and Nimbus.
 --   Decor (S5c): the decor shop. Buy an item with Sunbeams, then Place it in
 --   the next empty spot, or in the spot picked by tapping a glowing ring on the
 --   island (IslandUI.openDecor). Each placed item adds Island Score.
+--   Castle (D46 to D51): castle styles and colours, drawn by KingdomUI.
 -- Display only: the server checks and pays for everything.
 
 local Players = game:GetService("Players")
@@ -26,6 +27,7 @@ local PenController = require(Controllers:WaitForChild("PenController"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
 local NimbusController = require(Controllers:WaitForChild("NimbusController"))
+local KingdomUI = require(Controllers:WaitForChild("KingdomUI"))
 
 local IslandUI = {}
 
@@ -66,6 +68,9 @@ local REASON_TEXT = {
 	bad_slot = "That spot isn't open yet.",
 	empty = "That spot is already empty.",
 }
+for reason, text in KingdomUI.REASON_TEXT do
+	REASON_TEXT[reason] = text
+end
 
 local function commas(n: number): string
 	local s = tostring(math.floor(n))
@@ -178,6 +183,8 @@ local function draw()
 	end
 	if tab == "Grow" then
 		drawGrow()
+	elseif tab == "Castle" then
+		KingdomUI.draw(view)
 	else
 		drawDecor()
 	end
@@ -443,7 +450,7 @@ local function build()
 	local goHome = Instance.new("TextButton")
 	goHome.Name = "TeleportHome"
 	goHome.LayoutOrder = 0
-	goHome.Size = UDim2.new(0.31, 0, 0, 44)
+	goHome.Size = UDim2.new(0.23, 0, 0, 44)
 	goHome.TextSize = 20
 	goHome.Text = "Go home"
 	goHome.Parent = tabs
@@ -464,12 +471,12 @@ local function build()
 			HudController.showFeedback("Can't go home right now. Try again.")
 		end
 	end)
-	for i, name in { "Grow", "Decor" } do
+	for i, name in { "Grow", "Decor", "Castle" } do
 		local b = Instance.new("TextButton")
 		b.Name = name .. "Tab"
 		b.LayoutOrder = i
-		b.Size = UDim2.new(0.31, 0, 0, 44)
-		b.TextSize = 22
+		b.Size = UDim2.new(0.23, 0, 0, 44)
+		b.TextSize = 20
 		b.Text = name
 		b.Parent = tabs
 		UiKit.skinButton(b, C.Sun)
@@ -485,6 +492,12 @@ local function build()
 
 	buildGrowPage(panel)
 	buildDecorPage(panel)
+	pages.Castle = KingdomUI.build(panel, {
+		ask = ask,
+		label = label,
+		commas = commas,
+		toast = HudController.showFeedback,
+	}, 5)
 
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
@@ -516,7 +529,12 @@ function IslandUI.openDecor(slot: number?)
 end
 
 function IslandUI.start()
-	build()
+	build();
+	(Remotes.get("IslandFeed") :: RemoteEvent).OnClientEvent:Connect(function(kind: any, ...)
+		if kind == "style" then
+			KingdomUI.onFeed((...))
+		end
+	end)
 	ViewStore.onChanged(function(newView)
 		if type(newView) ~= "table" then
 			return
