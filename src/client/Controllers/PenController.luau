@@ -264,6 +264,7 @@ local function buildPanel()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = l
 	panel, list = p, l
+	HudController.registerPanel(p) -- one window at a time, with the HUD panels
 end
 
 local function openPanel(slot: any)

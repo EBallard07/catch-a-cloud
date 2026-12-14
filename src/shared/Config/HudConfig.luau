@@ -17,6 +17,17 @@ local HudConfig = {
 	-- Nimbus says a cheer word on some catches; off keeps the happy hop.
 	NimbusCatchWords = false,
 
+	-- 2026-12-14 playtest, Emile: "There are too many text pop-ups that come in
+	-- the middle of the screen making it pretty distracting." Every catch put
+	-- two things mid-screen: the spinning "Caught X!" picture and the rarity
+	-- card. Off: no "Caught X!" picture (the sounds still play, and a miss
+	-- still gets its "So close!" toast).
+	CatchResultPop = false,
+	-- Common, Uncommon and Rare reveals become a side toast ("★★★ RARE:
+	-- Puffy the Sunny Cloud") in the tier's colour. Tiers with bigReveal
+	-- (Epic and up) keep the big centre card and fanfare. Off: every tier gets the card.
+	SmallRevealAsToast = true,
+
 	-- How far away (studs) the floating signs show. Shorter means fewer labels
 	-- stacked on screen at once.
 	PortalSignDistance = 120, -- was 240
