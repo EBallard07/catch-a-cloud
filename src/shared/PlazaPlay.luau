@@ -145,4 +145,19 @@ function PlazaPlay.eggCount(state: State): number
 	return n
 end
 
+-- Puddle Hop: is a player still standing on the tiles? `dx`, `dy`, `dz` are
+-- the root's offset from PuddleCentre, which sits at the tiles' top face. A
+-- popped tile drops the player onto the lobe ground about 4 studs below, so
+-- anyone whose root is under the tile tops is out (a standing root is ~3 up).
+function PlazaPlay.onPuddle(dx: number, dy: number, dz: number, half: number): boolean
+	return math.abs(dx) <= half and math.abs(dz) <= half and dy > 0.5 and dy < 12
+end
+
+-- Puddle Hop: how many players are left standing when the round ends. Up to
+-- `winners`, but always fewer than started, so a round of 2 or 3 is a real
+-- game instead of an instant win for everyone.
+function PlazaPlay.puddleWinners(started: number, winners: number): number
+	return math.max(1, math.min(winners, started - 1))
+end
+
 return PlazaPlay
