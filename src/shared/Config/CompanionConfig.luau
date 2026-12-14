@@ -109,7 +109,9 @@ local CompanionConfig = {
 			accent = { 60, 50, 40 },
 			ears = "wings",
 		},
-		-- limited: the first event pet (placeholder window: 15 to 29 Dec 2026 UTC)
+		-- limited: the first event pet. Launch plan L5 (Emile approved 2026-12-14):
+		-- the Snow Festival runs launch day to 3 Jan, Pacific time (20 Dec 2026
+		-- 08:00 UTC to 4 Jan 2027 08:00 UTC)
 		SnowOwl = {
 			id = "SnowOwl",
 			displayName = "Snow Owl",
@@ -117,12 +119,12 @@ local CompanionConfig = {
 			order = 7,
 			goal = { kind = "event", n = 40, world = "SnowglobeHills" },
 			how = "Catch 40 clouds in Snowglobe Hills during the Snow Festival",
-			event = { name = "Snow Festival", starts = 1797292800, ends = 1798502400 },
+			event = { name = "Snow Festival", starts = 1797753600, ends = 1799049600 },
 			color = { 245, 248, 255 },
 			accent = { 180, 200, 230 },
 			ears = "round",
 		},
-		-- limited: a later event (placeholder window: 1 to 15 Apr 2027 UTC)
+		-- limited: a later event (1 to 15 Apr 2027 UTC, kept by launch plan L5)
 		BubbleOtter = {
 			id = "BubbleOtter",
 			displayName = "Bubble Otter",

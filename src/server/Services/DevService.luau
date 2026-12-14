@@ -1,7 +1,8 @@
 --!strict
 -- Developer commands (D28a, PLAN.md section 23) for the lead developer: max
 -- Sunbeams and fluff, teleport to any world, unlock everything, set the island
--- level, start a storm. Only players whose save unlocked them with the
+-- level, and start, stop or pause every timed event (storms, Golden and
+-- Rainbow clouds, Puddle Hop rounds). Only players whose save unlocked them with the
 -- secret developer code (typed in the Codes box; the code lives only in the
 -- place's ServerStorage/DevCode, see DevTools.luau) may use them. Access is
 -- worked out on the server when a save loads or the code is typed, and checked
@@ -15,6 +16,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local DevTools = require(Shared:WaitForChild("DevTools"))
+local GameEvents = require(Shared:WaitForChild("GameEvents"))
 local Island = require(Shared:WaitForChild("Island"))
 local RateLimiter = require(Shared:WaitForChild("RateLimiter"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -27,7 +29,10 @@ local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
+local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local EventControl = require(script.Parent.Parent:WaitForChild("EventControl"))
+local PlazaService = require(script.Parent:WaitForChild("PlazaService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local IslandService = require(script.Parent:WaitForChild("IslandService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
@@ -163,6 +168,57 @@ commands.storm = function()
 	return { ok = true, message = "A storm starts now" }
 end
 
+-- Starts or stops one event now. Returns whether anything changed.
+local function runEvent(player: Player, id: string, action: string): boolean
+	if id == "Storm" then
+		return if action == "start" then StormService.forceStart() else StormService.stopNow()
+	elseif id == "Puddle" then
+		return if action == "start" then PlazaService.startPuddle() else PlazaService.stopPuddle()
+	elseif action == "start" then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local near = if root and root:IsA("BasePart") then root.Position else nil
+		return CloudService.forceVariant(id, WorldService.worldOf(player), near) ~= nil
+	else
+		return CloudService.clearVariant(id) > 0
+	end
+end
+
+-- Timed events (Emile, 2026-12-14: "a dev command that controls all in-game
+-- events"). `arg` is { id = "Storm" | "Golden" | "Rainbow" | "Puddle" | "All",
+-- action = "start" | "stop" | "on" | "off" }. "off" also ends what is running,
+-- so "All off" gives a quiet server for testing.
+commands.event = function(player, arg)
+	local ids, action = GameEvents.parse(arg)
+	if not ids then
+		return { ok = false, reason = action }
+	end
+	local changed = 0
+	for _, id in ids do
+		if action == "on" or action == "off" then
+			EventControl.setAuto(id, action == "on")
+			if action == "off" and runEvent(player, id, "stop") then
+				changed += 1
+			end
+		elseif runEvent(player, id, action) then
+			changed += 1
+		end
+	end
+	local name = GameEvents.label(arg.id)
+	if action == "on" then
+		return { ok = true, message = name .. ": schedule on" }
+	elseif action == "off" then
+		return { ok = true, message = name .. ": schedule off" }
+	elseif changed == 0 then
+		local why = if action == "start"
+			then (if arg.id == "Golden" or arg.id == "Rainbow"
+				then "no plain cloud in this world"
+				else "already running")
+			else "nothing running"
+		return { ok = false, reason = why }
+	end
+	return { ok = true, message = name .. (if action == "start" then ": started" else ": stopped") }
+end
+
 local function onCommand(player: Player, name: any, arg: any): Result
 	if not developers[player] then
 		return { ok = false } -- no hint for anyone else
@@ -184,7 +240,7 @@ local function onCommand(player: Player, name: any, arg: any): Result
 			player.Name,
 			player.UserId,
 			name,
-			tostring(arg),
+			if type(arg) == "table" then tostring(arg.id) .. " " .. tostring(arg.action) else tostring(arg),
 			tostring(result.ok)
 		)
 	)

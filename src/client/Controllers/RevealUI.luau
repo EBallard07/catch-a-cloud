@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rarity = require(Shared:WaitForChild("Rarity"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 local RarityConfig = require(Shared.Config:WaitForChild("RarityConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -73,6 +74,18 @@ function RevealUI.show(name: string, tier: string?)
 	local rank = Rarity.rank(RarityConfig :: any, id)
 	local big = def.bigReveal == true
 	local color: Color3 = def.color or WHITE
+	-- small tiers say it in the side toast, not mid-screen (2026-12-14)
+	if not big and HudConfig.SmallRevealAsToast then
+		if rank >= 3 then
+			SoundController.play("star")
+		end
+		HudController.showFeedback(
+			string.format("%s %s: %s", string.rep("★", rank), string.upper(def.displayName), name),
+			color,
+			2.2
+		)
+		return
+	end
 	token += 1
 	local mine = token
 	local root = ensureGui()

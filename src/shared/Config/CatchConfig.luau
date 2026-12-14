@@ -38,9 +38,15 @@ local CatchConfig = {
 		-- cloud per areaPerCloud square studs of land (never fewer than its
 		-- types' spawnCounts), up to maxPerWorld; each home island holds
 		-- Meadow clouds the same way while its owner is here, up to maxPerHome.
-		areaPerCloud = 4500,
-		maxPerWorld = 18,
-		maxPerHome = 16,
+		-- 2026-12-14 playtest, Emile: "There are still so few clouds to be
+		-- caught throughout the islands." About 1.7x as many: a Sky World
+		-- goes from about 11 to about 20, a home island from 16 to 26, the
+		-- plaza from 18 to 28 (plus its Catch Field's own). Phones only
+		-- animate clouds within animateRange, so far clouds cost nothing.
+		areaPerCloud = 2600,
+		maxPerWorld = 28,
+		maxPerHome = 26,
+		animateRange = 320, -- studs from the player a cloud bobs and drifts on screen
 		bandFloor = 0.1, -- every type's band reaches in to this share of the radius
 		homeBand = { 0.15, 0.95 }, -- a home cloud's band over its core and each lobe
 	},

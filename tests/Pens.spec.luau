@@ -111,44 +111,31 @@ tests["Pens: loading drops bad pens and keeps good ones"] = function()
 	assert(next(Pens.clean("bad", ctx, d, T0)) == nil, "junk reads as no pens")
 end
 
--- Each island level and world should cost about 3 to 12 minutes of pen
--- income for a player who has filled their pens (half with the newest world's
--- clouds, typical tier x2). Level 2 is the guided opening, so it's skipped.
-tests["Pens: pacing against island levels and worlds (Codex review)"] = function()
-	local T = 2
-	local order = {
-		{ "L", 3 },
-		{ "W", "CandySky" },
-		{ "L", 4 },
-		{ "L", 5 },
-		{ "W", "StarryNight" },
-		{ "L", 6 },
-		{ "L", 7 },
-		{ "W", "RainbowFalls" },
-		{ "L", 8 },
-		{ "W", "SnowglobeHills" },
-		{ "L", 9 },
-		{ "W", "BubbleBay" },
-		{ "L", 10 },
+-- Launch plan L6 (Emile approved 2026-12-14): Sunbeam prices follow
+-- tools/economy-sim. Rough check here: a player buying level L has its pens
+-- full of clouds from the newest world they can open by then (typical tier x3
+-- at their net, size x1.6 from D52, quests about doubling pen income). Levels
+-- 3 to 7 cost 1 to 15 minutes of that; levels 8 to 10 are where Sunbeams
+-- start to set the pace, 15 to 90 minutes.
+tests["Pens: island level prices follow pen income (launch plan L6)"] = function()
+	local newest = {
+		[3] = "CandySky",
+		[4] = "StarryNight",
+		[5] = "RainbowFalls",
+		[6] = "SnowglobeHills",
+		[7] = "BubbleBay",
+		[8] = "BubbleBay",
+		[9] = "BubbleBay",
+		[10] = "BubbleBay",
 	}
-	local level, best, prev = 2, "Meadow", "Meadow"
-	for _, step in order do
-		local p = Pens.count(PenConfig, level)
-		local income = p * T * (PenConfig.BaseRate[prev] + PenConfig.BaseRate[best]) / 2
-		-- D40: worlds open by goals, so only island levels cost Sunbeams
-		if step[1] == "L" then
-			local cost = IslandConfig.Levels[step[2] :: number].sunbeams
-			local minutes = cost / income / 60
-			assert(
-				minutes >= 3 and minutes <= 12,
-				string.format("%s %s takes %.1f min at %d/s", step[1], tostring(step[2]), minutes, income)
-			)
-		end
-		if step[1] == "L" then
-			level = step[2] :: number
-		else
-			prev, best = best, step[2] :: string
-		end
+	for level = 3, 10 do
+		local income = Pens.count(PenConfig, level - 1) * PenConfig.BaseRate[newest[level]] * 3 * 1.6 * 2
+		local minutes = IslandConfig.Levels[level].sunbeams / income / 60
+		local low, high = if level <= 7 then 1 else 15, if level <= 7 then 15 else 90
+		assert(
+			minutes >= low and minutes <= high,
+			string.format("level %d takes %.1f min at %d/s", level, minutes, income)
+		)
 	end
 end
 
@@ -201,12 +188,17 @@ tests["Pens: decor costs a few minutes of income where players buy it"] = functi
 	for _, item in (DecorConfig :: any).Items do
 		low, high = math.min(low, item.price), math.max(high, item.price)
 	end
-	local T = 2 -- typical tier multiplier
+	local T = 2 -- typical tier multiplier at the start
 	local start = Pens.count(PenConfig, 1) * PenConfig.BaseRate.Meadow * T
-	local mid = Pens.count(PenConfig, 5) * PenConfig.BaseRate.CandySky * T
+	-- L6: the top decor is a late buy (level 6, Snowglobe Hills pens; tier x3,
+	-- size x1.6, quests doubling, as in the level check above)
+	local late = Pens.count(PenConfig, 6) * PenConfig.BaseRate.SnowglobeHills * 3 * 1.6 * 2
 	assert(low / start <= 60, "the first decor is within a minute at the start")
-	local minutes = high / mid / 60
-	assert(minutes >= 3 and minutes <= 15, string.format("the top decor takes %.1f min mid-game", minutes))
+	local minutes = high / late / 60
+	assert(
+		minutes >= 3 and minutes <= 15,
+		string.format("the top decor takes %.1f min late in the game", minutes)
+	)
 end
 
 tests["Pens: the Extra Pen pass opens one more pen (D7)"] = function()

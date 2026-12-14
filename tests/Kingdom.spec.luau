@@ -85,10 +85,11 @@ end
 
 tests["Kingdom: Sunbeam styles are bought once and refused without the Sunbeams"] = function()
 	local d = save()
-	d.currency = 2000
+	local price = Kingdom.style(cfg, "SunnyGold").unlock.price
+	d.currency = price - 1
 	local ok, why = Kingdom.buy(cfg, d, "SunnyGold")
-	assert(not ok and why == "sunbeams" and d.currency == 2000)
-	d.currency = 3000
+	assert(not ok and why == "sunbeams" and d.currency == price - 1)
+	d.currency = price + 500
 	assert(Kingdom.buy(cfg, d, "SunnyGold"))
 	assert(d.currency == 500 and Kingdom.has(cfg, d, "SunnyGold", types))
 	local again, why2 = Kingdom.buy(cfg, d, "SunnyGold")
@@ -105,7 +106,7 @@ tests["Kingdom: a style goes only on a built piece, and only if the save has it"
 	assert(not ok and why == "not_owned")
 	ok, why = Kingdom.setStyle(cfg, d, "Nope", "Classic", types)
 	assert(not ok and why == "bad_piece")
-	d.currency = 5000
+	d.currency = Kingdom.style(cfg, "SunnyGold").unlock.price
 	Kingdom.buy(cfg, d, "SunnyGold")
 	assert(Kingdom.setStyle(cfg, d, "Keep", "SunnyGold", types))
 	assert(Kingdom.styleOf(cfg, d, "Keep", types) == "SunnyGold")
@@ -134,7 +135,7 @@ end
 tests["Kingdom: styles count toward the Island Score"] = function()
 	local d = save()
 	local base = Island.score(d, IslandConfig, DecorConfig, DataSchema.kingdomPoints(d))
-	d.currency = 5000
+	d.currency = Kingdom.style(cfg, "SunnyGold").unlock.price
 	Kingdom.buy(cfg, d, "SunnyGold")
 	local after = Island.score(d, IslandConfig, DecorConfig, DataSchema.kingdomPoints(d))
 	assert(after == base + cfg.StylePoints)

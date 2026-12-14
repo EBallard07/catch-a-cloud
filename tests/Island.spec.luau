@@ -11,7 +11,7 @@ local tests = {}
 
 local function rich(): any
 	local data = DataSchema.template()
-	data.currency = 1e6
+	data.currency = 1e8
 	data.fluff = 1e6
 	data.stats.catches.Sunny = 1000
 	return data

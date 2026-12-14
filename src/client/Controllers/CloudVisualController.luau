@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CloudPath = require(Shared:WaitForChild("CloudPath"))
+local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local VariantConfig = require(Shared.Config:WaitForChild("VariantConfig"))
 
@@ -40,6 +41,7 @@ type Tracked = {
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds" -- ships with every client
 local BOB = 0.5 -- studs; display only, the catch range uses positionOf
+local ANIMATE_RANGE = CatchConfig.Roaming.animateRange
 local LOOK_RANGE = 30 -- studs: a cloud this close turns to look at the player (D27 S4)
 local BLINK_TIME = 0.12 -- seconds the eyes stay shut
 local PILLAR_HEIGHT = 160
@@ -349,6 +351,10 @@ function CloudVisualController.start()
 				continue
 			end
 			local pos = CloudVisualController.positionOf(id)
+			-- far clouds hold still (2026-12-14): more clouds, same frame cost
+			if pos and playerPos and (playerPos - pos).Magnitude > ANIMATE_RANGE then
+				continue
+			end
 			if pos then
 				-- living clouds (D27 S4): close by, a cloud turns to look at the
 				-- player and bobs faster, as if excited; it blinks now and then

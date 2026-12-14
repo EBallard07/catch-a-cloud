@@ -30,6 +30,7 @@ local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
 local Assets = require(script.Parent.Parent:WaitForChild("Assets"))
+local EventControl = require(script.Parent.Parent:WaitForChild("EventControl"))
 local StormFace = require(script.Parent.Parent:WaitForChild("StormFace"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -260,6 +261,16 @@ local function runStorm()
 	Workspace:SetAttribute("StormActive", false)
 end
 
+-- Ends the storm that is on now, as if its time ran out (developer command,
+-- 2026-12-14). False when no storm is on or it was already driven off.
+function StormService.stopNow(): boolean
+	if not active or cleared then
+		return false
+	end
+	endsAt = now()
+	return true
+end
+
 -- Starts a storm at the next tick (D28a developer command). Does nothing
 -- while one is on, so a request can't queue a second storm behind it.
 function StormService.forceStart(): boolean
@@ -284,11 +295,16 @@ function StormService.start()
 		end
 		forced = forced or devForce
 		devForce = false
-		if forced or now() >= nextAt then
+		-- a developer can pause the schedule (2026-12-14); a forced storm still runs
+		local auto = EventControl.isAuto("Storm")
+		if forced or (auto and now() >= nextAt) then
 			runStorm()
 			nextAt = now() + Activities.stormWait(cfg, rng:NextNumber())
-			Workspace:SetAttribute("StormNextAt", nextAt)
+		elseif not auto then
+			nextAt = now() + Activities.stormWait(cfg, rng:NextNumber())
 		end
+		-- no "next storm" time while paused, so the Weather Vane stays quiet
+		Workspace:SetAttribute("StormNextAt", if EventControl.isAuto("Storm") then nextAt else nil)
 	end
 end
 

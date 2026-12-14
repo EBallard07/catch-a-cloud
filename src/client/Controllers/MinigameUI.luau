@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchMath = require(Shared:WaitForChild("CatchMath"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
 local BoostStore = require(script.Parent:WaitForChild("BoostStore"))
 local HudController = require(script.Parent:WaitForChild("HudController"))
@@ -324,6 +325,19 @@ end
 -- and grows under a "Caught!" banner with its name; on a miss it drifts up and
 -- fades with a friendly line. Plays the matching sounds.
 function MinigameUI.showResult(model: Model?, success: boolean, name: string?)
+	-- no mid-screen picture (2026-12-14, HudConfig.CatchResultPop): the sounds
+	-- play, the rarity reveal names a catch
+	if not HudConfig.CatchResultPop then
+		if success then
+			SoundController.play("catch")
+			task.delay(0.25, function()
+				SoundController.play("giggle")
+			end)
+		else
+			SoundController.play("miss") -- CatchController's toast says why
+		end
+		return
+	end
 	task.spawn(function()
 		local gui = HudController.getGui()
 		local holder = Instance.new("Frame")
