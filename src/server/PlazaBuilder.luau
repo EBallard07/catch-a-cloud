@@ -545,16 +545,26 @@ local function buildPuddle(zone: any, c: Vector3, top: number, folder: Instance)
 	label(NAMES[zone.id] or zone.id, centre)
 end
 
+-- How far a part reaches above its centre, in world space. A disc stands on
+-- its side (its height is Size.X), so Size.Y / 2 is not its top.
+local function halfHeight(p: BasePart): number
+	local cf, s = p.CFrame, p.Size / 2
+	return math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z
+end
+
 -- D42 Easter eggs: small props with a prompt; PlazaService pays the find.
--- "Rainbow" has no prop (four dancers on the stage find it).
-local function buildEggs(c: Vector3, top: number, folder: Instance)
+-- "Rainbow" has no prop (four dancers on the stage find it). An `anchor` is
+-- looked for in the plaza zones first, then the whole world (the old plaza's
+-- beacon); a missing anchor falls back to the egg's angle spot, if it has one.
+local function buildEggs(c: Vector3, top: number, folder: Instance, world: Instance)
 	local eggs = Instance.new("Folder")
 	eggs.Name = "Eggs"
 	for _, egg in PlazaConfig.Eggs do
-		local anchor = egg.anchor and folder:FindFirstChild(egg.anchor, true)
+		local anchor = egg.anchor
+			and (folder:FindFirstChild(egg.anchor, true) or world:FindFirstChild(egg.anchor, true))
 		local p: Vector3? = nil
 		if anchor and anchor:IsA("BasePart") then
-			p = anchor.Position + Vector3.new(2.5, anchor.Size.Y / 2, 2.5)
+			p = anchor.Position + Vector3.new(2.5, halfHeight(anchor), 2.5)
 		elseif egg.zone then
 			-- placed by its zone: `out` studs further from the centre, `side` degrees round
 			for _, zone in cfg.Plaza.zones do
@@ -580,7 +590,7 @@ local function buildEggs(c: Vector3, top: number, folder: Instance)
 			prompt.ActionText = "Look closer"
 			prompt.ObjectText = ""
 			prompt.HoldDuration = 0.4
-			prompt.MaxActivationDistance = PlazaConfig.EggRange
+			prompt.MaxActivationDistance = egg.range or PlazaConfig.EggRange
 			prompt.RequiresLineOfSight = false
 			prompt.Parent = prop
 		end
@@ -679,7 +689,7 @@ function PlazaBuilder.build(world: Instance, centre: Vector3, top: number, oldRa
 			warn("[PlazaBuilder] no stand-in for zone kind " .. tostring(zone.kind))
 		end
 	end
-	buildEggs(centre, top, folder)
+	buildEggs(centre, top, folder, world)
 	spreadGates(world, centre)
 	folder.Parent = world
 	return folder

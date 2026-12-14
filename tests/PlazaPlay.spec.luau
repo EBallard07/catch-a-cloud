@@ -69,6 +69,19 @@ tests["D42: ten eggs, each found once, the last one says so"] = function()
 	assert(item and item.prize and not item.sunbeams, "the egg hunt prize is missing or for sale")
 end
 
+tests["playtest 2026-12-14: no egg is buried in the plaza or out of reach"] = function()
+	for _, egg in cfg.Eggs do
+		local range = egg.range or cfg.EggRange
+		assert(type(range) == "number" and range >= 8 and range <= 25, egg.id .. " has an odd find range")
+		if egg.angle and not egg.anchor then
+			-- under the walkable top only at the rim, where the rock has stepped in
+			assert((egg.y or 0) >= 0 or egg.dist >= 245, egg.id .. " sits inside the plaza rock")
+			-- a raised egg must be within its range of a player standing below
+			assert((egg.y or 0) <= range - 3, egg.id .. " floats out of reach")
+		end
+	end
+end
+
 tests["D42: the plaza save field loads, cleans and validates"] = function()
 	local d: any = DataSchema.template()
 	assert(DataSchema.validate(d))
