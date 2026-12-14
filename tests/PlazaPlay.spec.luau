@@ -176,4 +176,22 @@ tests["Plaza flower: five lobes, a game in each, a gate at each tip"] = function
 	assert(#problems == 3, "detached lobe, zone off it, gate without lobe: " .. table.concat(problems, "; "))
 end
 
+tests["D42: Puddle Hop counts a player who dropped through a popped tile as out"] = function()
+	local half = PlazaConfig.Puddle.grid * PlazaConfig.Puddle.tile / 2
+	assert(PlazaPlay.onPuddle(3, 3, -5, half), "standing on a tile")
+	-- the lobe ground is 4 studs under the tile tops: a root there sits about 1 under
+	assert(not PlazaPlay.onPuddle(3, -1.1, -5, half), "on the ground under a popped tile")
+	assert(not PlazaPlay.onPuddle(half + 1, 3, 0, half), "beside the arena")
+	assert(not PlazaPlay.onPuddle(0, 20, 0, half), "far above")
+end
+
+tests["D42: a Puddle Hop round always leaves fewer winners than players"] = function()
+	local w = PlazaConfig.Puddle.winners
+	assert(PlazaPlay.puddleWinners(2, w) == 1)
+	assert(PlazaPlay.puddleWinners(3, w) == 2)
+	assert(PlazaPlay.puddleWinners(4, w) == 3)
+	assert(PlazaPlay.puddleWinners(8, w) == w)
+	assert(PlazaPlay.puddleWinners(PlazaConfig.Puddle.minPlayers, w) < PlazaConfig.Puddle.minPlayers)
+end
+
 return tests

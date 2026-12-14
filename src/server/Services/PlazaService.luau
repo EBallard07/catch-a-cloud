@@ -267,7 +267,7 @@ local function puddleRound()
 			return false
 		end
 		local d = root.Position - centre.Position
-		return math.abs(d.X) <= half and math.abs(d.Z) <= half and d.Y > -2 and d.Y < 12
+		return PlazaPlay.onPuddle(d.X, d.Y, d.Z, half)
 	end
 	feed(nil, "puddleCall", p.joinSeconds)
 	task.wait(p.joinSeconds)
@@ -297,7 +297,8 @@ local function puddleRound()
 	end
 	local rng = Random.new()
 	local started = os.clock()
-	while #inRound > p.winners and os.clock() - started < p.maxSeconds and #tiles > 0 and not puddleStop do
+	local winners = PlazaPlay.puddleWinners(#inRound, p.winners)
+	while #inRound > winners and os.clock() - started < p.maxSeconds and #tiles > 0 and not puddleStop do
 		task.wait(p.popEvery)
 		local tile = table.remove(tiles, rng:NextInteger(1, #tiles))
 		tile.Transparency = 0.8
