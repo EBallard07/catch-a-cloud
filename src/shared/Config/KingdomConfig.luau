@@ -100,7 +100,7 @@ local KingdomConfig = {
 			roof = { 255, 200, 70 },
 			trim = { 255, 170, 90 },
 			roofShape = "Dome",
-			unlock = { kind = "sunbeams", price = 2500 },
+			unlock = { kind = "sunbeams", price = 25000 },
 			text = "2,500 Sunbeams",
 		},
 		{
@@ -196,7 +196,7 @@ local KingdomConfig = {
 			roof = { 120, 110, 180 },
 			trim = { 240, 240, 255 },
 			roofShape = "Dome",
-			unlock = { kind = "sunbeams", price = 12000 },
+			unlock = { kind = "sunbeams", price = 120000 },
 			text = "12,000 Sunbeams",
 		},
 		{

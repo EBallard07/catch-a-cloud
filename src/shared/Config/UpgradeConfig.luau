@@ -22,11 +22,11 @@ local UpgradeConfig: { [string]: Upgrade } = {
 		-- luck (D31): multiplies every rarity weight above Common
 		tiers = {
 			-- D31: priced against pen income (IslandConfig level prices)
-			{ sunbeams = 500, fluff = 15, effect = 1.15, luck = 1.5 },
-			{ sunbeams = 3000, fluff = 45, effect = 1.3, luck = 2.2 },
-			{ sunbeams = 12000, fluff = 100, effect = 1.45, luck = 3 },
-			{ sunbeams = 40000, fluff = 200, effect = 1.55, luck = 4 },
-			{ sunbeams = 120000, fluff = 350, effect = 1.65, luck = 5 },
+			{ sunbeams = 1000, fluff = 15, effect = 1.15, luck = 1.5 },
+			{ sunbeams = 20000, fluff = 45, effect = 1.3, luck = 2.2 },
+			{ sunbeams = 150000, fluff = 100, effect = 1.45, luck = 3 },
+			{ sunbeams = 600000, fluff = 200, effect = 1.55, luck = 4 },
+			{ sunbeams = 2000000, fluff = 350, effect = 1.65, luck = 5 },
 		},
 	},
 }
