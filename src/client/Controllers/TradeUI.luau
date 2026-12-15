@@ -310,6 +310,10 @@ local function showAsk(text: string, yes: () -> (), no: () -> ())
 end
 
 local function onState(s: any)
+	-- the trade is open now, so its "wants to trade" question is answered
+	if askFrame.Visible and string.find(askText.Text, "wants to trade", 1, true) then
+		askFrame.Visible = false
+	end
 	if mode ~= "trade" then
 		openPanel("trade", "Trading with " .. tostring(s.partner) .. " " .. UiKit.Icons.Trade)
 	end
@@ -493,6 +497,13 @@ local function onEvent(kind: any, payload: any)
 			ask("TradeAction", "answer", true)
 		end, function()
 			ask("TradeAction", "answer", false)
+		end)
+		-- the server forgets a request after 30 seconds, so the question goes too
+		local text = askText.Text
+		task.delay(30, function()
+			if askFrame.Visible and askText.Text == text then
+				askFrame.Visible = false
+			end
 		end)
 	elseif kind == "state" and type(payload) == "table" then
 		onState(payload)
