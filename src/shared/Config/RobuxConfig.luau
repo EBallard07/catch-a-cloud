@@ -1,6 +1,6 @@
 --!strict
 -- Robux products (D6 to D8, Emile approved 2026-12-10 in the Robux war room).
--- Every id is 0 = off. Emile creates each pass and product on Roblox (his own
+-- An id of 0 = off. Since 2026-12-14 2x Sunbeams, VIP and Supporter Pack are live (L2). Emile creates each pass and product on Roblox (his own
 -- yes), then fills the id in here. Prices live on Roblox, never in code: the
 -- shop reads them live, so Roblox's managed pricing can change them.
 --
@@ -39,7 +39,7 @@ export type Product = {
 local RobuxConfig = {
 	Passes = {
 		DoubleSunbeams = {
-			id = 0,
+			id = 2120953952, -- live pass, created by Emile 2026-12-14 (launch plan L2)
 			displayName = "2x Sunbeams",
 			icon = "☀️",
 			order = 1,
@@ -71,7 +71,7 @@ local RobuxConfig = {
 			pens = 1,
 		},
 		VIP = {
-			id = 0,
+			id = 2120850852, -- live pass, created by Emile 2026-12-14 (launch plan L2)
 			displayName = "VIP",
 			icon = "💎",
 			order = 5,
@@ -82,7 +82,7 @@ local RobuxConfig = {
 			chestFluff = 15,
 		},
 		SupporterPack = {
-			id = 0,
+			id = 2122075389, -- live pass, created by Emile 2026-12-14 (launch plan L2)
 			displayName = "Supporter Pack",
 			icon = "💖",
 			order = 6,
