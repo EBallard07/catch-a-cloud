@@ -171,6 +171,8 @@ Emile: "I want this game to be published within 7 day's because I want to start 
 
 **Not covered (each needs its own yes on the day):** creating each pass on Roblox, saving the place to Roblox, publishing the private tester place, the 1,000 Robux fee, uploading the icon and thumbnails, and making the game public.
 
+**Re-plan to Thu/Fri, 2026-12-15:** Emile: "I want to finish and publish this fully polished game by thursday/friday". On the card "Approve the faster plan to go public Thursday or Friday?" he chose "Approve, pre-approve save+private" (16:57 UTC): Claude may save the place to Roblox and publish the private tester place once the regression passes. The 1,000 Robux fee and going public still each need his own yes. Passes created by Emile on 2026-12-14 (2x Sunbeams 2120953952, VIP 2120850852, Supporter Pack 2122075389), wired in PR 43.
+
 ### Cloud tiers, upgrades and real wearables (D52 to D54, 2026-12-14)
 
 Emile (08:12 UTC): "There are still so few clouds to be caught throughout the islands. Each island should have a cloud hierarchy with the better clouds giving sunbeams faster but being harder to catch. There should be more upgrades for the players than just upgrading the net. ... There are very few items and the items that are there are not actual Roblox items. I want the wearable items to be Roblox items that are equip-able and are in the Roblox inventory." Brief: Claude Doc "Catch the Cloud: cloud tiers, upgrades and real wearables War Room", https://claude.ai/artifact/QoGR5xk8gnk9Rp9S62ASLK. Asked "Approve cloud sizes, four new upgrades and the Roblox catalog stall?", Emile chose "Approve as recommended" (08:17 UTC).
@@ -384,6 +386,7 @@ Recorded 2026-12-14 from Emile's playtest ("there are barely any clouds spawning
 
 | Date | Change |
 | --- | --- |
+| 2026-12-15 | Launch re-planned to Thu/Fri 17-18 Dec; Emile pre-approved the place save and the private tester publish ("Approve, pre-approve save+private"). Fee and going public stay separate. |
 | 2026-12-14 | D52 to D54: Emile approved cloud sizes, four new upgrades and a Marketplace catalog stall at launch ("Approve as recommended"); own Marketplace items after launch. |
 | 2026-12-14 | L6 price table approved ("Approve as proposed", 08:32 UTC) and built in PR 40: Sunbeam prices raised so they run out about when each level's catch count is met; pacing tests now follow the sim. L5: Snow Festival 20 Dec 2026 to 3 Jan 2027 (PT). |
 | 2026-12-14 | Launch war room L1 to L8: Emile approved the 7-day plan with L2 changed to option B (three passes at launch); the rest as recommended. |
