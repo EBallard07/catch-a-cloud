@@ -84,6 +84,23 @@ function IslandBuilder.slotPosition(centre: Vector3, outward: Vector3, n: number
 	return centre + outward * out + right * across
 end
 
+-- Moves the home top's little tree (Decor/Tree in the place) off decor spot
+-- 2 to IslandConfig.TopTreeSpot, keeping its height and turn. Safe to call
+-- again: it always lands on the same spot.
+function IslandBuilder.moveTopTree(model: Model, centre: Vector3, front: Vector3)
+	local decor = model:FindFirstChild("Decor")
+	local tree = decor and decor:FindFirstChild("Tree")
+	local spot = (IslandConfig :: any).TopTreeSpot
+	if not (tree and tree:IsA("Model") and spot) then
+		return
+	end
+	local outward = -Vector3.new(front.X, 0, front.Z).Unit
+	local right = Vector3.new(-outward.Z, 0, outward.X)
+	local at = centre + outward * spot.out + right * spot.across
+	local pivot = tree:GetPivot()
+	tree:PivotTo(pivot - pivot.Position + Vector3.new(at.X, pivot.Position.Y, at.Z))
+end
+
 -- The home's little fence along its outward edge would block the walk onto
 -- the land round it. With D38's full island it is always hidden (it comes back
 -- when the home is freed).
@@ -416,6 +433,7 @@ function IslandBuilder.build(
 		old:Destroy()
 	end
 	IslandBuilder.setFence(model, false)
+	IslandBuilder.moveTopTree(model, centre, front)
 	local folder = Instance.new("Folder")
 	folder.Name = "IslandGrowth"
 	local rng = Random.new(seed * 7919 + 13)

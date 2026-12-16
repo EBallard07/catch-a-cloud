@@ -140,6 +140,13 @@ local IslandConfig = {
 	MaxDecorParts = 16, -- parts in one decor item (DecorShapes), for the streaming budget
 	MaxDecorReach = 8, -- studs an item reaches from its slot at scale 1
 
+	-- 2026-12-16, Emile: "There is a tree that is in the way of a decor slot".
+	-- The place's home top has a small tree (Home_n/Decor/Tree) standing on
+	-- decor spot 2. The server moves it here at start, in the same frame as
+	-- the decor slots (studs out along the outward line, studs across to the
+	-- right): behind the pens, clear of every slot, plot and the starter cloud.
+	TopTreeSpot = { out = 8, across = -22 },
+
 	FloatingClouds = 12, -- caught clouds that float round the island
 
 	-- home islands placed in Workspace/World/Homes (D9: 6 to 8 players per server; D18).
