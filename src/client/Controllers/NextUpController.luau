@@ -9,6 +9,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -44,7 +45,6 @@ local worldRow: TextButton
 local worldId: string? = nil
 local beam: Part
 local sign: BillboardGui
-local signGate: BasePart? = nil
 
 local function row(parent: Instance, name: string, order: number): TextButton
 	local b = Instance.new("TextButton")
@@ -92,11 +92,12 @@ end
 local function hideBeacon()
 	beam.Parent = nil
 	sign.Enabled = false
-	signGate = nil
 end
 
+local guided = false
+
 local function placeBeacon()
-	local id = worldId
+	local id = if guided then nil else worldId
 	local gate = id and nearestGate(id)
 	if not (id and gate) then
 		hideBeacon()
@@ -109,11 +110,6 @@ local function placeBeacon()
 	-- a cylinder lies along X: turn it upright
 	beam.CFrame = CFrame.new(top + Vector3.new(0, BEAM_HEIGHT / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	beam.Parent = Workspace
-	if signGate ~= gate then
-		sign.Adornee = gate
-		signGate = gate
-	end
-	sign.StudsOffsetWorldSpace = Vector3.new(0, gate.Size.Y / 2 + 16, 0)
 	sign.Enabled = true
 end
 
@@ -122,7 +118,9 @@ local function draw()
 		return
 	end
 	-- the guided opening keeps the first minutes simple: no extra lines yet
-	local guided = Intro.current(view.intro) ~= nil
+	-- in Studio only, the Workspace attribute `ShowNextUp` shows them anyway, for tests
+	local forced = RunService:IsStudio() and Workspace:GetAttribute("ShowNextUp") == true
+	guided = Intro.current(view.intro) ~= nil and not forced
 	islandRow.Visible = not guided
 	worldRow.Visible = not guided
 	local island = NextUp.island(IslandConfig, view)
@@ -161,13 +159,14 @@ local function build(list: Instance)
 	beam.Shape = Enum.PartType.Cylinder
 	beam.Size = Vector3.new(BEAM_HEIGHT, BEAM_WIDTH, BEAM_WIDTH)
 	beam.Transparency = 0.55
+	-- the sign rides the top of the beam, high above walls, trees and the HUD
 	sign = UiKit.nameTag(beam, "", {
 		name = "NextIslandSign",
 		width = 210,
 		height = 64,
+		offset = Vector3.new(0, BEAM_HEIGHT / 2 + 6, 0),
 		maxDistance = SIGN_DISTANCE,
 		color = UiKit.Colors.Sun,
-		parent = HudController.getGui().Parent,
 	})
 	sign.Enabled = false
 end
