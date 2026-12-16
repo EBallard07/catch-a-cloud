@@ -25,6 +25,7 @@ local specs = {
 	require("./PetsCritters.spec"),
 	require("./SixWorlds.spec"),
 	require("./CloudSpots.spec"),
+	require("./NextUp.spec"),
 	require("./Scenery.spec"),
 	require("./Kingdom.spec"),
 	require("./UiMath.spec"),

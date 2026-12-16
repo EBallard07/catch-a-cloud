@@ -24,6 +24,7 @@ local order = {
 	"StormController",
 	"DropController",
 	"PortalController",
+	"NextUpController", -- 2026-12-16: the next island level and next Sky World, with a beam to its gate
 	"WorldLookController",
 	"WorldAmbienceController",
 	"BounceController",
