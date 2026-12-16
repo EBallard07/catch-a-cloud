@@ -186,9 +186,7 @@ function NextUpController.start()
 	end)
 	while true do
 		task.wait(1)
-		if view then
-			placeBeacon()
-		end
+		draw() -- follows the player from gate to gate (cheap: a few lines and one part)
 	end
 end
 
