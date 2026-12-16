@@ -175,6 +175,8 @@ local function build(list: Instance)
 		color = UiKit.Colors.Sun,
 	})
 	sign.Enabled = false
+	-- it stands high in open sky; drawn in the world, it reads like part of the scene
+	sign.AlwaysOnTop = false
 end
 
 function NextUpController.start()
