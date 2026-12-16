@@ -35,8 +35,8 @@ end
 
 tests["Book pages: one per world, every type in every column"] = function()
 	assert(#page("Meadow") == 9, "Meadow has 3 types x 3 columns")
-	assert(#page("CandySky") == 6, "Candy Sky has 2 types x 3 columns")
-	assert(#page("StarryNight") == 6, "Starry Night has 2 types x 3 columns")
+	assert(#page("CandySky") == 9, "Candy Sky has 3 types x 3 columns")
+	assert(#page("StarryNight") == 9, "Starry Night has 3 types x 3 columns")
 	-- the shared copy in DataSchema (used to repair saves) must agree
 	local pages = DataSchema.bookPageEntries()
 	for _, worldId in WorldConfig.Order do

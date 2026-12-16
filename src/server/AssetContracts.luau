@@ -303,6 +303,30 @@ function AssetContracts.checkSkyWorlds(world, ids: { string }, rules: WorldRules
 	return problems
 end
 
+-- 2026-12-16: a cloud type with no model of its own yet borrows another
+-- type's (`looks` maps the new id to the type it borrows from). Copies go on
+-- the shelf under the new id before the shelf is painted, so each copy wears
+-- its own type's colours. A model already on the shelf is never replaced.
+-- Returns the ids that got a copy, sorted.
+function AssetContracts.borrowLooks(templates, looks: { [string]: string }): { string }
+	local made = {}
+	local clouds = templates and templates:FindFirstChild("Clouds")
+	if not clouds then
+		return made
+	end
+	for id, from in looks do
+		local source = clouds:FindFirstChild(from)
+		if not clouds:FindFirstChild(id) and source and source:IsA("Model") then
+			local copy = source:Clone()
+			copy.Name = id
+			copy.Parent = clouds
+			table.insert(made, id)
+		end
+	end
+	table.sort(made)
+	return made
+end
+
 -- Every broken rule on the template shelf (Clouds and Plants folders). Each
 -- id in `cloudIds` (the enabled cloud types) needs a cloud template too.
 function AssetContracts.checkTemplates(templates, cloudIds: { string }?): { string }

@@ -148,6 +148,14 @@ end
 function Assets.init()
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local templates = shelf()
+	-- new cloud types without a model of their own borrow one (before the paint)
+	local looks = {}
+	for id, def in CloudTypes do
+		if def.enabled and def.lookFrom then
+			looks[id] = def.lookFrom
+		end
+	end
+	AssetContracts.borrowLooks(templates, looks)
 	paintAll(templates) -- before the client copy, so clients get colours too
 	if templates then
 		-- kinds each client draws (Nimbus, pets) get a copy clients can see (D29)

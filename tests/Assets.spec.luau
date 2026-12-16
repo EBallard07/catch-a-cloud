@@ -77,6 +77,12 @@ end
 
 local function loadTemplates(): any
 	local templates = folder("Templates")
+	local borrowed = {}
+	for id, def in CloudTypes do
+		if def.enabled and def.lookFrom then
+			borrowed[id] = def.lookFrom
+		end
+	end
 	for _, kind in { "Clouds", "Plants" } do
 		local f = folder(kind, templates)
 		for _, name in fs.readDir("assets/Templates/" .. kind) do
@@ -86,6 +92,8 @@ local function loadTemplates(): any
 			end
 		end
 	end
+	-- as Assets.init does at startup: new types borrow a model
+	AssetContracts.borrowLooks(templates, borrowed)
 	return templates
 end
 
@@ -236,6 +244,31 @@ tests["Assets: every enabled cloud type needs a template (D26)"] = function()
 	templates.Clouds.StarPuff.Parent = nil
 	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "missing Templates/Clouds/StarPuff")
 	assert(#AssetContracts.checkTemplates(loadTemplates(), CLOUD_IDS) == 0, "the full shelf passes")
+end
+
+tests["Assets: a new cloud type borrows a model and never replaces its own"] = function()
+	local templates = folder("Templates")
+	local clouds = folder("Clouds", templates)
+	local sunny = load("Templates/Clouds/Sunny")
+	sunny.Parent = clouds
+	local own = load("Templates/Clouds/Windy")
+	own.Parent = clouds
+	local made =
+		AssetContracts.borrowLooks(templates, { SunbowCloud = "Sunny", Windy = "Sunny", Ghost = "Missing" })
+	assert(#made == 1 and made[1] == "SunbowCloud", "only the type with no model gets a copy")
+	assert(clouds.SunbowCloud ~= sunny and clouds.Sunny == sunny, "a copy, the original stays")
+	assert(clouds.Windy == own, "an own model is never replaced")
+	assert(clouds:FindFirstChild("Ghost") == nil, "nothing to borrow, nothing made")
+	assert(#AssetContracts.borrowLooks(nil, { A = "Sunny" }) == 0, "no shelf is fine")
+	-- every borrowed look names a real shelf model
+	for id, def in CloudTypes do
+		if def.lookFrom then
+			assert(
+				fs.isFile("assets/Templates/Clouds/" .. def.lookFrom .. ".rbxm"),
+				id .. " borrows a missing model"
+			)
+		end
+	end
 end
 
 -- Optional slots (D29): a stand-in shows until Codex adds the model, so only a

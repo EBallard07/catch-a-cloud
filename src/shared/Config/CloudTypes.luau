@@ -1,8 +1,10 @@
 --!strict
 -- Cloud type definitions. The three Meadow types are catchable from the start
 -- (no hard walls); harder types drift further out, move faster and pay more
--- fluff. Each Sky World (D25) adds two types that live around its own island
--- and count as one of the three weathers in the garden.
+-- fluff. Each Sky World (D25) has three types that live around its own island,
+-- one for each weather (Emile, 2026-12-16: "every world should have 3
+-- different cloud types"). A type with `lookFrom` and no Studio model of its
+-- own wears a recoloured copy of that type's model (Assets.fillCloudShelf).
 
 export type CloudType = {
 	id: string,
@@ -21,6 +23,7 @@ export type CloudType = {
 	spawnCount: number, -- roaming clouds of this type around the island
 	spawnBand: { number }, -- {min, max} distance from its island's centre, as a share of that island's radius
 	fluff: number, -- cloud fluff per catch (EconomyConfig limits apply)
+	lookFrom: string?, -- 2026-12-16: the type whose model it borrows until it has its own
 }
 
 local function rgb(r: number, g: number, b: number): Color3?
@@ -113,6 +116,23 @@ local CloudTypes: { [string]: CloudType } = {
 		spawnBand = { 0.75, 1.05 },
 		fluff = 6,
 	},
+	SherbetSwirl = {
+		id = "SherbetSwirl",
+		displayName = "Sherbet Swirl",
+		enabled = true,
+		world = "CandySky",
+		weather = "Windy",
+		color = rgb(255, 214, 170),
+		accent = rgb(255, 150, 90),
+		driftRadius = 16,
+		driftSpeed = 1.55,
+		trackDifficulty = 1.55,
+		trackHitRadius = 0.092,
+		spawnCount = 2,
+		spawnBand = { 0.8, 1.1 },
+		fluff = 7,
+		lookFrom = "Windy", -- a peach swirl that zips round the candy
+	},
 	-- Starry Night (D25): glowing night clouds
 	MoonCloud = {
 		id = "MoonCloud",
@@ -145,6 +165,23 @@ local CloudTypes: { [string]: CloudType } = {
 		spawnCount = 2,
 		spawnBand = { 0.8, 1.1 },
 		fluff = 10,
+	},
+	NebulaCloud = {
+		id = "NebulaCloud",
+		displayName = "Nebula Cloud",
+		enabled = true,
+		world = "StarryNight",
+		weather = "Rainy",
+		color = rgb(200, 170, 250),
+		accent = rgb(160, 110, 240),
+		driftRadius = 18,
+		driftSpeed = 1.85,
+		trackDifficulty = 1.85,
+		trackHitRadius = 0.08,
+		spawnCount = 2,
+		spawnBand = { 0.85, 1.15 },
+		fluff = 11,
+		lookFrom = "Rainy", -- violet drizzle under the stars
 	},
 	-- Rainbow Falls (D26): misty falls and rainbow light
 	MistCloud = {
@@ -179,6 +216,23 @@ local CloudTypes: { [string]: CloudType } = {
 		spawnBand = { 0.8, 1.1 },
 		fluff = 14,
 	},
+	SunbowCloud = {
+		id = "SunbowCloud",
+		displayName = "Sunbow Cloud",
+		enabled = true,
+		world = "RainbowFalls",
+		weather = "Sunny",
+		color = rgb(255, 226, 186),
+		accent = rgb(255, 150, 120),
+		driftRadius = 19,
+		driftSpeed = 1.8,
+		trackDifficulty = 1.8,
+		trackHitRadius = 0.082,
+		spawnCount = 2,
+		spawnBand = { 0.85, 1.15 },
+		fluff = 15,
+		lookFrom = "Sunny", -- warm light where the rainbow ends
+	},
 	-- Snowglobe Hills (D26): snowy and cosy
 	Snowflake = {
 		id = "Snowflake",
@@ -212,6 +266,23 @@ local CloudTypes: { [string]: CloudType } = {
 		spawnBand = { 0.8, 1.1 },
 		fluff = 18,
 	},
+	SleetCloud = {
+		id = "SleetCloud",
+		displayName = "Sleet Cloud",
+		enabled = true,
+		world = "SnowglobeHills",
+		weather = "Rainy",
+		color = rgb(200, 222, 240),
+		accent = rgb(110, 160, 210),
+		driftRadius = 20,
+		driftSpeed = 1.9,
+		trackDifficulty = 1.9,
+		trackHitRadius = 0.078,
+		spawnCount = 2,
+		spawnBand = { 0.85, 1.15 },
+		fluff = 19,
+		lookFrom = "Rainy", -- icy drizzle over the hills
+	},
 	-- Bubble Bay (D26): sea foam and coral
 	Seafoam = {
 		id = "Seafoam",
@@ -244,6 +315,23 @@ local CloudTypes: { [string]: CloudType } = {
 		spawnCount = 2,
 		spawnBand = { 0.8, 1.1 },
 		fluff = 22,
+	},
+	TideCloud = {
+		id = "TideCloud",
+		displayName = "Tide Cloud",
+		enabled = true,
+		world = "BubbleBay",
+		weather = "Windy",
+		color = rgb(170, 220, 250),
+		accent = rgb(40, 150, 220),
+		driftRadius = 21,
+		driftSpeed = 1.95,
+		trackDifficulty = 1.95,
+		trackHitRadius = 0.075,
+		spawnCount = 2,
+		spawnBand = { 0.85, 1.15 },
+		fluff = 24,
+		lookFrom = "Windy", -- rides the sea breeze
 	},
 }
 

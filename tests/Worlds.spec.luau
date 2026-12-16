@@ -88,14 +88,24 @@ tests["Worlds: every cloud type has a placed world and a garden weather"] = func
 		assert(def.weather == "Sunny" or def.weather == "Rainy" or def.weather == "Windy", id .. " weather")
 		assert(table.find(DataSchema.CLOUD_TYPES, id), id .. " missing from CLOUD_TYPES")
 	end
-	-- three Meadow types plus two for every Sky World (D26), from the config
-	local wanted = 3 + 2 * (#cfg.Order - 1)
+	-- three types in every world, one per weather (Emile, 2026-12-16)
+	local wanted = 3 * #cfg.Order
 	assert(
 		#DataSchema.CLOUD_TYPES == wanted,
 		string.format("%d cloud types, wants %d", #DataSchema.CLOUD_TYPES, wanted)
 	)
 	local candy = Worlds.cloudTypesIn(CloudTypes :: any, "CandySky")
-	assert(#candy == 2 and candy[1] == "Bubblegum" and candy[2] == "CottonCandy", "Candy Sky clouds")
+	assert(
+		table.concat(candy, ",") == "Bubblegum,CottonCandy,SherbetSwirl",
+		"Candy Sky clouds " .. table.concat(candy, ",")
+	)
+	for _, id in cfg.Order do
+		local weathers = {}
+		for _, t in Worlds.cloudTypesIn(CloudTypes :: any, id) do
+			weathers[CloudTypes[t].weather] = true
+		end
+		assert(weathers.Sunny and weathers.Rainy and weathers.Windy, id .. " has every weather")
+	end
 	local meadow = Worlds.cloudTypesIn(CloudTypes :: any, "Meadow")
 	assert(table.concat(meadow, ",") == "Rainy,Sunny,Windy", "Meadow spawn order unchanged")
 end

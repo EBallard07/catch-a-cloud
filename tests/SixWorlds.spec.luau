@@ -79,18 +79,37 @@ tests["Six worlds: every Sky World has a look and an ambience"] = function()
 	end
 end
 
-tests["Six worlds: every Sky World has two cloud types with different weathers"] = function()
+tests["Six worlds: every Sky World has three cloud types, one per weather"] = function()
 	for _, id in skyIds() do
 		local types = Worlds.cloudTypesIn(CloudTypes :: any, id)
-		assert(#types == 2, id .. " has " .. #types .. " cloud types, wants 2")
-		local a, b = CloudTypes[types[1]], CloudTypes[types[2]]
-		for _, def in { a, b } do
+		assert(#types == 3, id .. " has " .. #types .. " cloud types, wants 3")
+		local seen = {}
+		for _, t in types do
+			local def = CloudTypes[t]
 			assert(has({ "Sunny", "Rainy", "Windy" }, def.weather), def.id .. " brings a garden weather")
 			assert(DataSchema.WORLD[def.id] == id, def.id .. " world in the save schema")
 			assert(DataSchema.WEATHER[def.id] == def.weather, def.id .. " weather in the save schema")
 			assert(has(DataSchema.CLOUD_TYPES, def.id), def.id .. " in DataSchema.CLOUD_TYPES")
+			assert(not seen[def.weather], id .. "'s clouds bring different weathers")
+			seen[def.weather] = true
 		end
-		assert(a.weather ~= b.weather, id .. "'s two clouds bring different weathers")
+	end
+end
+
+tests["Six worlds: each world's third cloud pays between its own and the next world's"] = function()
+	local order = skyIds()
+	for i, id in order do
+		local most, least = 0, math.huge
+		for _, t in Worlds.cloudTypesIn(CloudTypes :: any, id) do
+			most = math.max(most, CloudTypes[t].fluff)
+		end
+		local nextId = order[i + 1]
+		if nextId then
+			for _, t in Worlds.cloudTypesIn(CloudTypes :: any, nextId) do
+				least = math.min(least, CloudTypes[t].fluff)
+			end
+			assert(most < least, id .. "'s best fluff stays under " .. nextId .. "'s easiest")
+		end
 	end
 end
 
