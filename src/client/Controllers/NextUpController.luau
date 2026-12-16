@@ -19,6 +19,7 @@ local NextUp = require(Shared:WaitForChild("NextUp"))
 local Intro = require(Shared:WaitForChild("Intro"))
 local IslandConfig = require(Shared.Config:WaitForChild("IslandConfig"))
 local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
+local HudConfig = require(Shared.Config:WaitForChild("HudConfig"))
 
 local Controllers = script.Parent
 local ViewStore = require(Controllers:WaitForChild("ViewStore"))
@@ -34,6 +35,7 @@ local MINT = Color3.fromRGB(196, 242, 214)
 
 local BEAM_HEIGHT = 90 -- studs of light above the gate
 local BEAM_WIDTH = 4
+local SIGN_ABOVE_GATE = 24 -- studs over the gate's top (the gate's own sign sits at 9)
 local SIGN_DISTANCE = 900 -- studs the sign shows from (the island is ~490 across)
 local NEAR_ENOUGH = 1200 -- a gate further than this is not "the one by you"
 
@@ -110,7 +112,11 @@ local function placeBeacon()
 	-- a cylinder lies along X: turn it upright
 	beam.CFrame = CFrame.new(top + Vector3.new(0, BEAM_HEIGHT / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	beam.Parent = Workspace
-	sign.Enabled = true
+	-- close by, the gate's own sign (goals and all) takes over
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local near = root and root:IsA("BasePart") and (root.Position - gate.Position).Magnitude
+	sign.Enabled = not (near and near < HudConfig.PortalSignDistance)
 end
 
 local function draw()
@@ -159,12 +165,12 @@ local function build(list: Instance)
 	beam.Shape = Enum.PartType.Cylinder
 	beam.Size = Vector3.new(BEAM_HEIGHT, BEAM_WIDTH, BEAM_WIDTH)
 	beam.Transparency = 0.55
-	-- the sign rides the top of the beam, high above walls, trees and the HUD
+	-- the sign stands on the beam, above the gate's own sign
 	sign = UiKit.nameTag(beam, "", {
 		name = "NextIslandSign",
 		width = 210,
 		height = 64,
-		offset = Vector3.new(0, BEAM_HEIGHT / 2 + 6, 0),
+		offset = Vector3.new(0, SIGN_ABOVE_GATE - BEAM_HEIGHT / 2, 0),
 		maxDistance = SIGN_DISTANCE,
 		color = UiKit.Colors.Sun,
 	})
