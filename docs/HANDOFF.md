@@ -35,8 +35,8 @@ Source of truth for approvals: `docs/DECISIONS.md`. Launch plan: decisions L1 to
 
 ## Open items
 
-1. Codex's five Sky World maps wait in `ServerStorage/CodexArtReview`; D32 approved using them, but
-   moving them to `Templates/Maps` is a place edit that needs Emile's yes to save.
+1. Done 2026-12-16: the five Sky World maps are in `Workspace/Templates/Maps` (place v188, saved,
+   not published). Originals stay in `ServerStorage/CodexArtReview`; v187 is the rollback.
 2. The five new cloud types borrow recoloured models until Codex makes their own
    (`Templates/Clouds/<Id>` replaces the borrowed look with no code change).
 3. `World/FallReset` is missing in the place; the server builds a stand-in plane and warns.
