@@ -25,7 +25,8 @@ local CatchConfig = {
 	PerPlayerCatches = true,
 
 	-- Roaming clouds move (D27): random spots, a random lifetime, and a move
-	-- after every catch. Starter clouds never move.
+	-- after every catch. Starter clouds move too, but only round their pad
+	-- (Starter below).
 	Roaming = {
 		lifetime = { 70, 150 }, -- seconds before a cloud drifts somewhere new
 		poofAfterCatch = 1.5, -- seconds a caught cloud stays before it poofs
@@ -52,6 +53,19 @@ local CatchConfig = {
 	},
 
 	StarterCloudOffset = { x = 0, y = 7, z = -16 }, -- easy cloud in front of spawn
+	-- 2026-12-16, Emile: "there is a singular sunny cloud that spawns in the
+	-- same place every single time that should change". The easy cloud by
+	-- each spawn pad now appears at a random spot in front of the pad (always
+	-- in view, always close), and moves to a new one after a catch or when
+	-- its stay is up.
+	Starter = {
+		arc = 60, -- degrees either side of straight ahead
+		distance = { 11, 22 }, -- studs out from the pad
+		height = { 5.5, 8.5 }, -- studs above the pad
+		stay = { 45, 90 }, -- seconds before it drifts to a new spot
+		moveAtLeast = 7, -- studs a moved starter lands from where it was
+		respawnDelay = 1.2, -- seconds between the poof and the new one
+	},
 }
 
 return CatchConfig

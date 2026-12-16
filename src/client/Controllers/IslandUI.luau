@@ -534,6 +534,12 @@ function IslandUI.openDecor(slot: number?)
 	show("Decor")
 end
 
+-- Opens the Grow tab (the HUD's "next level" line, 2026-12-16).
+function IslandUI.openGrow()
+	targetSlot = nil
+	show("Grow")
+end
+
 function IslandUI.start()
 	build();
 	(Remotes.get("IslandFeed") :: RemoteEvent).OnClientEvent:Connect(function(kind: any, ...)

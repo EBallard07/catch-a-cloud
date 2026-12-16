@@ -76,6 +76,12 @@ DataSchema.CLOUD_TYPES = {
 	"CocoaPuff",
 	"Seafoam",
 	"CoralPuff",
+	-- 2026-12-16: a third type for every Sky World
+	"SherbetSwirl",
+	"NebulaCloud",
+	"SunbowCloud",
+	"SleetCloud",
+	"TideCloud",
 }
 -- the garden weather each cloud type brings (D25); must match CloudTypes, a test checks
 DataSchema.WEATHER = {
@@ -92,6 +98,11 @@ DataSchema.WEATHER = {
 	CocoaPuff = "Sunny",
 	Seafoam = "Rainy",
 	CoralPuff = "Sunny",
+	SherbetSwirl = "Windy",
+	NebulaCloud = "Rainy",
+	SunbowCloud = "Sunny",
+	SleetCloud = "Rainy",
+	TideCloud = "Windy",
 } :: { [string]: string }
 -- the Sky World each cloud type lives in (D25); must match CloudTypes, a test checks
 DataSchema.WORLD = {
@@ -108,6 +119,11 @@ DataSchema.WORLD = {
 	CocoaPuff = "SnowglobeHills",
 	Seafoam = "BubbleBay",
 	CoralPuff = "BubbleBay",
+	SherbetSwirl = "CandySky",
+	NebulaCloud = "StarryNight",
+	SunbowCloud = "RainbowFalls",
+	SleetCloud = "SnowglobeHills",
+	TideCloud = "BubbleBay",
 } :: { [string]: string }
 DataSchema.VARIANTS = { "Golden", "Rainbow" } -- D23; a cloud with no variant is "Normal"
 
@@ -199,6 +215,11 @@ function DataSchema.template(): Data
 				CocoaPuff = 0,
 				Seafoam = 0,
 				CoralPuff = 0,
+				SherbetSwirl = 0,
+				NebulaCloud = 0,
+				SunbowCloud = 0,
+				SleetCloud = 0,
+				TideCloud = 0,
 			},
 			harvests = 0,
 		},

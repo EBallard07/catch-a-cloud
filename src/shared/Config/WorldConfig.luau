@@ -59,7 +59,7 @@ local WorldConfig = {
 			displayName = "Candy Sky",
 			goals = { { kind = "catches", n = 15 }, { kind = "level", n = 2 }, { kind = "book", n = 5 } },
 			order = 2,
-			tagline = "Cotton Candy and Bubblegum clouds float here!",
+			tagline = "Cotton Candy, Bubblegum and Sherbet Swirl clouds float here!",
 			slot = 6, -- 198 degrees
 			accent = rgb(255, 160, 210),
 			look = {
@@ -84,7 +84,7 @@ local WorldConfig = {
 				{ kind = "book", n = 10 },
 			},
 			order = 3,
-			tagline = "Glowing Moon Clouds and Star Puffs come out at night!",
+			tagline = "Moon Clouds, Star Puffs and Nebula Clouds come out at night!",
 			slot = 10, -- 342 degrees
 			accent = rgb(150, 170, 255),
 			look = {
@@ -109,7 +109,7 @@ local WorldConfig = {
 				{ kind = "critters", n = 3 },
 			},
 			order = 4,
-			tagline = "Mist Clouds and Prism Clouds play in the rainbow spray!",
+			tagline = "Mist, Prism and Sunbow Clouds play in the rainbow spray!",
 			slot = 2, -- 54 degrees
 			accent = rgb(120, 200, 255),
 			look = {
@@ -134,7 +134,7 @@ local WorldConfig = {
 				{ kind = "obby", n = 1 },
 			},
 			order = 5,
-			tagline = "Snowflake Clouds and Cocoa Puffs drift over the snow!",
+			tagline = "Snowflake, Sleet and Cocoa clouds drift over the snow!",
 			slot = 4, -- 126 degrees
 			accent = rgb(190, 225, 255),
 			look = {
@@ -159,7 +159,7 @@ local WorldConfig = {
 				{ kind = "critters", n = 6 },
 			},
 			order = 6,
-			tagline = "Seafoam Clouds and Coral Puffs bob above the bay!",
+			tagline = "Seafoam, Coral and Tide clouds bob above the bay!",
 			slot = 8, -- 270 degrees
 			accent = rgb(90, 220, 210),
 			look = {

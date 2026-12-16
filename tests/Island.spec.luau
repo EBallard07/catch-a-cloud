@@ -208,6 +208,51 @@ tests["Island slots: the home top slots miss the plots, spawn pad and sign"] = f
 	end
 end
 
+tests["Island: the home top's tree stands clear of every decor slot, plot, pad and castle piece"] = function()
+	-- Emile, 2026-12-16: "There is a tree that is in the way of a decor slot".
+	-- The place's tree stood at about (-7, 11), on top slot 2 (-7, 12).
+	local spot = IslandConfig.TopTreeSpot
+	local TREE = 3 -- the tree's canopy reaches about 3 studs from its trunk
+	local function far(x: number, y: number, need: number, what: string)
+		local gap = math.sqrt((spot.out - x) ^ 2 + (spot.across - y) ^ 2)
+		assert(gap >= need, ("the tree is %.1f studs from %s"):format(gap, what))
+	end
+	far(-7, 12, 9, "its old place on top slot 2")
+	for n = 1, Island.slots(IslandConfig, IslandConfig.MaxLevel) do
+		local out, across = slotXY(n)
+		far(out, across, IslandConfig.MaxDecorReach * Island.slotScale(IslandConfig, n) + TREE, "slot " .. n)
+	end
+	-- plots 1-7, the visitor pen and lock button, the spawn pad and sign (Studio, 2026-12-16)
+	for _, t in
+		{
+			{ 3, -7 },
+			{ 3, 0 },
+			{ 3, 7 },
+			{ 10, -7 },
+			{ 10, 0 },
+			{ 10, 7 },
+			{ 4.5, 13 },
+			{ -3, 6 },
+			{ -1.5, -10.5 },
+			{ -9, 0 },
+			{ -9, -5 },
+		}
+	do
+		far(t[1], t[2], 3 + TREE + 1, ("the thing at %.1f, %.1f"):format(t[1], t[2]))
+	end
+	-- the starter cloud floats in front of the spawn pad, on the inward side
+	assert(spot.out > -9, "the tree stays out of the starter cloud's patch")
+	local KingdomConfig = require("../src/shared/Config/KingdomConfig")
+	for _, p in KingdomConfig.Pieces do
+		if p.d and p.angle then
+			local a = math.rad(p.angle)
+			far(p.d * math.cos(a), p.d * math.sin(a), 18, "the " .. p.id)
+		end
+	end
+	local d = math.sqrt(spot.out ^ 2 + spot.across ^ 2)
+	assert(math.abs(d - KingdomConfig.WallRadius) >= 8, "the tree is on the castle walls")
+end
+
 tests["Island features: D51 garden decor stays clear of the castle and its walls"] = function()
 	local KingdomConfig = require("../src/shared/Config/KingdomConfig")
 	-- rough footprint radius of each free-standing castle piece

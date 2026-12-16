@@ -335,6 +335,13 @@ local function buildCard()
 	card.Parent = HudController.getGui()
 end
 
+-- Shows a world's goal card (the HUD's "next island" line, 2026-12-16).
+function PortalController.showWorldCard(worldId: string)
+	if cfg.Worlds[worldId] and card then
+		showCard(worldId)
+	end
+end
+
 function PortalController.start()
 	buildCard()
 

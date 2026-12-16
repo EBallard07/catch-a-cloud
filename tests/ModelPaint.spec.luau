@@ -36,30 +36,6 @@ local CLOUD_EXTRAS = {
 
 -- The textured part names of each staged template (Studio, 2026-12-10).
 local MODEL_PARTS: { [string]: { string } } = {
-	["Plants/BreezeBerry"] = {
-		"Berry wax bloom",
-		"Blueberry",
-		"Berry branch",
-		"Ground leaf",
-		"Breeze leaf",
-		"Soil patch",
-	},
-	["Plants/SunMelon"] = {
-		"Melon leaf",
-		"Soil patch",
-		"Sun melon stripe",
-		"Top leaf",
-		"Curled stem",
-		"Golden melon",
-	},
-	["Plants/RainLily"] = {
-		"Soil patch",
-		"Dew drop",
-		"Rain Lily blade",
-		"Lily petal",
-		"Main lily stem",
-		"Golden pollen",
-	},
 	["Decor/RainbowArch"] = { "Arch cloud support", "Rainbow arc" },
 	["Decor/Fountain"] = {
 		"Still water",

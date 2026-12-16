@@ -178,4 +178,33 @@ tests["CloudSpots: playtest counts fill homes and Sky Worlds"] = function()
 	assert(roam.animateRange >= 2 * 38, "far-cloud cutoff is inside catch view")
 end
 
+tests["CloudSpots: the starter cloud varies its spot, in front of the pad and close"] = function()
+	local cfg = CatchConfig.Starter
+	local rand = source(7)
+	local seen = {}
+	local last = nil
+	for _ = 1, 200 do
+		local f, r, h = CloudSpots.starter(cfg, rand, last)
+		local d = math.sqrt(f * f + r * r)
+		assert(d >= cfg.distance[1] - 1e-6 and d <= cfg.distance[2] + 1e-6, "distance " .. d)
+		assert(h >= cfg.height[1] and h <= cfg.height[2], "height " .. h)
+		assert(f > 0, "always in front of the pad")
+		assert(math.deg(math.abs(math.atan2(r, f))) <= cfg.arc + 1e-6, "inside the arc")
+		if last then
+			local moved = math.sqrt((f - last[1]) ^ 2 + (r - last[2]) ^ 2)
+			assert(moved >= cfg.moveAtLeast, "a move lands somewhere new: " .. moved)
+		end
+		seen[string.format("%d,%d", math.floor(f / 3), math.floor(r / 3))] = true
+		last = { f, r }
+	end
+	local spots = 0
+	for _ in seen do
+		spots += 1
+	end
+	assert(spots >= 15, "the starter shows up in many places, saw " .. spots)
+	-- the first catch stays easy: close and low enough for a new player
+	assert(cfg.distance[2] <= 24 and cfg.height[2] <= 9, "starter stays easy to reach")
+	assert(cfg.stay[1] >= 30, "stays long enough to catch")
+end
+
 return tests

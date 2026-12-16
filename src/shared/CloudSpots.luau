@@ -94,6 +94,32 @@ function CloudSpots.pick(
 	return bestX, bestZ, bestY
 end
 
+-- A spot for a starter cloud (2026-12-16): `forward` and `right` distances
+-- and a height from its spawn pad, inside `cfg`'s arc in front of the pad.
+-- With `leaving` (the old forward, right), it tries to land at least
+-- cfg.moveAtLeast away from it; it always answers.
+function CloudSpots.starter(
+	cfg: { arc: number, distance: { number }, height: { number }, moveAtLeast: number },
+	rand: () -> number,
+	leaving: { number }?
+): (number, number, number)
+	local best, bestGap = { 0, 0, 0 }, -1
+	for _ = 1, CloudSpots.TRIES do
+		local a = math.rad((rand() * 2 - 1) * cfg.arc)
+		local d = cfg.distance[1] + rand() * (cfg.distance[2] - cfg.distance[1])
+		local h = cfg.height[1] + rand() * (cfg.height[2] - cfg.height[1])
+		local f, r = math.cos(a) * d, math.sin(a) * d
+		local gap = if leaving then math.sqrt((f - leaving[1]) ^ 2 + (r - leaving[2]) ^ 2) else math.huge
+		if gap >= cfg.moveAtLeast then
+			return f, r, h
+		end
+		if gap > bestGap then
+			best, bestGap = { f, r, h }, gap
+		end
+	end
+	return best[1], best[2], best[3]
+end
+
 -- Seconds a roaming cloud stays before it drifts somewhere new.
 function CloudSpots.lifetime(range: { number }, roll: number): number
 	return range[1] + (range[2] - range[1]) * math.clamp(roll, 0, 1)

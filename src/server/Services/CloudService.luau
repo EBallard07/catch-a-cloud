@@ -39,13 +39,16 @@ export type CloudRecord = {
 	model: Model,
 	isStarter: boolean,
 	world: string, -- the island it roams around (D25); catches need the player there too
-	expiresAt: number, -- server time it drifts somewhere new (D27); math.huge for starters
+	expiresAt: number, -- server time it drifts somewhere new (D27); starters move round their pad
 	moving: boolean, -- a move is already scheduled (after a catch or its lifetime)
 	isStorm: boolean?, -- a Storm King cloud (D28e): poofs for good, never moves elsewhere
 	hidden: boolean?, -- a hidden home's starter cloud (D36): out of the world, can't be caught
 	onlyFor: number?, -- D37 Nursery: only this player may catch it; poofs for good
 	homeIndex: number?, -- roams over this home island (2026-12-14); gone while the home is hidden
 	size: string, -- D52: Little to King, set when it appears; starters, storm and Nursery clouds are Little
+	-- 2026-12-16: a starter's pad, the way it faces, its spot from the pad
+	-- (forward, right) and its home (nil for the shared spawn)
+	pad: { at: Vector3, forward: Vector3, spot: { number }, home: number? }?,
 }
 
 local clouds: { [string]: CloudRecord } = {}
@@ -209,8 +212,28 @@ end
 -- type back somewhere random in the same world a few seconds later (D27).
 -- Anyone mid-catch keeps the old record in their challenge, so their catch
 -- still lands against the path they saw.
+local spawnStarter: (Vector3, Vector3, number?, { number }?) -> CloudRecord?
+
 local function moveLater(record: CloudRecord, delay: number)
-	if record.isStarter or record.moving then
+	if record.moving then
+		return
+	end
+	local pad = record.pad
+	if record.isStarter then
+		if not pad then
+			return
+		end
+		-- 2026-12-16: a starter hops to a new spot in front of the same pad
+		record.moving = true
+		task.delay(delay, function()
+			if clouds[record.id] ~= record then
+				return
+			end
+			clouds[record.id] = nil
+			record.model:Destroy()
+			task.wait(CatchConfig.Starter.respawnDelay)
+			spawnStarter(pad.at, pad.forward, pad.home, pad.spot)
+		end)
 		return
 	end
 	record.moving = true
@@ -486,6 +509,30 @@ local function setStarterShown(record: CloudRecord, shown: boolean)
 	record.model.Parent = if shown then folder else hiddenFolder
 end
 
+-- A starter cloud at a random spot in front of the pad at `at` facing
+-- `forward` (2026-12-16, Emile: the sunny cloud "spawns in the same place
+-- every single time"). `home`: the home island it belongs to, shown and
+-- hidden with it. `leaving`: the spot it moved from, so it lands somewhere new.
+function spawnStarter(at: Vector3, forward: Vector3, home: number?, leaving: { number }?): CloudRecord?
+	local f, r, h = CloudSpots.starter(CatchConfig.Starter, function()
+		return rng:NextNumber()
+	end, leaving)
+	local right = Vector3.new(-forward.Z, 0, forward.X)
+	local spot = at + forward * f + right * r + Vector3.new(0, h, 0)
+	local record = spawnCloud("Sunny", spot, true, WorldConfig.Hub)
+	if not record then
+		return nil
+	end
+	record.pad = { at = at, forward = forward, spot = { f, r }, home = home }
+	record.expiresAt = record.spawnTime + CloudSpots.lifetime(CatchConfig.Starter.stay, rng:NextNumber())
+	if home then
+		homeStarters[home] = record
+		local island = homesById[home]
+		setStarterShown(record, island ~= nil and WorldService.isShown(island))
+	end
+	return record
+end
+
 -- Roaming clouds over one world's islands (D27): each type keeps its own
 -- distance band (easy types close, hard types further out), but every cloud
 -- gets a random island, angle and distance, so no two servers look alike and
@@ -535,17 +582,13 @@ end
 function CloudService.start()
 	local hub = WorldConfig.Hub
 
-	-- one easy starter cloud right in front of spawn (first catch within ~10 s)
-	local o = CatchConfig.StarterCloudOffset
-	spawnCloud("Sunny", WorldService.SpawnPosition + Vector3.new(o.x, o.y, o.z), true, hub)
+	-- one easy starter cloud in front of spawn (first catch within ~10 s),
 	-- and one in front of each home island's spawn pad, facing the shared island
+	local o = CatchConfig.StarterCloudOffset
+	spawnStarter(WorldService.SpawnPosition, Vector3.new(o.x, 0, o.z).Unit, nil, nil)
 	for _, home in WorldService.getHomes() do
 		homesById[home.index] = home
-		local record = spawnCloud("Sunny", home.spawn + home.front * -o.z + Vector3.new(0, o.y, 0), true, hub)
-		if record then
-			homeStarters[home.index] = record
-			setStarterShown(record, WorldService.isShown(home))
-		end
+		spawnStarter(home.spawn, Vector3.new(home.front.X, 0, home.front.Z).Unit, home.index, nil)
 	end
 	WorldService.onHomeVisibility(function(home, shown)
 		local record = homeStarters[home.index]
