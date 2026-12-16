@@ -12,7 +12,7 @@ never syncs it (it is only in `assets.project.json`, not `default.project.json`)
 | `Workspace/World/Worlds/<id>` | `World/Worlds/` | the Sky World islands (D25); pivot at the top-surface centre, with `Spawn` and `PortalHome/Gate` |
 | `Workspace/World/Portals/<id>` | `World/Portals/` | the hub's rainbow portals to each Sky World (D25) |
 | `Workspace/World/Critters/<worldId>` | `World/Critters/` | the 18 hidden critters, six per island (D25); each pivots on the ground |
-| `Workspace/Templates` | `Templates/` | the cloud and plant shelf; the server moves it to ServerStorage at start |
+| `Workspace/Templates` | `Templates/` | the model shelf (clouds, decor, castle, scenery); the server moves it to ServerStorage at start |
 
 To make every home match after editing Home_1, paste `tools/CopyHome.luau` into Studio's command
 bar (it replaces Home_2 and up, keeping their positions).

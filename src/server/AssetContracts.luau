@@ -38,9 +38,6 @@ AssetContracts.templates = {
 	["Clouds/Sunny"] = "centre",
 	["Clouds/Rainy"] = "centre",
 	["Clouds/Windy"] = "centre",
-	["Plants/SunMelon"] = "bottom",
-	["Plants/RainLily"] = "bottom",
-	["Plants/BreezeBerry"] = "bottom",
 }
 -- Sky Worlds (D25): World/Worlds/<id> islands, pivot at the top-surface
 -- centre, with a Spawn on the island and a portal home; World/Portals/<id>
@@ -327,7 +324,8 @@ function AssetContracts.borrowLooks(templates, looks: { [string]: string }): { s
 	return made
 end
 
--- Every broken rule on the template shelf (Clouds and Plants folders). Each
+-- Every broken rule on the cloud template shelf. (The garden's Plants shelf
+-- went with the garden in D31 and was removed on 2026-12-16.) Each
 -- id in `cloudIds` (the enabled cloud types) needs a cloud template too.
 function AssetContracts.checkTemplates(templates, cloudIds: { string }?): { string }
 	local problems = {}

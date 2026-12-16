@@ -34,7 +34,6 @@ type Entry = { number } | Role | {
 
 local WHITE = { 255, 255, 255 }
 local CREAM = { 255, 250, 240 }
-local SOIL = { 140, 100, 70 }
 local WOOD = { 196, 146, 98 }
 local DARK_WOOD = { 142, 96, 64 }
 local RAINBOW = {
@@ -83,7 +82,7 @@ local CLOUD: { [string]: Entry } = {
 }
 
 -- One palette per model kind ("Clouds", "Critters", "Nimbus", "Storm") or
--- per model ("Plants/SunMelon"). `default` paints any name the palette
+-- per model ("Decor/Treehouse"). `default` paints any name the palette
 -- doesn't list, so a new Codex part never shows the checkerboard. A `cycle`
 -- picks its colour by the part's Blender number (stripes, rainbows).
 local PALETTES: { [string]: { [string]: Entry } } = {
@@ -101,34 +100,6 @@ local PALETTES: { [string]: { [string]: Entry } } = {
 		["Top puff"] = { 140, 136, 172 },
 		["Top accent"] = { 96, 92, 128 },
 		["Rounded lightning crown"] = { color = { 255, 218, 64 }, material = "Neon" },
-	},
-
-	["Plants/BreezeBerry"] = {
-		default = { 120, 204, 132 },
-		["Soil patch"] = SOIL,
-		["Berry branch"] = { 128, 92, 62 },
-		["Ground leaf"] = { 98, 186, 108 },
-		["Breeze leaf"] = { 134, 214, 146 },
-		Blueberry = { 84, 112, 214 },
-		["Berry wax bloom"] = { 166, 186, 240 },
-	},
-	["Plants/SunMelon"] = {
-		default = { 112, 196, 96 },
-		["Soil patch"] = SOIL,
-		["Curled stem"] = { 108, 164, 72 },
-		["Melon leaf"] = { 108, 190, 92 },
-		["Top leaf"] = { 126, 204, 104 },
-		["Golden melon"] = { 255, 214, 82 },
-		["Sun melon stripe"] = { 242, 164, 42 },
-	},
-	["Plants/RainLily"] = {
-		default = { 106, 188, 118 },
-		["Soil patch"] = SOIL,
-		["Main lily stem"] = { 106, 180, 100 },
-		["Rain Lily blade"] = { 98, 190, 124 },
-		["Lily petal"] = { 196, 212, 255 },
-		["Golden pollen"] = { 255, 208, 72 },
-		["Dew drop"] = { color = { 176, 224, 255 }, material = "Glass", transparency = 0.3 },
 	},
 
 	["Decor/RainbowArch"] = {
@@ -337,6 +308,6 @@ end
 
 -- The model kinds the server paints (the shelf folders, plus the critters
 -- placed in the world).
-ModelPaint.kinds = { "Clouds", "Plants", "Decor", "Collectables", "Storm", "Nimbus", "Critters" }
+ModelPaint.kinds = { "Clouds", "Decor", "Collectables", "Storm", "Nimbus", "Critters" }
 
 return ModelPaint

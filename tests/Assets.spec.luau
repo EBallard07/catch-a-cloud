@@ -83,7 +83,7 @@ local function loadTemplates(): any
 			borrowed[id] = def.lookFrom
 		end
 	end
-	for _, kind in { "Clouds", "Plants" } do
+	for _, kind in { "Clouds" } do
 		local f = folder(kind, templates)
 		for _, name in fs.readDir("assets/Templates/" .. kind) do
 			local model = string.match(name, "^(.+)%.rbxm$")
@@ -222,8 +222,8 @@ tests["Assets: the check catches a pivot off its rule"] = function()
 	home.PrimaryPart.PivotOffset = CFrame.new(0, 5, 0)
 	expectProblem(AssetContracts.checkWorld(world, IslandConfig.HomeCount), "Home_2 pivot is")
 	local templates = loadTemplates()
-	templates.Plants.SunMelon.PrimaryPart.PivotOffset = CFrame.new(0, 1, 0)
-	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "SunMelon pivot is")
+	templates.Clouds.Sunny.PrimaryPart.PivotOffset = CFrame.new(0, 3, 0)
+	expectProblem(AssetContracts.checkTemplates(templates, CLOUD_IDS), "Sunny pivot is")
 end
 
 tests["Assets: the check catches a plot moved off its island"] = function()

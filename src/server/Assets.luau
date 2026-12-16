@@ -174,7 +174,7 @@ function Assets.init()
 		clientShelf.Parent = ReplicatedStorage
 		templates.Parent = ServerStorage
 	else
-		warn("[Assets] missing Workspace/Templates (the cloud and plant shelf)")
+		warn("[Assets] missing Workspace/Templates (the model shelf)")
 	end
 end
 
