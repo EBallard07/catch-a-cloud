@@ -14,11 +14,14 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(Shared:WaitForChild("UiKit"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
+local WorldConfig = require(Shared.Config:WaitForChild("WorldConfig"))
 
 local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
 local PenController = require(Controllers:WaitForChild("PenController"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
+local ViewStore = require(Controllers:WaitForChild("ViewStore"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
 local NimbusController = require(Controllers:WaitForChild("NimbusController"))
 
@@ -30,6 +33,8 @@ local gui: ScreenGui
 local panel: Frame
 local list: ScrollingFrame
 local emptyText: TextLabel
+local worldRow: ScrollingFrame
+local view: any = nil
 local busy = false
 
 local REASON_TEXT = {
@@ -45,6 +50,9 @@ local REASON_TEXT = {
 	self = "That's your own island!",
 	no_home = "Your island is still getting ready, one moment...",
 	not_ready = "Loading your save, one moment...",
+	locked = "That world isn't open yet. Finish its goals first!",
+	already_here = "You're already there!",
+	no_world = "That world isn't ready yet.",
 }
 
 local function ask(remoteName: string, ...: any): any
@@ -176,6 +184,44 @@ local function drawList()
 	list.Visible = #others > 0
 end
 
+-- W4 (Emile approved 2026-12-17): a Travel button for every opened Sky World,
+-- so the walk to its gate is optional. The server checks it is open.
+local function drawWorlds()
+	if not worldRow then
+		return
+	end
+	for _, child in worldRow:GetChildren() do
+		if child:IsA("GuiButton") then
+			child:Destroy()
+		end
+	end
+	local cfg = WorldConfig :: any
+	local shown = 0
+	for i, id in cfg.Order do
+		local def = cfg.Worlds[id]
+		if id ~= cfg.Hub and def and view and Worlds.isOpen(cfg, view, id) then
+			shown += 1
+			local b = Instance.new("TextButton")
+			b.Name = "Travel_" .. id
+			b.LayoutOrder = i
+			b.Size = UDim2.fromOffset(150, 44)
+			b.TextSize = 17
+			b.Text = def.displayName
+			b.Parent = worldRow
+			UiKit.skinButton(b, def.accent or C.Sky)
+			b.Activated:Connect(function()
+				if ask("TravelToWorld", id) then
+					panel.Visible = false
+					SoundController.play("swish")
+					HudController.showFeedback("Welcome to " .. def.displayName .. "!", C.Mint, 2.5)
+				end
+			end)
+		end
+	end
+	local holder = worldRow.Parent :: GuiObject
+	holder.Visible = shown > 0
+end
+
 local function label(parent: Instance, value: string, height: number, order: number): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
@@ -279,6 +325,39 @@ local function build()
 	plaza.Activated:Connect(function()
 		if ask("VisitPlaza") then
 			panel.Visible = false
+		end
+	end)
+
+	-- W4: Travel to an opened Sky World
+	local travel = Instance.new("Frame")
+	travel.Name = "Travel"
+	travel.LayoutOrder = 8
+	travel.Size = UDim2.new(1, 0, 0, 78)
+	travel.BackgroundTransparency = 1
+	travel.Visible = false
+	travel.Parent = panel
+	local travelTitle = label(travel, "Travel to a Sky World", 22, 1)
+	travelTitle.TextColor3 = Color3.fromRGB(120, 110, 150)
+	worldRow = Instance.new("ScrollingFrame")
+	worldRow.Name = "Worlds"
+	worldRow.Position = UDim2.fromOffset(0, 26)
+	worldRow.Size = UDim2.new(1, 0, 0, 52)
+	worldRow.BackgroundTransparency = 1
+	worldRow.BorderSizePixel = 0
+	worldRow.ScrollBarThickness = 4
+	worldRow.ScrollingDirection = Enum.ScrollingDirection.X
+	worldRow.AutomaticCanvasSize = Enum.AutomaticSize.X
+	worldRow.CanvasSize = UDim2.new()
+	worldRow.Parent = travel
+	local worldLayout = Instance.new("UIListLayout")
+	worldLayout.FillDirection = Enum.FillDirection.Horizontal
+	worldLayout.Padding = UDim.new(0, 8)
+	worldLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	worldLayout.Parent = worldRow
+	ViewStore.onChanged(function(newView: any)
+		if type(newView) == "table" then
+			view = newView
+			drawWorlds()
 		end
 	end)
 

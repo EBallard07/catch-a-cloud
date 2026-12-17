@@ -25,6 +25,7 @@ local order = {
 	"DropController",
 	"PortalController",
 	"NextUpController", -- 2026-12-16: the next island level and next Sky World, with a beam to its gate
+	"TutorialController", -- W1: louder guided start and How to play cards
 	"WorldLookController",
 	"WorldAmbienceController",
 	"BounceController",

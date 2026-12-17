@@ -15,6 +15,7 @@ local PlazaConfig = {
 		firstClearItem = "ObbyTrail", -- a free look, once
 		dailyFluff = 25, -- each UTC day's first clear
 		fallReach = 70, -- studs from the obby zone's centre that count as "on the course"
+		minSeconds = 12, -- W3: a faster clear is not a real run, so it never sets the best time
 	},
 
 	Dash = {
@@ -34,15 +35,23 @@ local PlazaConfig = {
 	},
 
 	Puddle = {
-		every = 600, -- seconds between rounds
-		joinSeconds = 20, -- the call to join, before the round starts
+		-- W3 (Emile approved 2026-12-17): a round starts whenever someone steps
+		-- on the arena and none is running (was only every 600 s), and one
+		-- player can play alone: stay on for soloSeconds.
+		every = 600, -- seconds between rounds when nobody starts one (the old schedule)
+		joinSeconds = 15, -- the call to join, before the round starts (was 20)
+		restSeconds = 8, -- a pause after a round before the arena starts another
+		callReach = 450, -- studs from the arena that hear the call to join
+		soloSeconds = 45, -- one player wins by staying on this long
+		soloPopEvery = 1.1, -- seconds between two puddles popping in a solo round
+		soloFluff = 8,
 		grid = 7, -- 7 x 7 tiles
 		tile = 6, -- studs per tile
 		popEvery = 0.9, -- seconds between two puddles popping
 		maxSeconds = 75,
 		winners = 3, -- the round ends when this many (or fewer) are left
 		fluff = 15, -- each winner
-		minPlayers = 2,
+		minPlayers = 1, -- W3: was 2
 	},
 
 	-- the ten hidden Easter eggs: where each sits from the plaza centre (angle

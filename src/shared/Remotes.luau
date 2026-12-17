@@ -31,6 +31,7 @@ local DEFINITIONS = {
 	CollectDrop = "RemoteEvent", -- client -> server: (dropId) "I walked into this Sun Drop"
 	StormFeed = "RemoteEvent", -- server -> clients: ("start" | "cleared" | "ended", reward?) (D24)
 	UsePortal = "RemoteFunction", -- client -> server: (portal: worldId | "Home") -> { ok, reason?, world?, price? } (D25)
+	TravelToWorld = "RemoteFunction", -- client -> server: (worldId) -> { ok, reason?, world? } W4 Travel button to an opened Sky World
 	UnlockWorld = "RemoteFunction", -- client -> server: (worldId) -> { ok, reason? } open a world whose goals are done (D40)
 	WorldFeed = "RemoteEvent", -- server -> one client: ("opened", worldId) a world's goals were finished (D40)
 	SetPet = "RemoteFunction", -- client -> server: (kind "Type:Variant" | nil) -> { ok, reason? } (D25)

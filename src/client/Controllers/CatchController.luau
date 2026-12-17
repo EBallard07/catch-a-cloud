@@ -45,6 +45,7 @@ local REASON_TEXT = {
 	missed = "So close! Try again.",
 	timing = "Too slow, try again!",
 	timeout = "The cloud got bored. Try again!",
+	stunned = "⚡ Zapped! Wait a moment.",
 }
 
 local function rootPosition(): Vector3?

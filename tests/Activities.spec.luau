@@ -6,11 +6,18 @@ local storm = ActivityConfig.Storm :: any
 
 local tests = {}
 
-tests["Storm: the Storm King's HP is 3 per player, 6 to 40 (D28e)"] = function()
-	assert(Activities.stormHP(storm, 1) == 6, "a solo player still needs 6 hits")
-	assert(Activities.stormHP(storm, 0) == 6, "empty server")
-	assert(Activities.stormHP(storm, 4) == 12, "3 per player")
+tests["Storm: the Storm King's HP is 5 per player, 8 to 40 (W2)"] = function()
+	assert(Activities.stormHP(storm, 1) == 8, "a solo player still needs 8 hits")
+	assert(Activities.stormHP(storm, 0) == 8, "empty server")
+	assert(Activities.stormHP(storm, 4) == 20, "5 per player")
 	assert(Activities.stormHP(storm, 100) == 40, "cap ignored")
+end
+
+tests["Storm: the win reward grows with hits, capped, with a top hitter bonus (W2)"] = function()
+	assert(Activities.stormReward(storm, 0, 5) == 0, "no hits, no pay")
+	assert(Activities.stormReward(storm, 2, 5) == 90 + 20, "base + 10 a hit")
+	assert(Activities.stormReward(storm, 50, 99) == 90 + 100, "per-hit part capped")
+	assert(Activities.stormReward(storm, 5, 5) == math.floor((90 + 50) * 1.5), "top hitter +50%")
 end
 
 tests["Storm: waits stay inside the jitter band"] = function()

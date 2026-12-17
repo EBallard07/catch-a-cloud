@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CatchMath = require(Shared:WaitForChild("CatchMath"))
 local CatchConfig = require(Shared.Config:WaitForChild("CatchConfig"))
+local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
 local CloudTypes = require(Shared.Config:WaitForChild("CloudTypes"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Economy = require(Shared:WaitForChild("Economy"))
@@ -28,6 +29,8 @@ local EconomyService = require(script.Parent:WaitForChild("EconomyService"))
 local IntroService = require(script.Parent:WaitForChild("IntroService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local StormService = require(script.Parent:WaitForChild("StormService"))
+
+local StormConfig = ActivityConfig.Storm :: any
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local TowService = require(script.Parent:WaitForChild("TowService"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
@@ -155,7 +158,7 @@ local function grant(
 	-- Sky Quests and the Cloud Storm (D24) never count starter clouds
 	if not cloud.isStarter then
 		QuestService.record(player, "catch", { cloudType = cloud.cloudType, variant = challenge.variant }, 1)
-		StormService.recordCatch(cloud, player)
+		StormService.recordCatch(cloud, player, reward.uid)
 	end
 	return {
 		success = true,
@@ -181,6 +184,10 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 	local t = now()
 	if t - state.lastAttempt < CatchConfig.AttemptCooldown then
 		return nil, "cooldown"
+	end
+	-- W2: lightning from the Storm King stuns for a moment
+	if StormService.isStunned(player) then
+		return nil, "stunned"
 	end
 	state.lastAttempt = t
 
@@ -237,8 +244,13 @@ local function onBeginCatch(player: Player, cloudId: any): (any, string?)
 		seed = math.random(1, 2 ^ 30),
 		-- the starter cloud wobbles less and has a bigger net so the first catch is easy;
 		-- D52: bigger clouds wobble more with a smaller target; D53 Steady Hands calms the wobble
-		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1) * sizeWobble,
-		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * net * sizeHit,
+		-- W2: storm clouds are harder than their Rainy look
+		trackDifficulty = def.trackDifficulty * (if cloud.isStarter then 0.6 else 1) * (if cloud.isStorm
+			then StormConfig.TrackDifficultyMult
+			else 1) * sizeWobble,
+		trackHitRadius = def.trackHitRadius * (if cloud.isStarter then 1.5 else 1) * (if cloud.isStorm
+			then StormConfig.TrackHitMult
+			else 1) * net * sizeHit,
 	}
 	-- a previous challenge still here was never submitted (the client dropped it); count it as abandoned so every
 	-- catchStarted has a matching catchResult and catch rates add up

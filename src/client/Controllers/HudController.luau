@@ -123,6 +123,35 @@ local function setDock(open: boolean)
 	menuButton.Text = if open then UiKit.Icons.Close else UiKit.Icons.Menu
 end
 
+-- W1 (2026-12-17): a bouncing arrow over the Menu button, so the guided start
+-- can point at it ("Open the menu, then My Island"). On by `on`, off otherwise.
+local menuArrow: TextLabel? = nil
+function HudController.pointAtMenu(on: boolean)
+	if on and not menuArrow then
+		local arrow = Instance.new("TextLabel")
+		arrow.Name = "MenuArrow"
+		arrow.AnchorPoint = Vector2.new(0.5, 1)
+		arrow.Position = UDim2.new(0.5, 0, 0, -4)
+		arrow.Size = UDim2.fromOffset(44, 44)
+		arrow.BackgroundTransparency = 1
+		arrow.Font = Enum.Font.GothamBold -- emoji glyphs
+		arrow.TextScaled = true
+		arrow.Text = "👇"
+		arrow.Parent = menuButton
+		menuArrow = arrow
+		task.spawn(function()
+			local t = 0
+			while menuArrow == arrow do
+				t += task.wait()
+				arrow.Position = UDim2.new(0.5, 0, 0, -4 - math.abs(math.sin(t * 4)) * 10)
+			end
+		end)
+	elseif not on and menuArrow then
+		menuArrow:Destroy()
+		menuArrow = nil
+	end
+end
+
 -- Puts a window's open button in the Menu dock with an icon and colour, so the
 -- right side of the screen is one tidy column instead of loose boxes.
 function HudController.addMenuButton(button: TextButton, icon: string, color: Color3, order: number?)
