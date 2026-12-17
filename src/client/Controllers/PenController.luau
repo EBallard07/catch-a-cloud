@@ -199,7 +199,8 @@ local function drawList()
 						tier = answer.tier,
 						size = answer.size, -- D52
 					}))
-					closePanel()
+					-- the picker stays open so more clouds can fuse in a row
+					-- (2026-12-17 phone playtest); it redraws from the new view
 					RevealUI.show(name, answer.tier)
 					if answer.gaveBack then
 						-- D37 Cloud Workshop

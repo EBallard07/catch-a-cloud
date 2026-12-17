@@ -234,7 +234,9 @@ function CatchController.start()
 			-- few, short words for young readers (D21)
 			local inReach = id ~= nil and dist <= CatchConfig.CatchRange
 			HudController.setCatchReady(inReach) -- the CATCH button breathes (D27 S2b)
-			if inReach then
+			-- 2026-12-17 phone playtest: the in-reach hint was distracting. It only
+			-- teaches the first catch now; after that the breathing CATCH button says it.
+			if inReach and not caughtOnce then
 				HudController.setHint("Tap the cloud!")
 			elseif
 				not caughtOnce and (player:GetAttribute("World") or WorldConfig.Hub) == WorldConfig.Hub

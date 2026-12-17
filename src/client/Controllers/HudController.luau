@@ -258,9 +258,10 @@ local function buildHint()
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.5, 0, 1, -22)
-	hint.Size = UDim2.fromOffset(330, 46)
+	-- smaller and softer since the 2026-12-17 phone playtest ("distracting")
+	hint.Size = UDim2.fromOffset(250, 34)
 	hint.BackgroundColor3 = C.Ink
-	hint.BackgroundTransparency = 0.25
+	hint.BackgroundTransparency = 0.45
 	hint.TextScaled = true
 	hint.Visible = false
 	hint.Parent = gui
@@ -268,7 +269,7 @@ local function buildHint()
 	UiKit.corner(hint, UDim.new(0.5, 0))
 	UiKit.stroke(hint, C.White, 3)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 7), UDim.new(0, 7)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
 	pad.Parent = hint
 end
@@ -426,7 +427,10 @@ local function buildDock()
 		if side then
 			dock.Position = UDim2.new(1, -(stackRight + 150 + 12), 1, -stackBottom)
 		else
-			dock.Position = UDim2.new(1, -stackRight, 1, -aboveBottom)
+			-- 2026-12-17 phone playtest: "the menu is too far over to the left".
+			-- Above the Menu button the dock is clear of the jump button, so it
+			-- lines up with the screen's right edge, not with the Catch stack.
+			dock.Position = UDim2.new(1, -28, 1, -aboveBottom)
 		end
 		refit()
 	end
