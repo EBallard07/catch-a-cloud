@@ -127,8 +127,10 @@ local function draw()
 	-- in Studio only, the Workspace attribute `ShowNextUp` shows them anyway, for tests
 	local forced = RunService:IsStudio() and Workspace:GetAttribute("ShowNextUp") == true
 	guided = Intro.current(view.intro) ~= nil and not forced
-	islandRow.Visible = not guided
-	worldRow.Visible = not guided
+	-- the Sky Quests close button hides these lines with the quests
+	local closed = islandRow.Parent ~= nil and (islandRow.Parent :: Instance):GetAttribute("Closed") == true
+	islandRow.Visible = not guided and not closed
+	worldRow.Visible = not guided and not closed
 	local island = NextUp.island(IslandConfig, view)
 	islandRow.Text = NextUp.islandText(island)
 	islandRow.BackgroundColor3 = if island and island.ready then MINT else CREAM
@@ -186,6 +188,7 @@ function NextUpController.start()
 		return
 	end
 	build(list)
+	list:GetAttributeChangedSignal("Closed"):Connect(draw)
 	ViewStore.onChanged(function(newView: any)
 		if type(newView) == "table" then
 			view = newView

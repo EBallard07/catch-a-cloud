@@ -178,6 +178,12 @@ local function drawCard()
 		table.insert(lines, goalText(g))
 	end
 	cardWallet.Text = table.concat(lines, "\n")
+	-- W4: an opened world's card offers the trip straight there
+	if isOpen(worldId) then
+		openButton.Text = "Travel there!"
+		openButton.BackgroundColor3 = SUN
+		return
+	end
 	local ready = #list > 0 and done == #list
 	openButton.Text = if ready then "Open it!" else string.format("%d of %d goals done", done, #list)
 	openButton.BackgroundColor3 = if ready then SUN else GREY
@@ -255,9 +261,32 @@ local function travel(portal: string, gate: BasePart?)
 	end
 end
 
+-- W4 (Emile approved 2026-12-17): straight to an opened world from its card.
+local function fastTravel(worldId: string)
+	busy = true
+	local remote = Remotes.get("TravelToWorld") :: RemoteFunction
+	local ok, result = pcall(remote.InvokeServer, remote, worldId)
+	busy = false
+	if ok and type(result) == "table" and result.ok then
+		hideCard()
+		HudController.showFeedback("Welcome to " .. cfg.Worlds[worldId].displayName .. "!", GOOD, 2.5)
+	else
+		local reason = if ok and type(result) == "table" then result.reason else nil
+		local text = if reason == "cooldown"
+			then "One moment..."
+			elseif reason == "already_here" then "You're already there!"
+			else REASON_TEXT[reason or ""] or "Couldn't travel there yet."
+		HudController.showFeedback(text, SOFT)
+	end
+end
+
 local function unlock()
 	local worldId = cardWorld
 	if busy or not worldId then
+		return
+	end
+	if isOpen(worldId) then
+		fastTravel(worldId)
 		return
 	end
 	busy = true
@@ -368,7 +397,7 @@ function PortalController.start()
 		local def = type(worldId) == "string" and cfg.Worlds[worldId]
 		if kind == "opened" and def then
 			HudController.showFeedback(
-				"🎉 " .. def.displayName .. " is open! Find its gate by your island.",
+				"🎉 " .. def.displayName .. " is open! Walk to its gate or travel there from Visit.",
 				SUN,
 				5
 			)

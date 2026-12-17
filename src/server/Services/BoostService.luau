@@ -214,6 +214,11 @@ end
 local function showTag(player: Player)
 	local tag = Boosts.tagFor(cfg, BoostService.owned(player))
 	player:SetAttribute("BoostTag", tag)
+	-- W5: closed-alpha testers wear "Alpha" over the head too (the chat reads
+	-- the Alpha attribute itself)
+	if player:GetAttribute("Alpha") == true then
+		tag = if tag then "Alpha · " .. tag else "Alpha Tester"
+	end
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head then
@@ -248,6 +253,10 @@ end
 function BoostService.start()
 	DataService.onLoaded(function(player)
 		giveChest(player)
+		-- W5 (Emile approved 2026-12-17): the saved closed-alpha flag
+		local data = DataService.read(player)
+		player:SetAttribute("Alpha", if data and data.alpha == true then true else nil)
+		showTag(player)
 	end)
 	BoostService.onChanged(function(player)
 		if player then

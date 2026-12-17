@@ -55,6 +55,19 @@ local SceneryConfig = {
 		coreClear = 120, -- studs from the plaza centre kept clear (the old plaza and its stalls)
 		maxParts = 480,
 	},
+
+	-- 2026-12-17 phone playtest: "the area [Sunbeam Dash] is too bare and
+	-- plain". Low flowers inside the orb loop (nothing tall, so the orbs stay
+	-- in view), rainbow flags round its outside and a sun arch over the start.
+	Dash = {
+		props = 16,
+		clusters = 4,
+		theme = { Flowers = 5, SunFlower = 3, Mushroom = 2, Bush = 2 },
+		clusterRadius = 16, -- studs a flower bed spreads from its centre
+		startClear = 11, -- studs round the start pad kept clear
+		flags = 12, -- flag poles round the outside of the track
+		maxParts = 90,
+	},
 }
 
 return SceneryConfig

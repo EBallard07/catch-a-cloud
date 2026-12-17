@@ -18,6 +18,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Controllers = script.Parent
 local HudController = require(Controllers:WaitForChild("HudController"))
 local EffectsController = require(Controllers:WaitForChild("EffectsController"))
+local MinigameUI = require(Controllers:WaitForChild("MinigameUI"))
+local SoundController = require(Controllers:WaitForChild("SoundController"))
 
 local StormController = {}
 
@@ -38,6 +40,102 @@ local function round(inst: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius)
 	corner.Parent = inst
+end
+
+-- W2 (Emile approved 2026-12-17): lightning circles. A red ring on the
+-- ground for the warning, then a white flash where it strikes.
+local function disc(at: Vector3, radius: number, color: Color3, transparency: number): Part
+	local p = Instance.new("Part")
+	p.Name = "StormMark"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(0.3, radius * 2, radius * 2)
+	p.CFrame = CFrame.new(at + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	p.Color = color
+	p.Transparency = transparency
+	p.Parent = Workspace
+	return p
+end
+
+local function ground(at: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local character = Players.LocalPlayer.Character
+	params.FilterDescendantsInstances = if character then { character } else {}
+	local hit = Workspace:Raycast(at + Vector3.new(0, 40, 0), Vector3.new(0, -120, 0), params)
+	return if hit then hit.Position else at
+end
+
+local function warnSpots(payload: any)
+	if type(payload) ~= "table" or type(payload.spots) ~= "table" then
+		return
+	end
+	local radius = tonumber(payload.radius) or 7
+	local seconds = tonumber(payload.warn) or 1.3
+	for _, spot in payload.spots do
+		if typeof(spot) == "Vector3" then
+			local mark = disc(ground(spot), radius, Color3.fromRGB(255, 90, 110), 0.45)
+			TweenService:Create(mark, TweenInfo.new(seconds), { Transparency = 0.15 }):Play()
+			task.delay(seconds, function()
+				mark:Destroy()
+			end)
+		end
+	end
+end
+
+local function strikeSpots(payload: any)
+	if type(payload) ~= "table" or type(payload.spots) ~= "table" then
+		return
+	end
+	local radius = tonumber(payload.radius) or 7
+	for _, spot in payload.spots do
+		if typeof(spot) == "Vector3" then
+			local at = ground(spot)
+			local flash = disc(at, radius, Color3.new(1, 1, 1), 0.1)
+			local bolt = Instance.new("Part")
+			bolt.Name = "StormBolt"
+			bolt.Anchored = true
+			bolt.CanCollide = false
+			bolt.CanQuery = false
+			bolt.CanTouch = false
+			bolt.CastShadow = false
+			bolt.Material = Enum.Material.Neon
+			bolt.Color = Color3.fromRGB(255, 250, 200)
+			bolt.Size = Vector3.new(1.2, 40, 1.2)
+			bolt.CFrame = CFrame.new(at + Vector3.new(0, 20, 0))
+			bolt.Parent = Workspace
+			for _, part in { flash, bolt } do
+				TweenService:Create(part, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+				task.delay(0.4, function()
+					part:Destroy()
+				end)
+			end
+		end
+	end
+	SoundController.play("poof")
+end
+
+-- Feet stuck and the catch in progress ends, for `seconds`.
+local function stun(seconds: number)
+	MinigameUI.cancel()
+	HudController.showFeedback("⚡ Zapped! Dodge the red circles.", STORM, 2)
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local speed, jump, height = humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight
+	humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = 0, 0, 0
+	task.delay(seconds, function()
+		if humanoid.Parent and humanoid.WalkSpeed == 0 then
+			humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = speed, jump, height
+		end
+	end)
 end
 
 local function build()
@@ -181,7 +279,7 @@ function StormController.start()
 	stormFeed.OnClientEvent:Connect(function(kind: any, payload: any)
 		if kind == "start" then
 			HudController.showFeedback(
-				"The Storm King is over the plaza! Catch its storm clouds together!",
+				"The Storm King is over the plaza! Catch its storm clouds and dodge the lightning!",
 				STORM,
 				5
 			)
@@ -206,7 +304,24 @@ function StormController.start()
 				4
 			)
 		elseif kind == "ended" then
-			HudController.showFeedback("The storm drifted away. Next time!", CREAM, 3)
+			HudController.showFeedback("The Storm King won this time. Next time!", CREAM, 3)
+		elseif kind == "blown" then
+			local n = tonumber(payload) or 0
+			HudController.showFeedback(
+				string.format(
+					"The storm blew away %d storm cloud%s you caught.",
+					n,
+					if n == 1 then "" else "s"
+				),
+				CREAM,
+				4
+			)
+		elseif kind == "warn" then
+			warnSpots(payload)
+		elseif kind == "strike" then
+			strikeSpots(payload)
+		elseif kind == "stunned" then
+			stun(tonumber(payload) or 1.5)
 		end
 	end)
 

@@ -188,6 +188,21 @@ Emile (08:12 UTC): "There are still so few clouds to be caught throughout the is
 
 **Not covered (each needs its own yes):** buying Plus or Premium, every upload, upload fee, publishing advance or price, putting any item on sale, and the economy price table (L6). **Changes:** L7 deferred the Sky Boutique; D54 opens its catalog stall at launch. Numbers are placeholders for the L6 tuning day.
 
+### Phone playtest war room (W1 to W5, 2026-12-17)
+
+Emile (05:46 UTC) passed on 12 notes from his 12-year-old brother's phone playtest, including: "There should be some sort of tutorial", "Storm king time is too long/too easy. There should be some sort of penalty and reward.", "Currently the game is pretty boring with so few players so some mini-games should be compatible with a minimal amount of people.", "The worlds take super long to walk to and the portals do not indicate which island is which." and "For all the play testers that log in during the closed alpha they should get a special indicator." The seven routine notes were built in PR 48. Brief: Claude Doc "War Room: phone playtest big items (W1 to W5)", https://claude.ai/artifact/FyQGJVozrgDo1UWFGKVyQH. Asked "Approve the five big playtest items as recommended in the brief?", Emile chose "Approve all as recommended" (06:07 UTC).
+
+**Approved scope:**
+- W1 A: a louder guided start. A short welcome card on first join, a pointer in the world for each existing intro step, a one-line banner, and a "How to play" menu button that reopens three picture cards. Intro steps and rewards unchanged; no new saved data.
+- W2 A: Storm King lasts 75 s, needs 5 hits per player (at least 8), storm clouds circle faster and the King drops lightning circles that stun for 1.5 s. A win pays 90 Sunbeams + 25 fluff plus 10 Sunbeams per hit (cap 100), the top hitter +50%; Storm Aura chance stays 25%. A loss blows away the Rainy clouds caught during that fight. Saved Sunbeams are never taken. Economy sim re-run for storm pay.
+- W3 A: Puddle Hop starts on demand from its pad (15 s call to join) whenever no round runs; 1 player plays "last 45 s"; 2 or more play last one standing. A per-server board shows the day's best Dash and Obby times (not saved). Fluff stays inside the daily cap of 120.
+- W4 A: a Travel button on the "Next island" line and each world card that takes the player to any Sky World they have opened, server-checked, 5 s cooldown like Teleport home (D41). Shut worlds still need the walk to their gate. PR 48's bridge signposts name each gate.
+- W5 B: one saved flag marks closed-alpha testers: every save that exists when the change ships, plus new saves made before the public launch. Testers get an "Alpha" chat and name tag and a gold frame on their island sign. Never sold, never given after launch. No Roblox badge.
+
+**Not covered (each needs its own yes):** creating a Roblox badge, place saves beyond the 2026-12-15 pre-approval, publishing and going public.
+
+**Built in PR 48 (assumptions, routine):** W5's cutoff is `DataConfig.AlphaCutoffUtc` = Fri 2026-12-18 14:00 PT (22:00 UTC), the go-public time Emile gave on 2026-12-17 ("I will go public at 2pm PST."); the island sign shows "⭐ Alpha" before the owner's name instead of a drawn gold frame; the head tag reads "Alpha Tester" (or "Alpha · VIP"). W2's stun stops catching and walking for 1.5 s and ends the catch in progress. W3's per-server bests show on the Sky Obby and Sunbeam Dash zone signs; a clear under 12 s never counts. Economy sim (tools/economy-sim): pens earn about 12,000 Sunbeams in the 8 minutes between storms by minute 8, so even the top storm payout (285) stays small; the storm's pull is the Storm Aura and fluff.
+
 ### Deferred or not started
 
 Rebirth ("Rainbow Reset", D31 later slice), weather mutations from the storm, music, wider text and
@@ -386,6 +401,7 @@ Recorded 2026-12-14 from Emile's playtest ("there are barely any clouds spawning
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | Phone playtest (Emile's brother): routine fixes in PR 48; W1 to W5 approved ("Approve all as recommended"): louder guided start, harder Storm King with scaled reward and soft loss, on-demand and solo Puddle Hop, Travel button, saved Alpha tester flag (no badge). |
 | 2026-12-15 | Launch re-planned to Thu/Fri 17-18 Dec; Emile pre-approved the place save and the private tester publish ("Approve, pre-approve save+private"). Fee and going public stay separate. |
 | 2026-12-14 | D52 to D54: Emile approved cloud sizes, four new upgrades and a Marketplace catalog stall at launch ("Approve as recommended"); own Marketplace items after launch. |
 | 2026-12-14 | L6 price table approved ("Approve as proposed", 08:32 UTC) and built in PR 40: Sunbeam prices raised so they run out about when each level's catch count is met; pacing tests now follow the sim. L5: Snow Festival 20 Dec 2026 to 3 Jan 2027 (PT). |

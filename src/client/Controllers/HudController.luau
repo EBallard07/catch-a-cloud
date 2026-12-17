@@ -123,6 +123,35 @@ local function setDock(open: boolean)
 	menuButton.Text = if open then UiKit.Icons.Close else UiKit.Icons.Menu
 end
 
+-- W1 (2026-12-17): a bouncing arrow over the Menu button, so the guided start
+-- can point at it ("Open the menu, then My Island"). On by `on`, off otherwise.
+local menuArrow: TextLabel? = nil
+function HudController.pointAtMenu(on: boolean)
+	if on and not menuArrow then
+		local arrow = Instance.new("TextLabel")
+		arrow.Name = "MenuArrow"
+		arrow.AnchorPoint = Vector2.new(0.5, 1)
+		arrow.Position = UDim2.new(0.5, 0, 0, -4)
+		arrow.Size = UDim2.fromOffset(44, 44)
+		arrow.BackgroundTransparency = 1
+		arrow.Font = Enum.Font.GothamBold -- emoji glyphs
+		arrow.TextScaled = true
+		arrow.Text = "👇"
+		arrow.Parent = menuButton
+		menuArrow = arrow
+		task.spawn(function()
+			local t = 0
+			while menuArrow == arrow do
+				t += task.wait()
+				arrow.Position = UDim2.new(0.5, 0, 0, -4 - math.abs(math.sin(t * 4)) * 10)
+			end
+		end)
+	elseif not on and menuArrow then
+		menuArrow:Destroy()
+		menuArrow = nil
+	end
+end
+
 -- Puts a window's open button in the Menu dock with an icon and colour, so the
 -- right side of the screen is one tidy column instead of loose boxes.
 function HudController.addMenuButton(button: TextButton, icon: string, color: Color3, order: number?)
@@ -258,9 +287,10 @@ local function buildHint()
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.5, 0, 1, -22)
-	hint.Size = UDim2.fromOffset(330, 46)
+	-- smaller and softer since the 2026-12-17 phone playtest ("distracting")
+	hint.Size = UDim2.fromOffset(250, 34)
 	hint.BackgroundColor3 = C.Ink
-	hint.BackgroundTransparency = 0.25
+	hint.BackgroundTransparency = 0.45
 	hint.TextScaled = true
 	hint.Visible = false
 	hint.Parent = gui
@@ -268,7 +298,7 @@ local function buildHint()
 	UiKit.corner(hint, UDim.new(0.5, 0))
 	UiKit.stroke(hint, C.White, 3)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 7), UDim.new(0, 7)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
 	pad.Parent = hint
 end
@@ -426,7 +456,10 @@ local function buildDock()
 		if side then
 			dock.Position = UDim2.new(1, -(stackRight + 150 + 12), 1, -stackBottom)
 		else
-			dock.Position = UDim2.new(1, -stackRight, 1, -aboveBottom)
+			-- 2026-12-17 phone playtest: "the menu is too far over to the left".
+			-- Above the Menu button the dock is clear of the jump button, so it
+			-- lines up with the screen's right edge, not with the Catch stack.
+			dock.Position = UDim2.new(1, -28, 1, -aboveBottom)
 		end
 		refit()
 	end

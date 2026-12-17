@@ -191,7 +191,23 @@ tests["D42: a Puddle Hop round always leaves fewer winners than players"] = func
 	assert(PlazaPlay.puddleWinners(3, w) == 2)
 	assert(PlazaPlay.puddleWinners(4, w) == 3)
 	assert(PlazaPlay.puddleWinners(8, w) == w)
-	assert(PlazaPlay.puddleWinners(PlazaConfig.Puddle.minPlayers, w) < PlazaConfig.Puddle.minPlayers)
+	assert(PlazaPlay.puddleWinners(2, w) < 2)
+end
+
+tests["W3: one player plays Puddle Hop alone, two or more play last one standing"] = function()
+	assert(PlazaConfig.Puddle.minPlayers == 1, "a lone player can start a round")
+	assert(PlazaPlay.puddleSolo(1), "one player is solo")
+	assert(not PlazaPlay.puddleSolo(2), "two players race")
+	-- a solo round never runs out of tiles before the time is up
+	local pops = PlazaConfig.Puddle.soloSeconds / PlazaConfig.Puddle.soloPopEvery
+	assert(pops < PlazaConfig.Puddle.grid ^ 2, "the arena empties before a solo round ends")
+end
+
+tests["W3: the obby best time only counts real, faster clears"] = function()
+	assert(PlazaPlay.betterObbyTime(nil, 40, 10), "first clear sets the best")
+	assert(PlazaPlay.betterObbyTime(40, 35, 10), "faster wins")
+	assert(not PlazaPlay.betterObbyTime(40, 45, 10), "slower does not")
+	assert(not PlazaPlay.betterObbyTime(nil, 5, 10), "too fast to be real")
 end
 
 return tests

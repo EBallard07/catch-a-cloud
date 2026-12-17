@@ -18,6 +18,19 @@ function Activities.stormHP(cfg: any, players: number): number
 	return math.clamp(cfg.HPPerPlayer * n, cfg.HPMin, cfg.HPMax)
 end
 
+-- W2 (2026-12-17): Sunbeams for one player when the King is driven off, before
+-- the Weather Vane. `hits` is this player's hits, `top` the most anyone hit.
+function Activities.stormReward(cfg: any, hits: number, top: number): number
+	if hits <= 0 then
+		return 0
+	end
+	local base = cfg.Reward + math.min(cfg.RewardHitCap, cfg.RewardPerHit * hits)
+	if hits >= top then
+		base *= 1 + cfg.TopHitterBonus
+	end
+	return math.floor(base)
+end
+
 -- Seconds until the next storm. `roll` is a random number in [0, 1).
 function Activities.stormWait(cfg: StormConfig, roll: number): number
 	local r = math.clamp(roll, 0, 1)

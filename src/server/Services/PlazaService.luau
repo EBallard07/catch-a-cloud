@@ -38,6 +38,10 @@ local runs: { [Player]: PlazaPlay.Run } = {}
 local orbParts: { [number]: BasePart } = {}
 local lastToss: { [Player]: number } = {}
 local dashBest: { name: string, score: number }? = nil
+-- W3 (Emile approved 2026-12-17): this server's best obby time, and when each
+-- player's current run left the start pad. Never saved.
+local obbyBest: { name: string, seconds: number }? = nil
+local obbyStarted: { [Player]: number } = {}
 local puddleRunning = false -- a round is on (calling players, or hopping)
 local puddleStop = false -- a developer ended the round (2026-12-14)
 
@@ -113,6 +117,19 @@ end
 
 ---------------------------------------------------------------------- obby
 
+-- W3: the zone sign over a start pad also shows this server's best.
+local function setRecord(partName: string, title: string, line: string?)
+	local part = zones and zones:FindFirstChild(partName, true)
+	local board = part and part:FindFirstChild("ZoneLabel")
+	local text = board and board:FindFirstChildOfClass("TextLabel")
+	if text then
+		text.Text = if line then title .. "\n" .. line else title
+		if board:IsA("BillboardGui") then
+			board.Size = UDim2.fromOffset(240, if line then 70 else 44)
+		end
+	end
+end
+
 local function toCheckpoint(player: Player)
 	local cp = checkpoints[player] or 0
 	local part = cpParts[cp]
@@ -131,6 +148,20 @@ local function finishObby(player: Player)
 		return -- every checkpoint first, in order
 	end
 	checkpoints[player] = 0
+	local started = obbyStarted[player]
+	obbyStarted[player] = nil
+	if started then
+		local seconds = now() - started
+		if PlazaPlay.betterObbyTime(obbyBest and obbyBest.seconds, seconds, cfg.Obby.minSeconds) then
+			obbyBest = { name = player.DisplayName, seconds = seconds }
+			setRecord(
+				"ObbyStart",
+				"Sky Obby",
+				string.format("Best here: %.1f s, %s", seconds, player.DisplayName)
+			)
+			feed(nil, "obbyBest", player.DisplayName, seconds)
+		end
+	end
 	local first, fluff, gotItem = false, 0, false
 	DataService.update(player, function(data)
 		first, fluff = PlazaPlay.finishObby(data.plaza, PlazaPlay.dayOf(os.time()), cfg)
@@ -179,6 +210,7 @@ local function wireObby(folder: Instance)
 					local player = playerOf(hit)
 					if player then
 						checkpoints[player] = 0 -- a fresh run
+						obbyStarted[player] = now() -- the clock runs from the last touch of the start pad
 					end
 				end)
 			end
@@ -198,6 +230,11 @@ local function endDash(player: Player): Result
 	if not dashBest or run.count > dashBest.score then
 		dashBest = { name = player.DisplayName, score = run.count }
 		feed(nil, "dashBest", dashBest.name, dashBest.score)
+		setRecord(
+			"DashStart",
+			"Sunbeam Dash",
+			string.format("Best here: %d orbs, %s", run.count, player.DisplayName)
+		)
 	end
 	Telemetry.event(player, "DashRun")
 	return { ok = true, score = run.count, fluff = paid, best = dashBest }
@@ -269,7 +306,13 @@ local function puddleRound()
 		local d = root.Position - centre.Position
 		return PlazaPlay.onPuddle(d.X, d.Y, d.Z, half)
 	end
-	feed(nil, "puddleCall", p.joinSeconds)
+	-- W3: only players near the plaza hear the call (rounds now start on demand)
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root and (root.Position - centre.Position).Magnitude <= p.callReach then
+			feed(player, "puddleCall", p.joinSeconds)
+		end
+	end
 	task.wait(p.joinSeconds)
 	if puddleStop then
 		return
@@ -286,8 +329,9 @@ local function puddleRound()
 		end
 		return
 	end
+	local soloRound = PlazaPlay.puddleSolo(#inRound)
 	for _, player in inRound do
-		feed(player, "puddleStart")
+		feed(player, "puddleStart", soloRound, p.soloSeconds)
 	end
 	local tiles = {}
 	for _, d in folder:GetChildren() do
@@ -297,9 +341,17 @@ local function puddleRound()
 	end
 	local rng = Random.new()
 	local started = os.clock()
-	local winners = PlazaPlay.puddleWinners(#inRound, p.winners)
-	while #inRound > winners and os.clock() - started < p.maxSeconds and #tiles > 0 and not puddleStop do
-		task.wait(p.popEvery)
+	local solo = PlazaPlay.puddleSolo(#inRound)
+	local winners = if solo then 1 else PlazaPlay.puddleWinners(#inRound, p.winners)
+	local limit = if solo then p.soloSeconds else p.maxSeconds
+	local function going(): boolean
+		if solo then
+			return #inRound == 1 and os.clock() - started < limit
+		end
+		return #inRound > winners and os.clock() - started < limit
+	end
+	while going() and #tiles > 0 and not puddleStop do
+		task.wait(if solo then p.soloPopEvery else p.popEvery)
 		local tile = table.remove(tiles, rng:NextInteger(1, #tiles))
 		tile.Transparency = 0.8
 		tile.CanCollide = false
@@ -315,7 +367,7 @@ local function puddleRound()
 	end
 	-- a round a developer stopped pays nobody
 	for _, player in if puddleStop then {} else inRound do
-		local paid = payFluff(player, p.fluff, "PlazaPuddle")
+		local paid = payFluff(player, if solo then p.soloFluff else p.fluff, "PlazaPuddle")
 		feed(player, "puddleWin", paid)
 		Telemetry.event(player, "PuddleWin")
 	end
@@ -431,6 +483,7 @@ local function runPuddle(): boolean
 	if not ok then
 		warn("[PlazaService] puddle round: " .. tostring(err))
 	end
+	task.wait(cfg.Puddle.restSeconds) -- the arena rests before the next call
 	puddleRunning, puddleStop = false, false
 	return true
 end
@@ -486,6 +539,29 @@ function PlazaService.start()
 		checkpoints[player] = nil
 		runs[player] = nil
 		lastToss[player] = nil
+		obbyStarted[player] = nil
+	end)
+	-- W3: stepping onto the Puddle Hop arena starts a round when none is on
+	task.spawn(function()
+		local puddle = folder:FindFirstChild("Puddle")
+		local centre = puddle and puddle:FindFirstChild("PuddleCentre")
+		if not (centre and centre:IsA("BasePart")) then
+			return
+		end
+		local half = (centre:GetAttribute("Half") :: number?) or 21
+		while true do
+			task.wait(1)
+			if not puddleRunning and EventControl.isAuto("Puddle") then
+				for _, player in Players:GetPlayers() do
+					local root = rootOf(player)
+					local d = root and root.Position - centre.Position
+					if d and PlazaPlay.onPuddle(d.X, d.Y, d.Z, half) then
+						task.spawn(runPuddle)
+						break
+					end
+				end
+			end
+		end
 	end)
 	task.spawn(watchStage)
 	-- obby runs end when you walk away from the course

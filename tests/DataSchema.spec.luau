@@ -242,4 +242,38 @@ tests["DataSchema: clouds keep a rarity tier and refuse a fake one (D31)"] = fun
 	assert(DataSchema.validate(d) == false, "a fake tier fails validation")
 end
 
+tests["DataSchema: markAlpha flags saves played before the field existed"] = function()
+	local data: any = DataSchema.template()
+	data.lastSeen = 1000
+	DataSchema.markAlpha(data, 2000, 1500) -- after the cutoff, but an old save
+	assert(data.alpha == true, "old save should be a tester")
+end
+
+tests["DataSchema: markAlpha flags new saves only before the cutoff"] = function()
+	local early: any = DataSchema.template()
+	DataSchema.markAlpha(early, 1000, 1500)
+	assert(early.alpha == true, "new save before cutoff should be a tester")
+	local late: any = DataSchema.template()
+	DataSchema.markAlpha(late, 2000, 1500)
+	assert(late.alpha == false, "new save after cutoff should not be a tester")
+end
+
+tests["DataSchema: markAlpha never changes a decided flag"] = function()
+	local data: any = DataSchema.template()
+	data.alpha = false
+	data.lastSeen = 1000
+	DataSchema.markAlpha(data, 0, 1500)
+	assert(data.alpha == false, "flag changed")
+	data.alpha = true
+	DataSchema.markAlpha(data, 9999, 1500)
+	assert(data.alpha == true, "flag changed")
+end
+
+tests["DataSchema: load keeps the alpha flag valid"] = function()
+	local raw: any = DataSchema.template()
+	raw.lastSeen = 1000
+	local data: any = assert(DataSchema.load(raw))
+	assert(data.alpha == true, "an old save loads as a tester")
+end
+
 return tests

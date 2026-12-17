@@ -96,6 +96,55 @@ function HomePortals.copyPortal(
 	return model, gate
 end
 
+-- The name a home's signpost shows for `portal`.
+local function signName(portal: string): string
+	if portal == "Plaza" then
+		return cfg.PlazaName
+	end
+	local def = cfg.Worlds[portal]
+	return if def then def.displayName else portal
+end
+
+-- 2026-12-17 phone playtest: "the portals do not indicate which island is
+-- which". A wooden signpost at the home end of each bridge names where it
+-- goes, drawn in the world (no screen label) and read from across the home.
+-- `foot` is the ground point, `toward` where the sign's front faces.
+local function signpost(foot: Vector3, toward: Vector3, text: string, colour: Color3, parent: Instance)
+	local up = Vector3.new(0, 1, 0)
+	part({
+		Name = "SignPost",
+		Size = Vector3.new(1, 9, 1),
+		CFrame = CFrame.new(foot + up * 4.5),
+		Color = WOOD,
+	}, parent)
+	local at = foot + up * 8
+	local face = Vector3.new(toward.X, at.Y, toward.Z)
+	local board = part({
+		Name = "SignBoard",
+		Size = Vector3.new(14, 3.6, 0.6),
+		CFrame = CFrame.lookAt(at, face),
+		Color = colour,
+		CanCollide = false,
+	}, parent)
+	for _, side in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = side
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeTransparency = 0.3
+		label.Text = text
+		label.Parent = gui
+		gui.Parent = board
+	end
+end
+
 -- Builds the ring round one home. `centre` is the home's top centre, `front`
 -- the flat unit vector its spawn faces, `radius` its top's half width.
 -- `templates` finds a plaza portal by world id (nil if missing).
@@ -145,6 +194,15 @@ function HomePortals.build(
 			),
 			Color = WOOD,
 		}, isle)
+		local world = cfg.Worlds[slot.portal]
+		local sideways = Vector3.new(-dir.Z, 0, dir.X) * (hp.bridgeWidth / 2 + 2.5)
+		signpost(
+			Vector3.new(centre.X, centre.Y, centre.Z) + dir * (from - 3) + sideways,
+			centre,
+			signName(slot.portal),
+			(world and world.accent) or ARCH.Plaza,
+			isle
+		)
 		local template = templates(if cfg.Worlds[slot.portal] then slot.portal else "CandySky")
 		if template then
 			local portal, gate = HomePortals.copyPortal(template, at, centre, slot.portal)

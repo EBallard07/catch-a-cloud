@@ -180,6 +180,7 @@ export type Data = {
 	received: { string }, -- D28d transfer ids already received, newest 200
 	pens: { [string]: Pens.Pen }, -- D31 cloud pens: slot ("1".."6") -> cloud uid and what it held when
 	gardenRetired: boolean, -- D31 S3 the garden refund has been paid (plots stay saved, unused)
+	alpha: boolean?, -- W5 closed-alpha tester (set once on load by DataSchema.markAlpha, never sold)
 }
 
 export type Migration = (data: any) -> any
@@ -540,6 +541,18 @@ local function isCount(value: any): boolean
 	return type(value) == "number" and value >= 0 and value == math.floor(value)
 end
 
+-- W5 (Emile approved 2026-12-17): decides the closed-alpha tester flag once,
+-- the first time a save loads without it. A save that has been played before
+-- (lastSeen > 0) was made before this field existed, so it is a tester's; a
+-- brand-new save is a tester's only before `cutoff`. Once set it never changes.
+function DataSchema.markAlpha(data: any, now: number, cutoff: number)
+	if type(data.alpha) == "boolean" then
+		return
+	end
+	local played = type(data.lastSeen) == "number" and data.lastSeen > 0
+	data.alpha = played or now < cutoff
+end
+
 -- Returns true, or false and the first problem found.
 function DataSchema.validate(data: any): (boolean, string?)
 	if type(data) ~= "table" then
@@ -849,6 +862,7 @@ function DataSchema.load(raw: any): (Data?, string?)
 	end
 	reconcile(data, DataSchema.template())
 	repair(data)
+	DataSchema.markAlpha(data, os.time(), DataConfig.AlphaCutoffUtc)
 	local ok, problem = DataSchema.validate(data)
 	if not ok then
 		return nil, problem

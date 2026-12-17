@@ -115,9 +115,11 @@ local ActivityConfig = {
 		EverySeconds = 8 * 60, -- about this long between storms (D10, Ciel's call)
 		Jitter = 0.25, -- each wait is EverySeconds times (1 - Jitter) to (1 + Jitter)
 		FirstDelaySeconds = 3 * 60, -- the first storm comes sooner, so new servers see one
-		LastsSeconds = 120,
-		HPPerPlayer = 3, -- hits needed per player in the server
-		HPMin = 6,
+		-- W2 (Emile approved 2026-12-17): shorter and harder. Was 120 s, 3 hits
+		-- per player, at least 6.
+		LastsSeconds = 75,
+		HPPerPlayer = 5, -- hits needed per player in the server
+		HPMin = 8,
 		HPMax = 40,
 		OrbitClouds = 6, -- storm clouds circling at once (a caught one comes back)
 		OrbitRadius = 26, -- studs from the arena centre
@@ -125,8 +127,25 @@ local ActivityConfig = {
 		KingHeight = 34,
 		CloudType = "Rainy", -- the model and the cloud a catch adds (stand-in until Codex's StormCloud)
 		RespawnSeconds = 2,
-		Reward = 60, -- Sunbeams to each player who hit the King, when it is driven off
-		RewardFluff = 20,
+		-- W2: a win pays Reward + RewardPerHit per hit (the per-hit part capped at
+		-- RewardHitCap), and the top hitter (ties too) gets TopHitterBonus more.
+		-- Was a flat 60 Sunbeams + 20 fluff.
+		Reward = 90, -- Sunbeams to each player who hit the King, when it is driven off
+		RewardFluff = 25,
+		RewardPerHit = 10,
+		RewardHitCap = 100,
+		TopHitterBonus = 0.5,
+		-- W2: storm clouds are harder to net than their Rainy look suggests
+		TrackDifficultyMult = 1.35,
+		TrackHitMult = 0.85,
+		-- W2: lightning. Every `every` seconds the King marks `strikes` circles
+		-- (one on a random player near the arena, the rest at random) for `warn`
+		-- seconds, then strikes: anyone inside is stunned for `stun` seconds (no
+		-- catching, the catch in progress ends, feet stuck).
+		Lightning = { every = 5, strikes = 2, warn = 1.3, radius = 7, stun = 1.5, reach = 60 },
+		-- W2: when the King wins, the storm clouds caught in that fight blow away
+		-- (not ones already put in a pen). Saved Sunbeams are never taken.
+		LossTakesFightClouds = true,
 		PrizeChance = 0.25, -- chance per win of the storm-only Storm Aura, for players without one
 		Prize = "StormAura",
 	},

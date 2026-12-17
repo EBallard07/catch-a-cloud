@@ -90,13 +90,17 @@ end
 -- On phones the list folds to its first quest (D27 S4); tapping the header
 -- opens or folds it.
 local folded = false
+-- 2026-12-17 phone playtest: "there should be a way to close the quests tab
+-- similar to the backpack". The round button on the header closes the list
+-- down to its header (the next-level and next-island lines too) and opens it.
+local closed = false
 local lastList: { any } = {}
 local introStep: any = nil -- the guided opening step shown instead of quests (D27 S4b)
 local introProgress = 0
 
 local function drawIntro(step: any, progress: number)
 	for i, row in rows do
-		row.Visible = i == 1
+		row.Visible = i == 1 and not closed
 	end
 	local row = rows[1]
 	local title = row:FindFirstChild("Title") :: TextLabel
@@ -120,7 +124,7 @@ local function draw(list: { any })
 	for i, row in rows do
 		local entry = list[i]
 		local def = entry and Quests.def(cfg, entry.id)
-		row.Visible = def ~= nil and (not folded or i == 1)
+		row.Visible = def ~= nil and not closed and (not folded or i == 1)
 		if def then
 			local progress = math.clamp(tonumber(entry.progress) or 0, 0, def.goal)
 			local title = row:FindFirstChild("Title") :: TextLabel
@@ -201,8 +205,40 @@ local function build()
 	fold.ZIndex = header.ZIndex + 2
 	fold.Parent = header
 	fold.Activated:Connect(function()
-		folded = not folded
+		if closed then
+			closed = false
+			panel:SetAttribute("Closed", false)
+		else
+			folded = not folded
+		end
 		draw(lastList)
+	end)
+	local close = Instance.new("TextButton")
+	close.Name = "CloseQuests"
+	close.AnchorPoint = Vector2.new(1, 0.5)
+	close.Position = UDim2.new(1, 26, 0.5, 0) -- in the header's right padding
+	local headPad = Instance.new("UIPadding")
+	headPad.PaddingLeft = UDim.new(0, 28) -- even both sides, so the title stays centred
+	headPad.PaddingRight = UDim.new(0, 28)
+	headPad.Parent = header
+	close.Size = UDim2.fromOffset(26, 26)
+	close.BackgroundColor3 = UiKit.Colors.Lilac
+	close.Font = Enum.Font.GothamBold
+	close.TextScaled = true
+	close.TextColor3 = Color3.new(1, 1, 1)
+	close.Text = "−"
+	close.ZIndex = fold.ZIndex + 1
+	close.Parent = header
+	UiKit.corner(close, UDim.new(0.5, 0))
+	UiKit.stroke(close, Color3.new(1, 1, 1), 2)
+	close.Activated:Connect(function()
+		closed = not closed
+		close.Text = if closed then "+" else "−"
+		panel:SetAttribute("Closed", closed) -- NextUpController hides its lines too
+		draw(lastList)
+	end)
+	panel:GetAttributeChangedSignal("Closed"):Connect(function()
+		close.Text = if panel:GetAttribute("Closed") == true then "+" else "−"
 	end)
 	local camera = workspace.CurrentCamera
 	task.defer(function()
