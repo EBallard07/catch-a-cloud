@@ -201,7 +201,7 @@ Emile (05:46 UTC) passed on 12 notes from his 12-year-old brother's phone playte
 
 **Not covered (each needs its own yes):** creating a Roblox badge, place saves beyond the 2026-12-15 pre-approval, publishing and going public.
 
-**Built in PR 48 (assumptions, routine):** W5's cutoff is `DataConfig.AlphaCutoffUtc` = Fri 2026-12-18 12:00 PT (20:00 UTC) until Emile names the hour he goes public; the island sign shows "⭐ Alpha" before the owner's name instead of a drawn gold frame; the head tag reads "Alpha Tester" (or "Alpha · VIP"). W2's stun stops catching and walking for 1.5 s and ends the catch in progress. W3's per-server bests show on the Sky Obby and Sunbeam Dash zone signs; a clear under 12 s never counts. Economy sim (tools/economy-sim): pens earn about 12,000 Sunbeams in the 8 minutes between storms by minute 8, so even the top storm payout (285) stays small; the storm's pull is the Storm Aura and fluff.
+**Built in PR 48 (assumptions, routine):** W5's cutoff is `DataConfig.AlphaCutoffUtc` = Fri 2026-12-18 14:00 PT (22:00 UTC), the go-public time Emile gave on 2026-12-17 ("I will go public at 2pm PST."); the island sign shows "⭐ Alpha" before the owner's name instead of a drawn gold frame; the head tag reads "Alpha Tester" (or "Alpha · VIP"). W2's stun stops catching and walking for 1.5 s and ends the catch in progress. W3's per-server bests show on the Sky Obby and Sunbeam Dash zone signs; a clear under 12 s never counts. Economy sim (tools/economy-sim): pens earn about 12,000 Sunbeams in the 8 minutes between storms by minute 8, so even the top storm payout (285) stays small; the storm's pull is the Storm Aura and fluff.
 
 ### Deferred or not started
 

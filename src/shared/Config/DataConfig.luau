@@ -11,9 +11,9 @@ local DataConfig = {
 
 	-- W5 (Emile approved 2026-12-17): closed-alpha testers are every save that
 	-- already exists when the Alpha flag ships, plus new saves first loaded
-	-- before this moment (UTC seconds). Set to when the game goes public:
-	-- Fri 2026-12-18 12:00 PT (20:00 UTC) until Emile names the hour.
-	AlphaCutoffUtc = 1797624000,
+	-- before this moment (UTC seconds): when the game goes public. Emile,
+	-- 2026-12-17: "I will go public at 2pm PST." Fri 2026-12-18 14:00 PT (22:00 UTC).
+	AlphaCutoffUtc = 1797631200,
 
 	LoadFailMessage = "We couldn't load your save. Please rejoin in a moment.",
 	DataErrorMessage = "Something looks wrong with your save, so we stopped to keep it safe. Please rejoin.",
