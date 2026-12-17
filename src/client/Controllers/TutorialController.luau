@@ -140,7 +140,7 @@ local function buildCards()
 	row.Parent = panel
 	backButton = Instance.new("TextButton")
 	backButton.Name = "Back"
-	backButton.Size = UDim2.new(0.38, 0, 1, 0)
+	backButton.Size = UDim2.fromScale(0.38, 1)
 	backButton.TextSize = 20
 	backButton.Text = "Back"
 	backButton.Parent = row
@@ -149,7 +149,7 @@ local function buildCards()
 	nextButton.Name = "Next"
 	nextButton.AnchorPoint = Vector2.new(1, 0)
 	nextButton.Position = UDim2.fromScale(1, 0)
-	nextButton.Size = UDim2.new(0.58, 0, 1, 0)
+	nextButton.Size = UDim2.fromScale(0.58, 1)
 	nextButton.TextSize = 20
 	nextButton.Parent = row
 	UiKit.skinButton(nextButton, C.Mint)
