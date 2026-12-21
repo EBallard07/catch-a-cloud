@@ -160,4 +160,16 @@ function PlazaPlay.puddleWinners(started: number, winners: number): number
 	return math.max(1, math.min(winners, started - 1))
 end
 
+-- W3 (2026-12-17): a round with one player is the solo mode (stay on for
+-- `soloSeconds`); two or more play last one standing.
+function PlazaPlay.puddleSolo(started: number): boolean
+	return started == 1
+end
+
+-- W3: whether an obby clear of `seconds` beats the server's best so far.
+-- Clears faster than `floor` seconds are not counted (a skipped course).
+function PlazaPlay.betterObbyTime(best: number?, seconds: number, floor: number): boolean
+	return seconds >= floor and (best == nil or seconds < best)
+end
+
 return PlazaPlay

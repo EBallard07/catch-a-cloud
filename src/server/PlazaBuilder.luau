@@ -376,57 +376,64 @@ local function buildField(zone: any, c: Vector3, top: number, folder: Instance)
 	label(NAMES[zone.id] or zone.id, post)
 end
 
--- D42 obby: a short course along the zone's tangent. Steps up, checkpoint,
--- a jelly hop, checkpoint, a narrow beam, an updraft hop to the top deck
--- (checkpoint), then a rainbow slide down to the finish. Invisible nets under
--- the course send a fallen player back to their last checkpoint (PlazaService).
+-- D42 obby, made harder after the 2026-12-17 phone playtest ("the obby is too
+-- easy"): small pillars that wander side to side up to checkpoint 1, a thin
+-- beam and shrinking pads up to checkpoint 2, another thin beam and a climb of
+-- tiny pads to the top deck (checkpoint 3), then the rainbow slide down to the
+-- finish. No jelly pads aim the jumps any more. Invisible nets under the
+-- course send a fallen player back to their last checkpoint (PlazaService).
+-- Each `{ x, y, side }`: studs along the course, top height, studs sideways.
+local OBBY_PILLARS =
+	{ { -57, 2.5, 0 }, { -50, 4.5, 2.5 }, { -43, 6.5, -2.5 }, { -36, 8.5, 1.5 }, { -29.5, 10.5, -1 } }
+local OBBY_MIDDLE = { { -5, 14.5, 2 }, { 0.5, 17, -2 }, { 5.5, 19.5, 1 } }
+local OBBY_CLIMB = { { 27.5, 22.5, 2 }, { 33, 25, -2 }, { 38.5, 27.5, 1 } }
+
 local function buildObby(zone: any, c: Vector3, top: number, folder: Instance)
 	local mid = spot(c, zone.angle, zone.dist, top)
 	local inward = (Vector3.new(c.X, top, c.Z) - mid).Unit
 	local along = Vector3.new(-inward.Z, 0, inward.X)
-	local function at(x: number, y: number): Vector3
-		return mid + along * x + Vector3.new(0, y, 0)
+	local function at(x: number, y: number, side: number?): Vector3
+		return mid + along * x + inward * (side or 0) + Vector3.new(0, y, 0)
 	end
-	local function block(name: string, x: number, y: number, size: Vector3, color: Color3): Part
+	local function block(
+		name: string,
+		x: number,
+		y: number,
+		size: Vector3,
+		color: Color3,
+		side: number?
+	): Part
+		local centre = at(x, y - size.Y / 2, side)
 		local p = part({
 			Name = name,
 			Size = size,
-			CFrame = CFrame.lookAt(at(x, y - size.Y / 2), at(x, y - size.Y / 2) + along),
+			CFrame = CFrame.lookAt(centre, centre + along),
 			Color = color,
 		}, folder)
 		p:SetAttribute("PlazaZone", zone.id)
 		return p
 	end
-	local start = block("ObbyStart", -58, 0.4, Vector3.new(8, 0.4, 8), RAINBOW[5])
+	local start = block("ObbyStart", -64, 0.4, Vector3.new(8, 0.4, 8), RAINBOW[5])
 	label(NAMES[zone.id] or zone.id, start)
-	for i, x in { -50, -43, -36, -29 } do
-		block("Step" .. i, x, 3 * i, Vector3.new(4, 1.2, 5), ZONE.obby)
+	for i, s in OBBY_PILLARS do
+		block("Pillar" .. i, s[1], s[2], Vector3.new(3, 1.2, 3), RAINBOW[(i % #RAINBOW) + 1], s[3])
 	end
-	local cp1 = block("Checkpoint1", -21, 12, Vector3.new(8, 1.2, 8), RAINBOW[3])
+	local cp1 = block("Checkpoint1", -22, 12, Vector3.new(7, 1.2, 7), RAINBOW[3])
 	cp1:SetAttribute("Checkpoint", 1)
-	local hop = block("Hop", -13, 12.6, Vector3.new(5, 1.2, 5), ZONE.course)
-	local cp2Top = at(-3, 20)
-	hop:SetAttribute("Jelly", true)
-	hop:SetAttribute("Note", 1)
-	hop:SetAttribute("Aim", cp2Top)
-	hop:SetAttribute("Rise", 8 + cfg.Plaza.courseApex)
-	hop:SetAttribute("BounceHeight", math.min(8 + cfg.Plaza.courseApex, cfg.BounceMaxHeight))
-	CollectionService:AddTag(hop, "Bounce")
-	local cp2 = block("Checkpoint2", -3, 20, Vector3.new(8, 1.2, 8), RAINBOW[4])
+	block("Beam1", -13, 12, Vector3.new(1.2, 1, 8), ZONE.obby)
+	for i, s in OBBY_MIDDLE do
+		block("Pad" .. i, s[1], s[2], Vector3.new(2.6, 1.2, 2.6), ZONE.course, s[3])
+	end
+	local cp2 = block("Checkpoint2", 12, 20, Vector3.new(7, 1.2, 7), RAINBOW[4])
 	cp2:SetAttribute("Checkpoint", 2)
-	block("Beam", 7, 20, Vector3.new(2, 1, 12), ZONE.obby)
-	local updraft = block("Updraft", 16, 20.6, Vector3.new(5, 1.2, 5), RAINBOW[6])
-	local deckTop = at(27, 30)
-	updraft:SetAttribute("Jelly", true)
-	updraft:SetAttribute("Note", 3)
-	updraft:SetAttribute("Aim", deckTop)
-	updraft:SetAttribute("Rise", 10 + cfg.Plaza.courseApex)
-	updraft:SetAttribute("BounceHeight", math.min(10 + cfg.Plaza.courseApex, cfg.BounceMaxHeight))
-	CollectionService:AddTag(updraft, "Bounce")
-	local deck = block("ObbyDeck", 27, 30, Vector3.new(10, 1.2, 10), RAINBOW[1])
+	block("Beam2", 20, 20, Vector3.new(1, 1, 8), ZONE.obby)
+	for i, s in OBBY_CLIMB do
+		block("Climb" .. i, s[1], s[2], Vector3.new(2.2, 1.2, 2.2), RAINBOW[6], s[3])
+	end
+	local deck = block("ObbyDeck", 46, 30, Vector3.new(8, 1.2, 8), RAINBOW[1])
 	deck:SetAttribute("Checkpoint", 3)
 	-- the rainbow slide: one long wedge per colour, side by side
-	local slideFrom, slideTo = at(32, 29.4), at(53, 0.2)
+	local slideFrom, slideTo = at(50.5, 29.4), at(70, 0.2)
 	local run = slideTo - slideFrom
 	for i, colour in RAINBOW do
 		local offset = Vector3.new(0, 0, 0) + inward * ((i - 3.5) * 1.1)
@@ -440,10 +447,10 @@ local function buildObby(zone: any, c: Vector3, top: number, folder: Instance)
 		w.Material = Enum.Material.SmoothPlastic
 		w.Parent = folder
 	end
-	local finish = block("ObbyFinish", 57, 0.4, Vector3.new(8, 0.4, 8), RAINBOW[2])
+	local finish = block("ObbyFinish", 74, 0.4, Vector3.new(8, 0.4, 8), RAINBOW[2])
 	finish:SetAttribute("Finish", true)
-	-- nets under the course, from the first step to the slide
-	for i, span in { { -54, -24 }, { -24, 2 }, { 2, 32 } } do
+	-- nets under the course, from the first pillar to the slide
+	for i, span in { { -60, -25 }, { -25, 8.5 }, { 8.5, 50 } } do
 		local x = (span[1] + span[2]) / 2
 		local net = block("ObbyNet" .. i, x, 1.2, Vector3.new(16, 1, span[2] - span[1]), ZONE.obby)
 		net.Transparency = 1
@@ -487,6 +494,78 @@ local function buildDash(zone: any, c: Vector3, top: number, folder: Instance)
 	}, folder)
 	pad:SetAttribute("PlazaZone", zone.id)
 	label(NAMES[zone.id] or zone.id, pad)
+	-- dressing (2026-12-17 phone playtest: "too bare and plain")
+	local dc = SceneryConfig.Dash
+	local trim = Instance.new("Folder")
+	trim.Name = "DashTrim"
+	-- a sun arch over the start pad
+	local arch = facing(at, c)
+	for _, side in { -5, 5 } do
+		part({
+			Name = "ArchPost",
+			Size = Vector3.new(1, 10, 1),
+			CFrame = arch * CFrame.new(side, 5, 0),
+			Color = WOOD,
+		}, trim)
+	end
+	part({
+		Name = "ArchBar",
+		Size = Vector3.new(11, 1, 1),
+		CFrame = arch * CFrame.new(0, 10.5, 0),
+		Color = ZONE.dash,
+	}, trim)
+	local sunAt = arch * CFrame.new(0, 14, 0)
+	part({
+		Name = "ArchSun",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 4.5,
+		CFrame = sunAt,
+		Color = Color3.fromRGB(255, 214, 90),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
+	}, trim)
+	for i = 0, 7 do
+		part({
+			Name = "ArchRay",
+			Size = Vector3.new(0.5, 1.6, 0.5),
+			CFrame = sunAt * CFrame.Angles(0, 0, i * math.pi / 4) * CFrame.new(0, 3.3, 0),
+			Color = Color3.fromRGB(255, 236, 150),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+		}, trim)
+	end
+	-- rainbow flags round the outside of the track, between the orbs
+	local flagRing = ring + 6
+	for i = 1, dc.flags do
+		local a = (i - 0.5) / dc.flags * math.pi * 2
+		local foot = at + Vector3.new(math.cos(a) * flagRing, 0, math.sin(a) * flagRing)
+		local pole = CFrame.lookAt(foot, Vector3.new(at.X, foot.Y, at.Z))
+		part({
+			Name = "FlagPole",
+			Size = Vector3.new(0.4, 9, 0.4),
+			CFrame = pole * CFrame.new(0, 4.5, 0),
+			Color = Color3.new(1, 1, 1),
+		}, trim)
+		part({
+			Name = "Flag",
+			Size = Vector3.new(2.6, 1.8, 0.2),
+			CFrame = pole * CFrame.new(1.5, 7.9, 0),
+			Color = RAINBOW[(i - 1) % #RAINBOW + 1],
+			CanCollide = false,
+			CastShadow = false,
+		}, trim)
+	end
+	-- low flowers inside the loop, clear of the start pad
+	local land = { { x = at.X, z = at.Z, r = ring - 4.5 - 1 } }
+	local keepOut = { { x = at.X, z = at.Z, r = dc.startClear } }
+	local params = SceneryBuilder.params(land, keepOut, {}, dc.clusters, dc.props, nil)
+	params.themes = { DashMeadow = dc.theme }
+	params.clusterRadius = dc.clusterRadius
+	local props = Scenery.scatter(params, SceneryBuilder.source(7070))
+	SceneryBuilder.props(props, top, trim, dc.maxParts)
+	trim.Parent = folder
 end
 
 -- D42 Fluff Toss: a stand and a target ring that swings side to side (each

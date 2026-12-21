@@ -838,6 +838,58 @@ function WorldService.toPlaza(player: Player, force: boolean?): (boolean, string
 	return true, nil
 end
 
+-- W4 (Emile approved 2026-12-17): the Travel button. Straight to an opened
+-- Sky World's spawn from anywhere, so the long walk to its gate is optional.
+-- Shut worlds still need their goals and the walk. Shares Teleport home's
+-- cooldown (D41) and the trip cooldown.
+local function onTravelToWorld(player: Player, worldId: any): TripResult
+	if type(worldId) ~= "string" or #worldId > 32 or not skyWorlds[worldId] then
+		return { ok = false, reason = "no_world" }
+	end
+	local data = DataService.read(player)
+	if not data then
+		return { ok = false, reason = "not_ready" }
+	end
+	if not Worlds.isOpen(cfg, data, worldId) then
+		return { ok = false, reason = "locked", world = worldId }
+	end
+	if WorldService.worldOf(player) == worldId then
+		return { ok = false, reason = "already_here", world = worldId }
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and root and root:IsA("BasePart")) then
+		return { ok = false, reason = "no_character" }
+	end
+	local t = os.clock()
+	if
+		t - (lastHome[player] or -math.huge) < WorldConfig.HomeTeleportCooldown
+		or t - (lastTrip[player] or -math.huge) < WorldConfig.TravelCooldown
+	then
+		return { ok = false, reason = "cooldown" }
+	end
+	lastHome[player] = t
+	lastTrip[player] = t
+	travelling[player] = t + 3
+	tripping(player)
+	setWorld(player, worldId)
+	local target = homeCFrame(player)
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	if player.Character ~= character then
+		setWorld(player, HUB)
+		travelling[player] = nil
+		return { ok = false, reason = "respawned" }
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	character:PivotTo(target)
+	local event = Remotes.get("SentHome") :: RemoteEvent
+	event:FireClient(player, target, true) -- fade and cancel any open catch
+	Telemetry.event(player, "WorldTravel_" .. worldId)
+	return { ok = true, world = worldId }
+end
+
 -- Opens a Sky World once its goals are done (D40; D25 sold them for
 -- Sunbeams), all in one save update. Nothing is paid.
 local function onUnlockWorld(player: Player, worldId: any): TripResult
@@ -1031,6 +1083,8 @@ function WorldService.start()
 	usePortal.OnServerInvoke = onUsePortal
 	local unlockWorld = Remotes.get("UnlockWorld") :: RemoteFunction
 	unlockWorld.OnServerInvoke = onUnlockWorld
+	local travel = Remotes.get("TravelToWorld") :: RemoteFunction
+	travel.OnServerInvoke = onTravelToWorld
 	local function cleanWorlds(player: Player)
 		DataService.update(player, function(data)
 			data.worlds = Worlds.clean(cfg, data.worlds)

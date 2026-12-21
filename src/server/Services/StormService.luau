@@ -3,10 +3,13 @@
 -- every 8 minutes the Storm King gathers over the plaza's StormArena (a part
 -- tagged "StormArena" that Codex places; the island centre until then). Storm
 -- clouds circle it; catching one with the normal Track minigame is one hit
--- and a new one drifts in. HP = 3 per player in the server (6 to 40), 120 s.
--- Driven off: everyone who hit it gets Sunbeams and fluff, and a chance at
--- the storm-only Storm Aura (free, never sold). Failed: it drifts away, no
--- penalty. Clients read Workspace attributes and get banners from StormFeed.
+-- and a new one drifts in. W2 (Emile approved 2026-12-17): HP = 5 per player
+-- (8 to 40), 75 s, storm clouds are harder to net, and lightning circles stun
+-- anyone standing in them. Driven off: everyone who hit it gets Sunbeams that
+-- grow with their hits (top hitter +50%) and fluff, and a chance at the
+-- storm-only Storm Aura (free, never sold). Failed: the storm clouds caught in
+-- that fight blow away; saved Sunbeams are never taken. Clients read Workspace
+-- attributes and get banners from StormFeed.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -20,6 +23,7 @@ local Collectables = require(Shared:WaitForChild("Collectables"))
 local DataSchema = require(Shared:WaitForChild("DataSchema"))
 local Economy = require(Shared:WaitForChild("Economy"))
 local Island = require(Shared:WaitForChild("Island"))
+local Pens = require(Shared:WaitForChild("Pens"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local ActivityConfig = require(Shared.Config:WaitForChild("ActivityConfig"))
 local BuildingConfig = require(Shared.Config:WaitForChild("BuildingConfig"))
@@ -34,6 +38,7 @@ local EventControl = require(script.Parent.Parent:WaitForChild("EventControl"))
 local StormFace = require(script.Parent.Parent:WaitForChild("StormFace"))
 local CloudService = require(script.Parent:WaitForChild("CloudService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local TowService = require(script.Parent:WaitForChild("TowService"))
 local Telemetry = require(script.Parent:WaitForChild("Telemetry"))
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 
@@ -47,6 +52,7 @@ local hp = 0
 local maxHp = 0
 local endsAt = 0
 local hits: { [Player]: number } = {}
+local fightClouds: { [Player]: { string } } = {} -- W2: uids caught from this storm
 local arena = Vector3.zero
 local king: Model? = nil
 local devForce = false
@@ -148,11 +154,12 @@ local function vaneMult(data: any): number
 		else 1
 end
 
-local function pay(player: Player, prize: boolean): (number, boolean, number)
+local function pay(player: Player, prize: boolean, top: number): (number, boolean, number)
 	local paid, won, fluff = 0, false, 0
+	local earned = Activities.stormReward(cfg, hits[player] or 0, top)
 	DataService.update(player, function(data)
 		local mult = vaneMult(data)
-		local reward = math.floor(cfg.Reward * mult)
+		local reward = math.floor(earned * mult)
 		fluff = math.floor(cfg.RewardFluff * mult)
 		local balance = Economy.addToBalance(data.currency, reward, EconomyConfig.MaxBalance)
 		if balance ~= nil then
@@ -186,9 +193,13 @@ local function driveOff()
 	Workspace:SetAttribute("StormCleared", true)
 	CloudService.clearStorm()
 	StormFace.set(king, true)
+	local top = 0
+	for _, n in hits do
+		top = math.max(top, n)
+	end
 	for _, player in Players:GetPlayers() do
 		if (hits[player] or 0) > 0 then
-			local paid, won, fluff = pay(player, rng:NextNumber() < cfg.PrizeChance)
+			local paid, won, fluff = pay(player, rng:NextNumber() < cfg.PrizeChance, top)
 			feed(
 				player,
 				"cleared",
@@ -200,13 +211,102 @@ local function driveOff()
 	end
 end
 
--- A catch was granted. Only storm clouds hit the King.
-function StormService.recordCatch(cloud: any, player: Player?)
+-- W2: the King won. The storm clouds each player caught in this fight blow
+-- away, unless already in a pen. Returns nothing; each player is told how many.
+local function blowAway()
+	for player, uids in fightClouds do
+		if player.Parent then
+			local lost = 0
+			DataService.update(player, function(data)
+				local penned = Pens.penned(data)
+				for _, uid in uids do
+					if data.clouds[uid] and not penned[uid] then
+						data.clouds[uid] = nil
+						lost += 1
+					end
+				end
+			end)
+			for _, uid in uids do
+				TowService.drop(player, uid)
+			end
+			if lost > 0 then
+				feed(player, "blown", lost)
+			end
+		end
+	end
+	fightClouds = {}
+end
+
+-- W2: lightning circles. Marks spots, waits, then stuns anyone inside.
+local function strike(spots: { Vector3 })
+	local l = cfg.Lightning
+	feed(nil, "warn", { spots = spots, warn = l.warn, radius = l.radius })
+	task.wait(l.warn)
+	if not active or cleared then
+		return
+	end
+	local untilTime = now() + l.stun
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and WorldService.worldOf(player) == WorldConfig.Hub then
+			for _, spot in spots do
+				local flat = Vector3.new(root.Position.X - spot.X, 0, root.Position.Z - spot.Z)
+				if flat.Magnitude <= l.radius and math.abs(root.Position.Y - spot.Y) < 12 then
+					player:SetAttribute("StormStunUntil", untilTime)
+					feed(player, "stunned", l.stun)
+					break
+				end
+			end
+		end
+	end
+	feed(nil, "strike", { spots = spots, radius = l.radius })
+end
+
+local function lightningSpots(): { Vector3 }
+	local l = cfg.Lightning
+	local spots = {}
+	local near = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local flat = Vector3.new(root.Position.X - arena.X, 0, root.Position.Z - arena.Z)
+			if flat.Magnitude <= cfg.OrbitRadius + l.reach then
+				table.insert(near, root.Position)
+			end
+		end
+	end
+	if #near > 0 then
+		local p = near[rng:NextInteger(1, #near)]
+		table.insert(spots, Vector3.new(p.X, arena.Y, p.Z))
+	end
+	while #spots < l.strikes do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(0, cfg.OrbitRadius + 6)
+		table.insert(spots, arena + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+	end
+	return spots
+end
+
+-- True while `player` is stunned by lightning (CatchService refuses catches).
+function StormService.isStunned(player: Player): boolean
+	local untilTime = player:GetAttribute("StormStunUntil")
+	return type(untilTime) == "number" and now() < untilTime
+end
+
+-- A catch was granted. Only storm clouds hit the King. `uid` is the cloud the
+-- catch added, which blows away again if the King wins (W2).
+function StormService.recordCatch(cloud: any, player: Player?, uid: string?)
 	if not active or cleared or not cloud.isStorm then
 		return
 	end
 	if player then
 		hits[player] = (hits[player] or 0) + 1
+		if uid and cfg.LossTakesFightClouds then
+			fightClouds[player] = fightClouds[player] or {}
+			table.insert(fightClouds[player], uid)
+		end
 	end
 	hp = math.max(0, hp - 1)
 	Workspace:SetAttribute("StormProgress", maxHp - hp)
@@ -223,7 +323,7 @@ function StormService.isActive(): boolean
 end
 
 local function runStorm()
-	active, cleared, hits = true, false, {}
+	active, cleared, hits, fightClouds = true, false, {}, {}
 	maxHp = Activities.stormHP(cfg, #Players:GetPlayers())
 	hp = maxHp
 	endsAt = now() + cfg.LastsSeconds
@@ -240,8 +340,13 @@ local function runStorm()
 	end
 	feed(nil, "start")
 	local t0 = os.clock()
+	local nextStrike = now() + cfg.Lightning.every
 	while now() < endsAt and not cleared do
 		task.wait(0.1)
+		if now() >= nextStrike then
+			nextStrike = now() + cfg.Lightning.every
+			task.spawn(strike, lightningSpots())
+		end
 		if king then
 			-- a slow, heavy bob
 			local y = math.sin((os.clock() - t0) * 0.8) * 2
@@ -250,7 +355,9 @@ local function runStorm()
 	end
 	if not cleared then
 		feed(nil, "ended")
+		blowAway()
 	end
+	fightClouds = {}
 	CloudService.clearStorm()
 	if king then
 		king:Destroy()

@@ -50,6 +50,10 @@ function IslandService.refreshSign(player: Player)
 		local title = if Island.has(cfg, data.island.level, "SkyPalace")
 			then (BuildingConfig :: any).SkyPalace.title .. " "
 			else ""
+		-- W5: a closed-alpha tester's sign says so
+		if data.alpha == true then
+			title = "⭐ Alpha " .. title
+		end
 		home.sign.Text = string.format(
 			"%s%s's island\nLevel %d · %d points",
 			title,

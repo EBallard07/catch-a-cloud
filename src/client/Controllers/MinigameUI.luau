@@ -204,6 +204,14 @@ function MinigameUI.playTrack(challenge: any, model: Model?, name: string?): ({ 
 	local title = if name then "Catch " .. name .. "!" else "Drag the net onto the cloud!"
 	local overlay, panel, tapCatcher, meter = makeOverlay(title)
 	tapCatcher.Active = false -- let drags reach the panel logic below
+	-- 2026-12-17 phone playtest: "Catching the clouds on mobile is hard because
+	-- it moves your entire screen". Dragging the net also dragged the camera
+	-- round, so the camera holds still while the net is out.
+	local camera = Workspace.CurrentCamera
+	local cameraType = camera and camera.CameraType
+	if camera then
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
 	local params = CatchMath.trackParams(challenge.seed, challenge.trackDifficulty)
 
 	local field = Instance.new("Frame")
@@ -318,6 +326,9 @@ function MinigameUI.playTrack(challenge: any, model: Model?, name: string?): ({ 
 	end
 	overlay:Destroy()
 	tapCatcher:Destroy()
+	if camera and cameraType and camera.CameraType == Enum.CameraType.Scriptable then
+		camera.CameraType = cameraType
+	end
 	return samples, token ~= cancelToken
 end
 

@@ -174,6 +174,12 @@ local function onFeed(kind: any, a: any, b: any, c: any, d: any, e: any)
 			showOrbs()
 			HudController.showFeedback(string.format("Time! %d orbs, +%d fluff", a or 0, b or 0), C.Sun, 4)
 		end
+	elseif kind == "obbyBest" then
+		HudController.showFeedback(
+			string.format("New Sky Obby best: %s in %.1f s!", tostring(a), tonumber(b) or 0),
+			C.Sun,
+			3
+		)
 	elseif kind == "dashBest" then
 		HudController.showFeedback(
 			string.format("New Sunbeam Dash best: %s with %d!", tostring(a), b or 0),
@@ -189,7 +195,10 @@ local function onFeed(kind: any, a: any, b: any, c: any, d: any, e: any)
 	elseif kind == "puddleNoGame" then
 		HudController.showFeedback(string.format("Puddle Hop needs %d players. Next time!", a or 2), C.Sky)
 	elseif kind == "puddleStart" then
-		HudController.showFeedback("Puddle Hop! Keep away from the popping puddles!", C.Sky, 3)
+		local text = if a == true
+			then string.format("Solo Puddle Hop! Stay on for %d seconds!", b or 45)
+			else "Puddle Hop! Keep away from the popping puddles!"
+		HudController.showFeedback(text, C.Sky, 3)
 	elseif kind == "puddleOut" then
 		HudController.showFeedback("Splash! You're out this round.", C.Sky)
 	elseif kind == "puddleWin" then

@@ -5,7 +5,9 @@ Contract details: `~/CIEL/Claude/_handoffs/outbox/catch-a-cloud-blender-art-to-c
 
 ## The path for one model
 1. Codex builds it in Blender (done for most pieces, see below).
-2. Codex exports FBX at 1 Blender unit = 1 stud, front -Z, pivot as the slot says.
+2. Codex exports FBX at 1 Blender unit = 1 stud, front -Z, pivot as the slot says. Every export headed
+   into Studio is saved in `art/export/` of the Mac clone (`~/Documents/catch-the-cloud/art/export`;
+   Master's standing rule, 2026-12-14).
 3. **Master's named yes** to upload; Codex imports with Studio's 3D Importer (moderation may take a while).
 4. Codex places it at its slot under `Workspace/Templates/...` (or `Workspace/World/...` for maps).
 5. Playtest. The server prints `[Assets]` lines at start for any slot that breaks its contract
