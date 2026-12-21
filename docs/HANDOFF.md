@@ -1,6 +1,6 @@
 # Catch the Cloud: Handoff
 
-Last updated: 2026-12-16 (old version: `docs/handoffs/archive/HANDOFF-2026-12-11.md`).
+Last updated: 2026-12-21 (old version: `docs/handoffs/archive/HANDOFF-2026-12-16.md`).
 Owner: Emile (GitHub `EBallard07`). Repo `EBallard07/catch-a-cloud`, branch `main`.
 Source of truth for approvals: `docs/DECISIONS.md`. Launch plan: decisions L1 to L8 (approved 2026-12-14).
 
@@ -14,15 +14,20 @@ Source of truth for approvals: `docs/DECISIONS.md`. Launch plan: decisions L1 to
 - Server-authoritative state, remotes carry intent only, tunables in `src/shared/Config`, pure
   modules tested with Lune, mobile first (`docs/CONVENTIONS.md`).
 
-## State (2026-12-16)
+## State (2026-12-21)
 
-- Merged through PR #44: overhaul D38 to D45, Cloud Kingdom D46 to D51, cloud sizes, new upgrades
-  and the Sky Boutique D52 to D54, launch prices L6, Snow Festival L5, three launch passes L2.
-- PR #45 (open): three cloud types in every world, a starter cloud that moves, the home tree off
-  decor spot 2, a "what's next" guide (next level, next island and a beam over its gate), the
-  retired garden's plant models removed.
-- Launch target: Sun 2026-12-20 (PT). Publishing, the 1,000 R$ all-ages fee and creating the passes
-  each still need Emile's yes. The real-phone test is the very last step.
+- Everything approved is built and merged through PR #48 (phone playtest fixes, W1 to W5) and #36
+  (art intake folder). Main 89c0856: CI green, 429 Lune tests pass, syntax, StyLua and Rojo build
+  pass.
+- The experience is still private (Emile, 2026-12-21: "I have not gone public yet"). Testers play
+  the private place; icon and thumbnails were uploaded by Emile.
+- Go-public plan (L1 as changed 2026-12-16): 16+ audience first, free; all ages (age check, 2FA,
+  1,000 R$ fee) after the phone test. Going public, the fee and each publish still need his yes.
+- Snow Festival is live (20 Dec 08:00 UTC to 4 Jan 08:00 UTC). Passes on: 2x Sunbeams, VIP,
+  Supporter Pack.
+- W5 alpha flag: `DataConfig.AlphaCutoffUtc` is still Fri 2026-12-18 22:00 UTC. Every save that
+  exists when the flag first ships is marked, so the stale date only misses testers whose first
+  join falls between that ship and going public. It can never mark public players.
 
 ## Setup
 
@@ -35,9 +40,9 @@ Source of truth for approvals: `docs/DECISIONS.md`. Launch plan: decisions L1 to
 
 ## Open items
 
-1. Codex's five Sky World maps wait in `ServerStorage/CodexArtReview`; D32 approved using them, but
-   moving them to `Templates/Maps` is a place edit that needs Emile's yes to save.
-2. The five new cloud types borrow recoloured models until Codex makes their own
-   (`Templates/Clouds/<Id>` replaces the borrowed look with no code change).
-3. `World/FallReset` is missing in the place; the server builds a stand-in plane and warns.
-4. Phone test, private-place test with friends, store page and questionnaire (L8).
+1. Studio place saved 2026-12-21 as v194 "Release candidate (main 89c0856)" with every script
+   matching main (smoke Play clean, tutorial shows). Not yet published: publishing needs Emile's yes.
+2. PRs #46 and #47 (decision-log docs only) wait for Emile's merge.
+3. The five new cloud types borrow recoloured models until Codex makes their own.
+4. `World/FallReset` is missing in the place; the server builds a stand-in plane and warns.
+5. Real purchase test with a second account, phone test, questionnaire (L8).
