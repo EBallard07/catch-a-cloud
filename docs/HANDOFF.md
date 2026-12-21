@@ -40,7 +40,8 @@ Source of truth for approvals: `docs/DECISIONS.md`. Launch plan: decisions L1 to
 
 ## Open items
 
-1. Before going public: the Studio place must hold main's scripts, be saved, then published.
+1. Studio place saved 2026-12-21 as v194 "Release candidate (main 89c0856)" with every script
+   matching main (smoke Play clean, tutorial shows). Not yet published: publishing needs Emile's yes.
 2. PRs #46 and #47 (decision-log docs only) wait for Emile's merge.
 3. The five new cloud types borrow recoloured models until Codex makes their own.
 4. `World/FallReset` is missing in the place; the server builds a stand-in plane and warns.
